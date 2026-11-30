@@ -1,10 +1,26 @@
-# API deployment and operations
+# Production deployment and operations
 
-This runbook prepares a future authorized deployment. No real account, domain,
-D1 database, keys or sender have been configured by this work. A GitHub release
-does not deploy the Worker. The implemented Vue/Bootstrap screens build to
-`dist/frontend`. Same-origin asset/API packaging is configured and tested locally;
-real hosting, account/database/domain bindings, secrets and delivery remain pending.
+TocaRegalo production is served from `https://tocaregalo.es` by the Cloudflare
+Worker `tocaregalo`. A push or GitHub release does not deploy the Worker. For
+regular releases from `main`, use [the deployment script](../scripts/deploy-production.sh)
+and the production configuration at [wrangler.production.jsonc](../wrangler.production.jsonc).
+The script runs the quality gates, builds the frontend, displays the remote D1
+migrations and Worker secret names, asks before applying migrations, runs a
+Wrangler dry run, asks again before publishing, then checks the public health,
+home page and `www` redirect. It does not create, rotate or reveal secrets.
+
+From the project root, after committing and pushing the release to `main`:
+
+```sh
+npm run deploy:production
+```
+
+The script requires a clean local `main` exactly matching `origin/main`, Node 24
+or later, an authenticated Wrangler account and an interactive terminal. It
+shows the migration list and asks whether there are pending migrations to apply;
+if you answer yes, it creates a restricted-permission SQL export first. Review
+the migration SQL and protect that export; it can contain personal data. For
+first-time setup or recovery, review the full operational notes below.
 
 ## Inputs and configuration
 
@@ -13,11 +29,10 @@ HTTPS hostname/route, intended plan and Resend verified sender. Use a dedicated
 staging database and test recipients before production. Never paste secrets in
 issues, chat, command arguments or source control.
 
-[wrangler.jsonc](../wrangler.jsonc) is local configuration: its D1 UUID is a
-placeholder and `workers_dev` is false. Before an authorized publication, prepare
-and review an explicit target configuration with a real `DB` binding, migrations
-directory and HTTPS route/custom domain. Do not silently repoint the local DB.
-Keep the existing compatibility date until a separately tested upgrade.
+[wrangler.jsonc](../wrangler.jsonc) is for local development; its D1 UUID is a
+placeholder. Production uses [wrangler.production.jsonc](../wrangler.production.jsonc)
+with the real production D1 binding and HTTPS origin. Do not silently repoint the
+local DB. Keep the existing compatibility date until a separately tested upgrade.
 
 `APP_ORIGIN` must be the exact browser HTTPS origin (scheme, hostname and port,
 without a path). Cookies are Secure/HttpOnly/host-only/SameSite=Lax; the current
@@ -41,9 +56,11 @@ Preserve the server-controlled `CF-Connecting-IP` header for rate limiting.
 is public; the Worker bundle in `dist/worker` is outside that assets directory.
 Build immediately before packaging to avoid stale assets. The separate
 [API-only config](../wrangler.jsonc) remains usable without a frontend build.
-Both configs are local templates with placeholder D1 IDs, not deployment targets.
-Review common runtime settings in both when changing them; they do not inherit
-configuration from each other. CI packages the combined site without deployment.
+`wrangler.site.jsonc` and `wrangler.jsonc` are local/Sites packaging
+configurations, not the production target. Production deployment uses
+`wrangler.production.jsonc` through the script above. These configurations do
+not inherit settings from one another; review shared runtime changes in each
+intended target. CI packages the combined site without deploying production.
 
 [site-hosting.integration.test.ts](../tests/site-hosting.integration.test.ts)
 builds current frontend source, dry-runs the site config and runs the real bundled
@@ -55,10 +72,10 @@ certify remote routing, TLS, cookie delivery or an actual deployment. Existing
 not be represented as browser verification of a published combined site.
 
 Routing follows the official [Static Assets configuration](https://developers.cloudflare.com/workers/static-assets/binding/)
-(reviewed 2026-11-20). Before future publication, copy/review the combined site
-template into the explicit target config and replace local resource identifiers,
-origin and routes. Preserve all runtime lifetimes, encryption/mail secrets and
-Cron configuration; do not point staging at production D1.
+(reviewed 2026-11-20). The production configuration serves the compiled frontend
+and routes `/api`, `/api/*` and `/health` through the Worker. Preserve runtime
+lifetimes, encryption/mail secrets and Cron configuration; do not point staging
+at production D1.
 
 Non-secret lifetimes in seconds: `SESSION_TTL_SECONDS=86400`,
 `EMAIL_VERIFICATION_TTL_SECONDS=86400`, `PASSWORD_RECOVERY_TTL_SECONDS=1800`.
@@ -78,37 +95,21 @@ Use a key restricted to the required mail capability. Missing configuration can
 consume the six known failures of pending closure notices. Set up and validate
 mail before enabling production Cron or creating real closures.
 
-## Release sequence for a future authorized operation
+## Release sequence
 
-1. Select the reviewed `main` commit/release; confirm CI and run `npm ci`,
-   `npm run typecheck`, `npm test`, `npm run build:site` and `git diff --check` locally.
-2. Review target configuration/account/database and the existing migration list.
-   Use the installed Wrangler, an explicit `--config TARGET_CONFIG` and the
-   intended database name for every remote operation. Create D1 only if it does
-   not already exist. Do not run the local migration script against production.
-3. Plan a maintenance window for an existing deployment. Preserve a tested backup
-   and recovery procedure for both D1 and keys. Review migration compatibility
-   with the currently running code. Do not restore a database casually: doing so
-   can resurrect sessions, consumed tokens or previously sent email work.
-4. Review pending migrations with `wrangler d1 migrations list DATABASE --remote
-   --config TARGET_CONFIG`; apply them with `wrangler d1 migrations apply DATABASE
-   --remote --config TARGET_CONFIG` only in the authorized window. Fresh databases
-   need all migrations in order. Do not edit applied migrations. All twelve
-   migrations through 0012 are required by the current scheduled handler.
-5. Provision the reviewed Worker bindings/secrets and HTTPS routing. Build current
-   frontend assets using `npm run build:frontend`, then bundle using
-   `wrangler deploy --dry-run --config TARGET_CONFIG --outdir OUTPUT_DIRECTORY`.
-   A successful dry run validates packaging only; it does not validate remote
-   bindings, secret values, mail delivery or publish anything.
-6. Publish the reviewed Worker/configuration only after database and secret
-   readiness. Initial provisioning of Worker secrets may require creating the
-   Worker first: keep routes/Cron disabled until ready, then publish the final
-   configuration. Do not briefly expose an unprepared production deployment.
-7. Confirm `* * * * *` on the actual Worker and observe native scheduled invocations
-   without browser traffic. Cron is UTC and changes may take up to fifteen minutes
-   to propagate. The current code processes at most twenty closes, twenty redraws
-   and twenty notices per invocation. Event persistence failure can abort the
-   handler before the notice phase; inspect invocation failures as well as counts.
+The script implements the routine sequence and is the recommended entry point.
+For a release that adds migrations, review SQL compatibility with the currently
+running code and make sure a tested recovery plan exists for D1 and encryption
+keys. Do not restore a database casually: doing so can resurrect sessions,
+consumed tokens or previously sent email work. Do not edit migrations already
+applied remotely. A successful Wrangler dry run checks packaging, not actual
+secret values, email delivery or Cron execution.
+
+After publication, confirm `* * * * *` on the actual Worker and inspect native
+scheduled invocations. Cron is UTC and changes may take up to fifteen minutes to
+propagate. The current code processes at most twenty closes, twenty redraws and
+twenty notices per invocation. Event persistence failure can abort the handler
+before the notice phase; inspect invocation failures as well as counts.
 
 Commands above are templates, not commands executed by this task. Use the local
 Wrangler binary (for example `npm exec -- wrangler ...`) after installing the
