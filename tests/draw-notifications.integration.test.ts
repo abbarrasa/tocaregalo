@@ -30,10 +30,11 @@ test('durable closure notifications enqueue atomically and recover fenced leases
     bindings: { APP_ORIGIN: origin, ...keys, RESEND_API_KEY: 'synthetic-only', RESEND_FROM_EMAIL: 'sender@example.test', APP_ENV: 'development', RESEND_TEST_MODE: 'false' },
     outboundService: async request => {
       assert.equal(request.url, 'https://api.resend.com/emails');
-      const payload = authObject(await request.json()); assert.equal(payload.subject, 'Sorteo disponible en TocaRegalo');
+      const payload = authObject(await request.json()); assert.equal(payload.subject, 'El sorteo ya no está disponible · TocaRegalo');
       const text = payload.text;
       assert.ok(typeof text === 'string'); assert.match(text, /Inicia sesión/);
-      assert.deepEqual(Object.keys(payload).sort(), ['from', 'subject', 'text', 'to']);
+      assert.ok(typeof payload.html === 'string');
+      assert.deepEqual(Object.keys(payload).sort(), ['from', 'html', 'subject', 'text', 'to']);
       outbound++; return new Response(null, { status: 202 });
     },
   }] }));

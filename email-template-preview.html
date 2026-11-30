@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vista previa · correo TocaRegalo</title>
+  <style>
+    :root {
+      --ivory: #F7F4ED;
+      --plum: #552545;
+      --ink: #28212A;
+      --white: #FFFFFF;
+      --beige: #E7DFD5;
+      --warm-gray: #756960;
+      --coral: #EE6C65;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--ivory);
+      color: var(--ink);
+      font: 16px/1.6 Arial, Helvetica, sans-serif;
+    }
+    .canvas { width: min(100% - 32px, 600px); margin: 24px auto; }
+    .masthead {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--beige);
+      padding: 10px 0 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; color: var(--plum); font-size: 20px; font-weight: 800; letter-spacing: -1px; white-space: nowrap; }
+    .brand img { width: 28px; height: 28px; display: block; }
+    .brand-accent { color: var(--coral); }
+    .tagline { color: var(--warm-gray); font-size: 12px; text-align: right; }
+    .card { margin-top: 28px; padding: 34px 30px; border: 1px solid var(--beige); border-radius: 12px; background: var(--white); }
+    h1 { margin: 0 0 24px; color: var(--ink); font: 500 30px/1.2 Georgia, 'Times New Roman', serif; text-align: center; letter-spacing: -.5px; }
+    p { margin: 0 0 16px; }
+    .gift-label { display: table; margin: 0 auto 12px; padding: 4px 10px; border-radius: 999px; background: #FCEAE8; color: var(--coral); font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; }
+    .code { margin: 24px 0; padding: 16px; border: 1px solid var(--beige); border-radius: 8px; background: var(--ivory); color: var(--ink); font-size: 22px; font-weight: 700; letter-spacing: 2px; text-align: center; }
+    .button { display: table; margin: 24px auto; padding: 12px 24px; border-radius: 8px; background: var(--plum); color: var(--white); font-weight: 700; text-decoration: none; }
+    .fallback { color: var(--warm-gray); font-size: 12px; overflow-wrap: anywhere; }
+    .fallback a, .site-link { color: var(--plum); }
+    .fallback a, .site-link { text-decoration: underline; text-underline-offset: 2px; }
+    .note { margin-top: 24px; color: var(--warm-gray); font-size: 13px; }
+    .signoff { margin: 24px 0 0; color: var(--plum); font-size: 15px; }
+    footer { padding: 22px 12px; color: var(--warm-gray); font-size: 12px; line-height: 1.7; text-align: center; }
+    @media (max-width: 440px) {
+      .masthead { align-items: flex-start; }
+      .tagline { max-width: 130px; }
+      .card { padding: 28px 20px; }
+      h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="canvas">
+    <header class="masthead">
+      <div class="brand">
+        <img src="file:///home/albertusko/Proyectos/tocaregalo/frontend/public/gift.svg" alt="">
+        <span>Toca<span class="brand-accent">Regalo</span></span>
+      </div>
+      <div class="tagline">Compartir. Sorprender. Regalar.</div>
+    </header>
+    <article class="card">
+      <div class="gift-label">Un regalo para ti</div>
+      <h1>Te han invitado a participar</h1>
+      <p>Hola, María:</p>
+      <p>Te han invitado al grupo <strong>Amigos</strong> en TocaRegalo.</p>
+      <p>Inicia sesión e introduce este código para aceptar la invitación. Caduca el 7 de diciembre de 2026 a las 18:00.</p>
+      <div class="code">K7M4P9Q2</div>
+      <a class="button" href="#">Ir a invitaciones</a>
+      <p class="fallback">Si el botón no funciona, copia este enlace en tu navegador:<br><a href="https://tocaregalo.es/#invitations">https://tocaregalo.es/#invitations</a></p>
+      <p class="note">Si no quieres aceptar la invitación, puedes ignorar este correo.</p>
+      <p class="signoff"><strong>El equipo de TocaRegalo</strong></p>
+    </article>
+    <footer>
+      Este correo se ha generado automáticamente.<br>
+      <a class="site-link" href="https://tocaregalo.es">tocaregalo.es</a><br>
+      © 2026 TocaRegalo
+    </footer>
+  </main>
+</body>
+</html>
