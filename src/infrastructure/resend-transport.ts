@@ -1,4 +1,5 @@
 import { normalizeEmail } from '../domain/authentication.ts';
+import { MailDeliveryError, type MailDelivery, type OutgoingEmail } from '../application/mail-delivery.ts';
 
 export type ResendConfiguration = Readonly<{
   apiKey: string | undefined;
@@ -8,11 +9,7 @@ export type ResendConfiguration = Readonly<{
   testRecipientEmail?: string;
 }>;
 
-export class MailDeliveryError extends Error {
-  constructor() { super('Mail delivery unavailable.'); this.name = 'MailDeliveryError'; }
-}
-
-export class ResendTransport {
+export class ResendTransport implements MailDelivery {
   private readonly configuration: ResendConfiguration;
   private readonly sendRequest: typeof fetch;
 
@@ -21,7 +18,7 @@ export class ResendTransport {
     this.sendRequest = sendRequest;
   }
 
-  async send(email: string, subject: string, text: string): Promise<void> {
+  async send(message: OutgoingEmail): Promise<void> {
     const { apiKey, fromEmail } = this.configuration;
     const environment = this.configuration.appEnvironment?.trim().toLowerCase();
     const testMode = this.configuration.testMode === true
@@ -33,7 +30,7 @@ export class ResendTransport {
     let from: string;
     try { from = normalizeEmail(fromEmail); } catch { throw new MailDeliveryError(); }
 
-    let recipient = email;
+    let recipient = message.to;
     if (testRecipient) {
       try { recipient = normalizeEmail(testRecipient); } catch { throw new MailDeliveryError(); }
     }
@@ -48,8 +45,9 @@ export class ResendTransport {
         body: JSON.stringify({
           from,
           to: [recipient],
-          subject,
-          text,
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
         }),
       });
       await response.body?.cancel();

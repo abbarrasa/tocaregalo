@@ -11,11 +11,11 @@ import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.ts
 import { handleAuthRequest } from './http/auth-routes.ts';
 import { EmailVerificationService } from './application/email-verification-service.ts';
 import { EmailVerificationsRepository } from './persistence/email-verifications-repository.ts';
-import { ResendVerificationSender } from './infrastructure/resend-verification-sender.ts';
+import { VerificationEmailSender } from './infrastructure/verification-email-sender.ts';
 import { handleEmailVerificationRequest } from './http/email-verification-routes.ts';
 import { PasswordRecoveryService } from './application/password-recovery-service.ts';
 import { PasswordRecoveriesRepository } from './persistence/password-recoveries-repository.ts';
-import { ResendRecoverySender } from './infrastructure/resend-recovery-sender.ts';
+import { RecoveryEmailSender } from './infrastructure/recovery-email-sender.ts';
 import { handlePasswordRecoveryRequest } from './http/password-recovery-routes.ts';
 import { GroupsRepository } from './persistence/groups-repository.ts';
 import { GroupService } from './application/group-service.ts';
@@ -24,7 +24,7 @@ import { EventService } from './application/event-service.ts';
 import { handleEventRequest } from './http/event-routes.ts';
 import { InvitationService } from './application/invitation-service.ts';
 import { InvitationsRepository } from './persistence/invitations-repository.ts';
-import { ResendInvitationSender } from './infrastructure/resend-invitation-sender.ts';
+import { InvitationEmailSender } from './infrastructure/invitation-email-sender.ts';
 import { handleInvitationRequest } from './http/invitation-routes.ts';
 import { InvitationManagementService } from './application/invitation-management-service.ts';
 import { MemberService } from './application/member-service.ts';
@@ -41,7 +41,8 @@ import { ScheduledEventService } from './application/scheduled-event-service.ts'
 import { EventProcessingRepository } from './persistence/event-processing-repository.ts';
 import { DrawNotificationService } from './application/draw-notification-service.ts';
 import { DrawNotificationsRepository } from './persistence/draw-notifications-repository.ts';
-import { ResendDrawNotificationSender } from './infrastructure/resend-draw-notification-sender.ts';
+import { DrawNotificationEmailSender } from './infrastructure/draw-notification-email-sender.ts';
+import { ResendTransport } from './infrastructure/resend-transport.ts';
 import { GoogleSocialAuth } from './infrastructure/google-social-auth.ts';
 import { SocialAuthService } from './application/social-auth-service.ts';
 import { SocialAccountsRepository } from './persistence/social-accounts-repository.ts';
@@ -67,6 +68,16 @@ export interface Env extends RecipientKeySettings {
   RESEND_TEST_RECIPIENT_EMAIL?: string;
 }
 
+function createMailDelivery(env: Env): ResendTransport {
+  return new ResendTransport({
+    apiKey: env.RESEND_API_KEY,
+    fromEmail: env.RESEND_FROM_EMAIL,
+    appEnvironment: env.APP_ENV,
+    testMode: env.RESEND_TEST_MODE,
+    testRecipientEmail: env.RESEND_TEST_RECIPIENT_EMAIL,
+  });
+}
+
 export default {
   async scheduled(_controller, env) {
     const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), () => loadRecipientKey(env));
@@ -74,12 +85,7 @@ export default {
     // Aggregate counts only: never log recipients, tokens, keys or raw database errors.
     console.info('Scheduled event processing', JSON.stringify(report));
     const notifications = await new DrawNotificationService(new DrawNotificationsRepository(env.DB),
-      new ResendDrawNotificationSender({
-        apiKey: env.RESEND_API_KEY, fromEmail: env.RESEND_FROM_EMAIL,
-        appEnvironment: env.APP_ENV,
-        testMode: env.RESEND_TEST_MODE,
-        testRecipientEmail: env.RESEND_TEST_RECIPIENT_EMAIL,
-      })).run();
+      new DrawNotificationEmailSender(createMailDelivery(env))).run();
     console.info('Draw notification processing', JSON.stringify(notifications));
   },
   async fetch(request, env, context) {
@@ -108,12 +114,7 @@ export default {
           sessions, applicationOrigin: env.APP_ORIGIN,
           management: new InvitationManagementService(new InvitationsRepository(env.DB)),
           invitations: new InvitationService(new InvitationsRepository(env.DB),
-            new ResendInvitationSender({
-              apiKey: env.RESEND_API_KEY, fromEmail: env.RESEND_FROM_EMAIL,
-              appEnvironment: env.APP_ENV,
-              testMode: env.RESEND_TEST_MODE,
-              testRecipientEmail: env.RESEND_TEST_RECIPIENT_EMAIL,
-            }),
+            new InvitationEmailSender(createMailDelivery(env), env.APP_ORIGIN),
             new AuthRateLimiter(new AuthCountersRepository(env.DB))),
         });
       }
@@ -145,12 +146,7 @@ export default {
       if (url.pathname === '/api/password-recovery/request' || url.pathname === '/api/password-recovery/confirm') {
         return await handlePasswordRecoveryRequest(request, {
           recovery: new PasswordRecoveryService(new PasswordRecoveriesRepository(env.DB), new Argon2PasswordHasher(),
-            new ResendRecoverySender({
-              apiKey: env.RESEND_API_KEY, fromEmail: env.RESEND_FROM_EMAIL,
-              appEnvironment: env.APP_ENV,
-              testMode: env.RESEND_TEST_MODE,
-              testRecipientEmail: env.RESEND_TEST_RECIPIENT_EMAIL,
-            })),
+            new RecoveryEmailSender(createMailDelivery(env))),
           limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB)),
           applicationOrigin: env.APP_ORIGIN, tokenTtlSeconds: env.PASSWORD_RECOVERY_TTL_SECONDS,
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,
@@ -161,12 +157,7 @@ export default {
         return await handleEmailVerificationRequest(request, {
           sessions,
           verification: new EmailVerificationService(new EmailVerificationsRepository(env.DB),
-            new ResendVerificationSender({
-              apiKey: env.RESEND_API_KEY, fromEmail: env.RESEND_FROM_EMAIL,
-              appEnvironment: env.APP_ENV,
-              testMode: env.RESEND_TEST_MODE,
-              testRecipientEmail: env.RESEND_TEST_RECIPIENT_EMAIL,
-            })),
+            new VerificationEmailSender(createMailDelivery(env))),
           limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB)),
           applicationOrigin: env.APP_ORIGIN,
           tokenTtlSeconds: env.EMAIL_VERIFICATION_TTL_SECONDS,
