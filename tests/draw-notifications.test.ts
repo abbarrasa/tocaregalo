@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DrawNotificationService, type DrawNotificationStore } from '../src/application/draw-notification-service.ts';
-import { ResendDrawNotificationSender } from '../src/infrastructure/resend-draw-notification-sender.ts';
+import { DrawNotificationEmailSender } from '../src/infrastructure/draw-notification-email-sender.ts';
 import { authObject } from '../src/domain/authentication.ts';
+import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
 
-test('notification adapter sends only a generic closed-event notice through the existing protected transport', async () => {
-  const sender = new ResendDrawNotificationSender({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test' }, async (url, options) => {
+test('closed-event email uses the unavailable title and keeps assignment details private', async () => {
+  const sender = new DrawNotificationEmailSender(new ResendTransport({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test' }, async (url, options) => {
     assert.equal(url, 'https://api.resend.com/emails'); assert.equal(options?.redirect, 'manual');
     const body = authObject(JSON.parse(String(options?.body)));
     assert.deepEqual(body.to, ['participant@example.test']);
-    assert.equal(body.subject, 'Sorteo disponible en TocaRegalo');
+    assert.equal(body.subject, 'El sorteo ya no está disponible · TocaRegalo');
     assert.ok(typeof body.text === 'string'); const text = body.text;
     assert.ok(typeof text === 'string'); assert.match(text, /evento-1/); assert.match(text, /Inicia sesión/);
+    assert.ok(typeof body.html === 'string' && body.html.includes('El sorteo ya no está disponible'));
     return new Response(null, { status: 202 });
-  });
+  }));
   await sender.send({ eventId: 'evento-1', email: 'participant@example.test' });
 });
 

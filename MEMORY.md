@@ -33,6 +33,7 @@ Last updated: 2026-11-25. Dated handoff — verify current `git status` and file
 - **Field errors:** Registration/profile APIs return `{ code, fields }`; the frontend maps these entries to accessible control-level Spanish messages.
 - **Phone login:** National phone identifiers are normalized with `LOCAL_COUNTRY_PHONE_PREFIX`, default `+34`; explicit international prefixes remain unchanged.
 - **Resend development:** Use `RESEND_TEST_MODE=true` or `RESEND_TEST_RECIPIENT_EMAIL`; both require `APP_ENV=development`, and test mode skips external calls.
+- **Transactional email:** Message composition uses the provider-neutral `MailDelivery` contract; shared templates send escaped HTML and plain text, with a Spanish (Europe/Madrid) human-readable date for expiry times. Email palette: ivory `#F7F4ED`, charcoal `#28212A`, plum `#552545`, coral `#EE6C65`, white `#FFFFFF`, beige `#E7DFD5`, warm gray `#756960`. Resend routing/configuration stays in its transport adapter.
 - **Workstation path note:** If `node` is missing from a restricted agent PATH, check existing Node >=24 installations (e.g., `/home/albertusko/.nvm/versions/node/v24.22.2/bin/node`) rather than installing a second runtime.
 
 ## Pending & unverified items

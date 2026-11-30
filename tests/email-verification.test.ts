@@ -4,7 +4,8 @@ import { createEmailVerificationToken, hashEmailVerificationToken } from '../src
 import { hashSessionToken } from '../src/domain/session.ts';
 import { VerificationDeliveryError } from '../src/application/email-verification-service.ts';
 import { authObject } from '../src/domain/authentication.ts';
-import { ResendVerificationSender } from '../src/infrastructure/resend-verification-sender.ts';
+import { VerificationEmailSender } from '../src/infrastructure/verification-email-sender.ts';
+import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
 
 test('verification tokens are random, hashed and separated from session token hashes', async () => {
   const token = createEmailVerificationToken();
@@ -17,9 +18,9 @@ test('verification tokens are random, hashed and separated from session token ha
   await assert.rejects(hashEmailVerificationToken('invalid'), RangeError);
 });
 
-test('Resend adapter sends plain text to a fixed HTTPS endpoint', async () => {
+test('verification email reaches Resend with HTML and text alternatives', async () => {
   let calls = 0;
-  const sender = new ResendVerificationSender({ apiKey: 'synthetic-test-key', fromEmail: ' Sender@EXAMPLE.TEST ' },
+  const sender = new VerificationEmailSender(new ResendTransport({ apiKey: 'synthetic-test-key', fromEmail: ' Sender@EXAMPLE.TEST ' },
     async (url, init) => {
       calls++;
       assert.equal(url, 'https://api.resend.com/emails');
@@ -31,16 +32,18 @@ test('Resend adapter sends plain text to a fixed HTTPS endpoint', async () => {
       assert.equal(body.from, 'sender@example.test');
       assert.deepEqual(body.to, ['member@example.test']);
       assert.equal(body.subject, 'Confirma tu correo en TocaRegalo');
+      assert.ok(typeof body.html === 'string' && body.html.includes('#552545'));
+      assert.ok(body.html.includes('Este código caduca el 1 de enero de 1970 a las 1:00.'));
       assert.ok(init.body.includes('a'.repeat(64)));
       assert.equal(init.body.includes('synthetic-test-key'), false);
       return new Response(null, { status: 202 });
-    });
+    }));
   await sender.send({ email: 'member@example.test', token: 'a'.repeat(64), expiresAtMs: 50_000 });
   assert.equal(calls, 1);
 });
 
 test('Resend development test mode skips external calls and test-recipient redirection stays opt-in', async () => {
-  const testMode = new ResendVerificationSender({
+  const testMode = new VerificationEmailSender(new ResendTransport({
     apiKey: 'synthetic-test-key',
     fromEmail: 'sender@example.test',
     appEnvironment: 'development',
@@ -48,10 +51,10 @@ test('Resend development test mode skips external calls and test-recipient redir
     testRecipientEmail: 'developer@example.test',
   }, async (_url, init) => {
     assert.fail('Test mode must not call Resend.');
-  });
+  }));
   await testMode.send({ email: 'member@example.test', token: 'a'.repeat(64), expiresAtMs: 50_000 });
 
-  const redirected = new ResendVerificationSender({
+  const redirected = new VerificationEmailSender(new ResendTransport({
     apiKey: 'synthetic-test-key',
     fromEmail: 'sender@example.test',
     appEnvironment: 'development',
@@ -61,16 +64,16 @@ test('Resend development test mode skips external calls and test-recipient redir
     const body = authObject(JSON.parse(String(init?.body)));
     assert.deepEqual(body.to, ['developer@example.test']);
     return new Response(null, { status: 200 });
-  });
+  }));
   await redirected.send({ email: 'member@example.test', token: 'a'.repeat(64), expiresAtMs: 50_000 });
 
   for (const configuration of [
     { apiKey: 'synthetic-test-key', fromEmail: 'sender@example.test', appEnvironment: 'production', testMode: true },
     { apiKey: 'synthetic-test-key', fromEmail: 'sender@example.test', appEnvironment: 'production', testRecipientEmail: 'developer@example.test' },
   ]) {
-    const unsafe = new ResendVerificationSender(configuration, async () => {
+    const unsafe = new VerificationEmailSender(new ResendTransport(configuration, async () => {
       assert.fail('Development routing must not call Resend outside development.');
-    });
+    }));
     await assert.rejects(unsafe.send({ email: 'member@example.test', token: 'a'.repeat(64), expiresAtMs: 50_000 }), VerificationDeliveryError);
   }
 });
@@ -78,21 +81,21 @@ test('Resend development test mode skips external calls and test-recipient redir
 test('provider failures and bad configuration produce generic errors without leaking provider details', async () => {
   const message = { email: 'member@example.test', token: 'a'.repeat(64), expiresAtMs: 50_000 };
   for (const status of [302, 401, 429, 500]) {
-    const sender = new ResendVerificationSender({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test', appEnvironment: 'development', testMode: false },
-      async () => new Response('provider detail must not leak', { status }));
+    const sender = new VerificationEmailSender(new ResendTransport({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test', appEnvironment: 'development', testMode: false },
+      async () => new Response('provider detail must not leak', { status })));
     await assert.rejects(sender.send(message), error => error instanceof VerificationDeliveryError
       && error.message === 'Verification delivery unavailable.');
   }
-  const sender = new ResendVerificationSender({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test', appEnvironment: 'development', testMode: false },
-    async () => { throw new Error('sensitive provider detail'); });
+  const sender = new VerificationEmailSender(new ResendTransport({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test', appEnvironment: 'development', testMode: false },
+    async () => { throw new Error('sensitive provider detail'); }));
   await assert.rejects(sender.send(message), VerificationDeliveryError);
   for (const configuration of [
     { apiKey: undefined, fromEmail: 'sender@example.test' },
     { apiKey: 'synthetic-key', fromEmail: 'invalid' },
   ]) {
-    const unconfigured = new ResendVerificationSender(configuration, async () => {
+    const unconfigured = new VerificationEmailSender(new ResendTransport(configuration, async () => {
       assert.fail('No network call is permitted for invalid configuration.');
-    });
+    }));
     await assert.rejects(unconfigured.send(message), VerificationDeliveryError);
   }
 });

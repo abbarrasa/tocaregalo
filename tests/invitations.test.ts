@@ -5,9 +5,11 @@ import { hashSessionToken } from '../src/domain/session.ts';
 import { hashEmailVerificationToken } from '../src/domain/email-verification.ts';
 import { hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
 import { AuthInputError } from '../src/domain/authentication.ts';
-import { ResendInvitationSender } from '../src/infrastructure/resend-invitation-sender.ts';
+import { InvitationEmailSender } from '../src/infrastructure/invitation-email-sender.ts';
 import { InvitationService, InvitationDeliveryError, type InvitationStore } from '../src/application/invitation-service.ts';
 import { InvitationManagementService, type InvitationManagementStore } from '../src/application/invitation-management-service.ts';
+import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
+import { authObject } from '../src/domain/authentication.ts';
 
 test('invitation tokens are random, purpose-separated and addressed with normalized email', async () => {
   const token = createInvitationToken();
@@ -51,16 +53,25 @@ test('invitation use case authorizes before quotas and invalidates only the fail
 
 test('invitation sender uses distinct text, stored group context and tracking-free transport', async () => {
   const token = createInvitationToken();
-  const sender = new ResendInvitationSender({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test' }, async (url, init) => {
+  const sender = new InvitationEmailSender(new ResendTransport({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test' }, async (url, init) => {
     assert.equal(url, 'https://api.resend.com/emails');
     assert.equal(init?.redirect, 'manual');
     assert.ok(typeof init?.body === 'string');
     assert.ok(init.body.includes('Friends'));
     assert.ok(init.body.includes(token));
     assert.ok(init.body.includes('recipient@example.test'));
-    assert.equal(init.body.includes('enable_text":true'), false);
+    assert.ok(init.body.includes('"html":'));
+    const payload = authObject(JSON.parse(init.body));
+    assert.equal(typeof payload.html, 'string');
+    const html = payload.html;
+    assert.equal(typeof payload.text, 'string');
+    const link = typeof html === 'string' ? html.match(/href="([^"]+)"/) : null;
+    const href = link?.[1];
+    assert.ok(href);
+    assert.equal(href.includes(token), false);
+    assert.match(String(payload.text), /Ir a invitaciones: https:\/\/app\.example\.test\/#invitations/);
     return new Response(null, { status: 202 });
-  });
+  }), 'https://app.example.test');
   await sender.send({ email: 'recipient@example.test', groupName: 'Friends', token, expiresAtMs: 604800000 });
 });
 
