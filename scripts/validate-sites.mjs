@@ -28,15 +28,36 @@ try {
   assert.match(index.headers.get('Content-Type'), /text\/html/);
   const html = await index.text();
   assert.match(html, /TocaRegalo/);
-  const js = html.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
-  const css = html.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
-  assert.ok(js && css);
-  for (const [path, type] of [[js, /javascript/], [css, /text\/css/], ['/gift.svg', /image\/svg\+xml/]]) {
+  const marketingCss = html.match(/href="(\/marketing\.css)"/)?.[1];
+  assert.ok(marketingCss);
+  const app = await mf.dispatchFetch(origin + '/app/');
+  assert.equal(app.status, 200);
+  assert.match(app.headers.get('Content-Type'), /text\/html/);
+  const appHtml = await app.text();
+  const js = appHtml.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
+  const appCss = appHtml.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
+  assert.ok(js && appCss);
+  for (const path of ['/sorteo-amigo-invisible/', '/como-organizar-amigo-invisible/', '/reglas-amigo-invisible/', '/ideas-regalos-amigo-invisible/']) {
+    const page = await mf.dispatchFetch(origin + path);
+    assert.equal(page.status, 200, 'Expected a public page at ' + path);
+    assert.match(page.headers.get('Content-Type'), /text\/html/);
+  }
+  for (const [path, type] of [[marketingCss, /text\/css/], [js, /javascript/], [appCss, /text\/css/], ['/gift.svg', /image\/svg\+xml/]]) {
     const response = await mf.dispatchFetch(origin + path);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('Content-Type'), type);
     assert.ok((await response.text()).length > 0);
   }
+  const robots = await mf.dispatchFetch(origin + '/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get('Content-Type'), /text\/plain/);
+  assert.match(await robots.text(), /Sitemap: https:\/\/tocaregalo\.es\/sitemap\.xml/);
+  const sitemap = await mf.dispatchFetch(origin + '/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
+  const sitemapText = await sitemap.text();
+  assert.match(sitemapText, /<loc>https:\/\/tocaregalo\.es\/<\/loc>/);
+  assert.doesNotMatch(sitemapText, /\/app\//);
   const head = await mf.dispatchFetch(origin + '/', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
