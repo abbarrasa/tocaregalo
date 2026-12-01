@@ -69,8 +69,26 @@ test('compiled site serves public assets and preserves API routing on one origin
     assert.match(html, /property="og:title"/, path);
     assert.match(html, /href="\/app\/#login"/, path);
     assert.match(html, /href="\/app\/#groups"/, path);
+    assert.match(html, /href="\/privacidad\/"/, path);
+    assert.match(html, /href="\/aviso-legal\/"/, path);
     assert.doesNotMatch(html, /\/src\/main\.ts/, path);
   }
+  const privacy = await mf.dispatchFetch(origin + '/privacidad/');
+  assert.equal(privacy.status, 200);
+  assert.match(privacy.headers.get('Content-Type') ?? '', /text\/html/);
+  const privacyHtml = await privacy.text();
+  assert.match(privacyHtml, /<h1>Privacidad<\/h1>/);
+  assert.match(privacyHtml, /Alberto Buitrago Barrasa/);
+  assert.match(privacyHtml, /No se ha producido un cambio de responsable/);
+  assert.match(privacyHtml, /no-reply@tocaregalo\.es/);
+  assert.doesNotMatch(privacyHtml, /abbarrasa@gmail\.com/);
+  assert.doesNotMatch(privacyHtml, /Calle Gandhi|\bNIF\b/);
+  const legal = await mf.dispatchFetch(origin + '/aviso-legal/');
+  assert.equal(legal.status, 200);
+  assert.match(legal.headers.get('Content-Type') ?? '', /text\/html/);
+  const legalHtml = await legal.text();
+  assert.match(legalHtml, /<h1>Aviso legal<\/h1>/);
+  assert.match(legalHtml, /Calle Gandhi, 2, 28922 Alcorcón, Madrid/);
   const root = await mf.dispatchFetch(origin + '/');
   const rootHtml = await root.text();
   assert.match(rootHtml, /location\.replace\('\/app\/' \+ location\.hash\)/);
@@ -83,6 +101,11 @@ test('compiled site serves public assets and preserves API routing on one origin
   const js = appHtml.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
   const css = appHtml.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
   assert.ok(js); assert.ok(css);
+  assert.match(appHtml, /<div id="app"><\/div>/);
+  const appBundle = await mf.dispatchFetch(origin + js);
+  const appBundleText = await appBundle.text();
+  assert.match(appBundleText, /\/privacidad\//);
+  assert.match(appBundleText, /\/aviso-legal\//);
   for (const [path, type] of [[js, /javascript/], [css, /text\/css/], ['/gift.svg', /image\/svg\+xml/], ['/marketing.css', /text\/css/]] as const) {
     const response = await mf.dispatchFetch(origin + path);
     assert.equal(response.status, 200);

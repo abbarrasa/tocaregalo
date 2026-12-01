@@ -16,6 +16,8 @@ export default defineConfig({
         resolve(process.cwd(), 'frontend/como-organizar-amigo-invisible/index.html'),
         resolve(process.cwd(), 'frontend/reglas-amigo-invisible/index.html'),
         resolve(process.cwd(), 'frontend/ideas-regalos-amigo-invisible/index.html'),
+        resolve(process.cwd(), 'frontend/privacidad/index.html'),
+        resolve(process.cwd(), 'frontend/aviso-legal/index.html'),
       ],
     },
   },

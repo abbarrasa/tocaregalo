@@ -3,3 +3,4 @@
 @media(max-width:760px){.header-nav{gap:16px}.header-nav>a.login-link{display:inline}.login-full{display:none}.login-short{display:inline}}
 @media(max-width:400px){.site-header{gap:10px}.brand{gap:5px;font-size:1.15rem}.brand img{width:34px;height:34px}.header-nav{gap:9px}.button-small{padding:7px 10px;font-size:.82rem}}
 .header-nav .button:hover{color:#fff;text-decoration:none}
+.legal-links{display:flex;flex-wrap:wrap;gap:14px}.legal-links a{color:var(--plum);text-decoration:underline;text-underline-offset:3px;font-weight:650}

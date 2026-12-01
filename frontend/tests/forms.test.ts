@@ -41,6 +41,20 @@ beforeEach(() => { history.replaceState(null, '', '/#login'); localStorage.clear
 afterEach(() => { app?.unmount(); app = undefined; document.body.replaceChildren(); });
 
 describe('authentication screens', () => {
+  it('uses the landing-page brand and footer throughout the application', async () => {
+    await mount(clientStub());
+    const headerBrand = element('.masthead .brand', HTMLAnchorElement);
+    expect(headerBrand.getAttribute('aria-label')).toBe('TocaRegalo, inicio');
+    expect(headerBrand.querySelector('img')?.getAttribute('src')).toMatch(/^(?:\/gift\.svg|data:image\/svg\+xml)/);
+    expect(headerBrand.querySelector('.brand-accent')?.textContent).toBe('Regalo');
+
+    const footer = element('footer.site-footer', HTMLElement);
+    expect(footer.querySelector('.footer-brand img')?.getAttribute('src')).toMatch(/^(?:\/gift\.svg|data:image\/svg\+xml)/);
+    expect(footer.querySelector('.footer-brand .brand-accent')?.textContent).toBe('Regalo');
+    expect(footer.querySelector('.legal-links a[href="/privacidad/"]')?.textContent).toBe('Privacidad');
+    expect(footer.querySelector('.legal-links a[href="/aviso-legal/"]')?.textContent).toBe('Aviso legal');
+    expect(footer.textContent).toContain('Compartir. Sorprender. Regalar.');
+  });
   it('shows an actionable Spanish ownership recovery screen after Google callback', async () => {
     const client = clientStub(); await mount(client);
     await page('#recover-social');
@@ -105,6 +119,11 @@ describe('authentication screens', () => {
     await vi.waitFor(() => expect(document.querySelector('#email')?.classList.contains('is-invalid')).toBe(true));
     expect(document.querySelector('#email')?.getAttribute('aria-invalid')).toBe('true');
     expect(document.body.textContent).toContain('correo electrónico válido');
+  });
+  it('links the registration screen to the privacy information', async () => {
+    await mount(clientStub()); await page('#register');
+    const privacy = [...document.querySelectorAll('a')].find(item => item.textContent?.includes('Política de privacidad'));
+    expect(privacy?.getAttribute('href')).toBe('/privacidad/');
   });
   it('registers without optional fields, preserves six Unicode characters and returns to login without issuing a session', async () => {
     const client = clientStub(); await mount(client); await page('#register');
