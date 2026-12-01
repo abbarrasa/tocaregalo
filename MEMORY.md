@@ -1,11 +1,14 @@
 # TocaRegalo project memory
 
-Last updated: 2026-11-25. Dated handoff — verify current `git status` and files before editing. Supersedes earlier historical assumptions where newer migrations/features exist.
+Last updated: 2026-12-01. Dated handoff — verify current `git status` and files before editing. Supersedes earlier historical assumptions where newer migrations/features exist.
 
 ## Product & architectural baseline
 
 - **Repository & scope:** TocaRegalo (independent TypeScript + Vue 3 + Bootstrap 5 + Cloudflare Workers + D1 + Resend HTTPS implementation; Symfony lives in a separate repo). The v1.2 spec is not yet present; `/home/albertusko/Proyectos/TocaRegalo.html` (read 2026-11-20) is a visual reference only, not a replacement for backend/privacy rules.
 - **Same-origin routing:** API (`/api`, `/api/*`, `/health`) runs on the Worker; static assets (`dist/frontend`) use hash routing (`#groups`, `#account`, `#invitations`, `#groups/<id>/events`, `#events/<id>`) with `not_found_handling=none` in `wrangler.site.jsonc` and `Cache-Control: no-store` on API responses.
+- **Public SEO pages:** The Vite multi-page build serves static Spanish pages at `/`, `/sorteo-amigo-invisible/`, `/como-organizar-amigo-invisible/`, `/reglas-amigo-invisible/` and `/ideas-regalos-amigo-invisible/`. The private Vue app is `/app/` (`noindex,nofollow`); old root hash links redirect client-side to `/app/` for compatibility. `frontend/public/robots.txt` points to the public-only sitemap. Keep auth/private content out of the sitemap and preserve real 404s.
+- **Public entry CTAs:** Public “Crear grupo”/start buttons target `/app/#groups`: signed-in users land on their group list, while unauthenticated visitors see the login screen. Google OAuth creates an account for a new verified email; email/password registration remains available from login. Keep an explicit `/app/#login` link visible in public headers.
+- **Legal information:** `/privacidad/` and `/aviso-legal/` are static public pages linked from public/app footers and all transactional email formats. The current controller is the individual owner; no controller transfer is being announced. The NIF is intentionally omitted. Account deletion is requested by email because there is no self-service deletion flow; provider geography/production configuration should be verified before changing privacy statements.
 
 ## Key modules & migrations
 
@@ -39,6 +42,7 @@ Last updated: 2026-11-25. Dated handoff — verify current `git status` and file
 ## Pending & unverified items
 
 - **Production & external services:** No remote D1 migration/deployment, real secrets (`RESEND_API_KEY`, `DRAW_CIPHER_KEY_HEX`, `DRAW_INDEX_KEY_HEX`, optional `DRAW_PREVIOUS_CIPHER_KEYS_JSON`), real email deliverability testing, or production Argon2id CPU profiling has been performed yet.
+- **Legal content review:** The public privacy/notice pages reflect current code and controller details supplied by the owner; they are not legal certification. Confirm the production Cloudflare region/transfer setup and whether LSSI address publication applies before treating the copy as final legal advice.
 - **Timing & product scope:** The <=60s post-due closure target is not certified by a 1-minute Cron or local tests alone. Phone verification, voluntary group exit, ownership transfer, account/recipient deletion policies, and any v1.2 extensions require explicit specification and approval before implementation. Browser QA in `docs/qa/browser-validation/README.md` verified core flows in local Chromium (including fix and revalidation of the post-verification navigation lock), with mobile/cross-browser and production TLS/cookie checks still pending.
 
 ## ChatGPT Sites hosting artifact

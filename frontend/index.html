@@ -3,13 +3,42 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#faf5e9">
-    <meta name="description" content="Organiza tus intercambios y consulta en privado a quién te toca regalar.">
-    <title>TocaRegalo · Intercambios de regalos</title>
+    <meta name="theme-color" content="#F7F4ED">
+    <meta name="description" content="Organiza gratis tu amigo invisible online. Crea un grupo, invita a las personas participantes y consulta tu asignación de forma privada.">
+    <link rel="canonical" href="https://tocaregalo.es/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:site_name" content="TocaRegalo">
+    <meta property="og:title" content="Amigo invisible online y gratis | TocaRegalo">
+    <meta property="og:description" content="Organiza tu intercambio de regalos, invita a tu grupo y descubre en privado a quién te toca regalar.">
+    <meta property="og:url" content="https://tocaregalo.es/">
+    <meta property="og:image" content="https://tocaregalo.es/gift.svg">
+    <meta name="twitter:card" content="summary">
+    <title>Amigo invisible online y gratis | TocaRegalo</title>
     <link rel="icon" type="image/svg+xml" href="/gift.svg">
+    <link rel="stylesheet" href="/marketing.css">
+    <script>
+      if (location.hash) location.replace('/app/' + location.hash);
+    </script>
   </head>
   <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="/" aria-label="TocaRegalo, inicio"><img src="/gift.svg" width="40" height="40" alt=""><span>Toca<span class="brand-accent">Regalo</span></span></a>
+        <nav class="header-nav" aria-label="Navegación principal"><a href="/sorteo-amigo-invisible/">Cómo funciona</a><a href="/como-organizar-amigo-invisible/">Guía</a><a class="login-link" href="/app/#login"><span class="login-full">Iniciar sesión</span><span class="login-short" aria-hidden="true">Entrar</span></a><a class="button button-small" href="/app/#groups">Crear grupo</a></nav>
+      </header>
+      <main id="contenido">
+        <section class="hero">
+          <div class="hero-copy"><p class="eyebrow">LAS MEJORES SORPRESAS SE COMPARTEN</p><h1>Organiza tu amigo invisible <span>sin desvelar las sorpresas</span></h1><p class="lead">Crea un grupo, invita a quienes participan y prepara el sorteo. Cada persona consulta en privado a quién le toca regalar.</p><div class="hero-actions"><a class="button" href="/app/#groups">Organizar mi sorteo gratis</a><a class="text-link" href="/sorteo-amigo-invisible/">Descubre cómo funciona <span aria-hidden="true">→</span></a></div><p class="reassurance">Gratis para organizar tus intercambios. Sin pagos ni planes premium.</p></div>
+          <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><img src="/gift.svg" width="190" height="190" alt=""></div>
+        </section>
+        <section class="feature-section" aria-labelledby="steps-title"><div class="section-heading"><p class="eyebrow">UN PLAN SENCILLO</p><h2 id="steps-title">Tu intercambio, en tres pasos</h2><p>Todo el grupo sabe cómo participar y cada asignación se mantiene privada.</p></div><ol class="steps"><li><span class="step-number">01</span><h3>Crea un grupo</h3><p>Ponle un nombre para reconocer fácilmente el intercambio.</p></li><li><span class="step-number">02</span><h3>Invita al grupo</h3><p>Añade a las personas por correo para que puedan incorporarse con su cuenta.</p></li><li><span class="step-number">03</span><h3>Prepara el sorteo</h3><p>Cuando haya al menos tres miembros, el propietario puede realizar el sorteo. Cada participante consulta su propio resultado.</p></li></ol></section>
+        <section class="privacy-callout"><div><p class="eyebrow">LA SORPRESA ES DE CADA PERSONA</p><h2>Tu asignación, en privado</h2><p>El resultado no aparece en una lista pública del grupo. Cada participante consulta únicamente su propia asignación desde su cuenta.</p></div><a class="text-link" href="/sorteo-amigo-invisible/">Más sobre el sorteo <span aria-hidden="true">→</span></a></section>
+        <section class="guide-links" aria-labelledby="guides-title"><div class="section-heading"><p class="eyebrow">PREPARA LA CELEBRACIÓN</p><h2 id="guides-title">Ideas para que todo salga bien</h2></div><div class="guide-grid"><a class="guide-card" href="/como-organizar-amigo-invisible/"><span>01 · ORGANIZACIÓN</span><h3>Cómo organizar un amigo invisible</h3><p>Ordena los pasos antes de invitar al grupo.</p><span class="card-arrow" aria-hidden="true">↗</span></a><a class="guide-card" href="/reglas-amigo-invisible/"><span>02 · ACUERDOS</span><h3>Reglas para el amigo invisible</h3><p>Ideas para acordar presupuesto, fechas y dinámica.</p><span class="card-arrow" aria-hidden="true">↗</span></a><a class="guide-card" href="/ideas-regalos-amigo-invisible/"><span>03 · INSPIRACIÓN</span><h3>Ideas de regalos</h3><p>Encuentra un detalle pensado para la persona que te toca.</p><span class="card-arrow" aria-hidden="true">↗</span></a></div></section>
+        <section class="closing-cta"><p class="eyebrow">PEQUEÑOS DETALLES, GRANDES ILUSIONES</p><h2>¿Empezamos a organizarlo?</h2><p>Crea tu grupo y prepara el próximo intercambio de regalos.</p><a class="button button-light" href="/app/#groups">Crear mi grupo gratis</a></section>
+      </main>
+      <footer class="site-footer"><a class="brand footer-brand" href="/"><img src="/gift.svg" width="30" height="30" alt=""><span>Toca<span class="brand-accent">Regalo</span></span></a><nav class="legal-links" aria-label="Información legal"><a href="/privacidad/">Privacidad</a><a href="/aviso-legal/">Aviso legal</a></nav><span>Compartir. Sorprender. Regalar.</span></footer>
+    </div>
   </body>
 </html>

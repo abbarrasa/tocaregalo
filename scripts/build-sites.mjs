@@ -8,6 +8,7 @@ const dist = join(root, 'dist');
 const types = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'], ['.svg', 'image/svg+xml'],
+  ['.txt', 'text/plain; charset=utf-8'], ['.xml', 'application/xml; charset=utf-8'],
 ]);
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
 const run = (script, args) => execFileSync(process.execPath, [join(root, script), ...args], {
@@ -48,7 +49,8 @@ export default {
     if (path === '/api' || path.startsWith('/api/') || path === '/health') {
       return application.fetch(request, env, context);
     }
-    const asset = assets.get(path === '/' ? '/index.html' : path);
+    const assetPath = path.endsWith('/') ? path + 'index.html' : path;
+    const asset = assets.get(assetPath);
     if (!asset) return new Response('Not found', { status: 404 });
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });

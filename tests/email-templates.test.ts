@@ -23,9 +23,13 @@ test('transactional email follows the app header and keeps HTML and plain-text a
   assert.match(email.html, /Ir a invitaciones/);
   assert.match(email.html, /Si el botón no funciona/);
   assert.match(email.html, /Este correo se ha generado automáticamente/);
+  assert.match(email.html, /href="https:\/\/tocaregalo\.es\/privacidad\/"[^>]*>Privacidad<\/a>/);
+  assert.match(email.html, /href="https:\/\/tocaregalo\.es\/aviso-legal\/"[^>]*>Aviso legal<\/a>/);
   assert.match(email.text, /123456/);
   assert.match(email.text, /Ir a invitaciones: https:\/\/app\.example\.test\/#invitations/);
   assert.match(email.text, /El equipo de TocaRegalo/);
+  assert.match(email.text, /Privacidad: https:\/\/tocaregalo\.es\/privacidad\//);
+  assert.match(email.text, /Aviso legal: https:\/\/tocaregalo\.es\/aviso-legal\//);
 });
 
 test('email expiry dates are formatted for Spanish readers in mainland Spain time', () => {
