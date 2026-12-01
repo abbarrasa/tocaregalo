@@ -106,6 +106,11 @@ describe('authentication screens', () => {
     expect(document.querySelector('#email')?.getAttribute('aria-invalid')).toBe('true');
     expect(document.body.textContent).toContain('correo electrónico válido');
   });
+  it('links the registration screen to the privacy information', async () => {
+    await mount(clientStub()); await page('#register');
+    const privacy = [...document.querySelectorAll('a')].find(item => item.textContent?.includes('Política de privacidad'));
+    expect(privacy?.getAttribute('href')).toBe('/privacidad/');
+  });
   it('registers without optional fields, preserves six Unicode characters and returns to login without issuing a session', async () => {
     const client = clientStub(); await mount(client); await page('#register');
     expect(element('#phone', HTMLInputElement).required).toBe(false);

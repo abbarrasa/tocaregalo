@@ -106,6 +106,6 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', navigate));
         </div>
       </template>
     </main>
-    <footer class="site-footer"><span>TocaRegalo</span><span>Pequeños detalles, grandes ilusiones.</span></footer>
+    <footer class="site-footer"><span>TocaRegalo</span><nav aria-label="Información legal"><a href="/privacidad/">Privacidad</a><a href="/aviso-legal/">Aviso legal</a></nav><span>Pequeños detalles, grandes ilusiones.</span></footer>
   </div>
 </template>

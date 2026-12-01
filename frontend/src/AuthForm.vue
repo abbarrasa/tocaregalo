@@ -83,7 +83,7 @@ function startSocialLogin(provider: 'google') {
     </div>
     <p class="text-muted mt-3" v-if="page === 'login'">Con Google puedes entrar a una cuenta existente o crear una nueva. También puedes usar correo y contraseña.</p>
     <p class="text-muted mt-3" v-else-if="page === 'recover-social'">Google encontró una cuenta existente con ese correo, pero todavía no estaba verificada. Recupera primero el acceso por contraseña o teléfono, verifica el correo y después vuelve a iniciar sesión con Google.</p>
-    <p class="text-muted mt-3" v-else-if="page === 'register'">Tu próximo intercambio empieza aquí.</p>
+    <p class="text-muted mt-3" v-else-if="page === 'register'">Tu próximo intercambio empieza aquí. Consulta nuestra <a href="/privacidad/">Política de privacidad</a> para saber cómo tratamos tus datos.</p>
     <p class="text-muted mt-3" v-else-if="page === 'reset'">Introduce el código de tu correo y elige una contraseña nueva.</p>
     <div v-if="sent" class="alert alert-success mt-4" role="status">
       Si existe una cuenta con esos datos, recibirás instrucciones en su correo. Revisa también la carpeta de spam.
