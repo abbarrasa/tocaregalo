@@ -80,7 +80,8 @@ test('compiled site serves public assets and preserves API routing on one origin
   assert.match(privacyHtml, /<h1>Privacidad<\/h1>/);
   assert.match(privacyHtml, /Alberto Buitrago Barrasa/);
   assert.match(privacyHtml, /No se ha producido un cambio de responsable/);
-  assert.match(privacyHtml, /abbarrasa@gmail\.com/);
+  assert.match(privacyHtml, /no-reply@tocaregalo\.es/);
+  assert.doesNotMatch(privacyHtml, /abbarrasa@gmail\.com/);
   assert.doesNotMatch(privacyHtml, /Calle Gandhi|\bNIF\b/);
   const legal = await mf.dispatchFetch(origin + '/aviso-legal/');
   assert.equal(legal.status, 200);
