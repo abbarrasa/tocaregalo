@@ -37,6 +37,11 @@ try {
   const js = appHtml.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
   const appCss = appHtml.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
   assert.ok(js && appCss);
+  for (const path of ['/sorteo-amigo-invisible/', '/como-organizar-amigo-invisible/', '/reglas-amigo-invisible/', '/ideas-regalos-amigo-invisible/']) {
+    const page = await mf.dispatchFetch(origin + path);
+    assert.equal(page.status, 200, 'Expected a public page at ' + path);
+    assert.match(page.headers.get('Content-Type'), /text\/html/);
+  }
   for (const [path, type] of [[marketingCss, /text\/css/], [js, /javascript/], [appCss, /text\/css/], ['/gift.svg', /image\/svg\+xml/]]) {
     const response = await mf.dispatchFetch(origin + path);
     assert.equal(response.status, 200);
