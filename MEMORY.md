@@ -6,6 +6,8 @@ Last updated: 2026-11-25. Dated handoff — verify current `git status` and file
 
 - **Repository & scope:** TocaRegalo (independent TypeScript + Vue 3 + Bootstrap 5 + Cloudflare Workers + D1 + Resend HTTPS implementation; Symfony lives in a separate repo). The v1.2 spec is not yet present; `/home/albertusko/Proyectos/TocaRegalo.html` (read 2026-11-20) is a visual reference only, not a replacement for backend/privacy rules.
 - **Same-origin routing:** API (`/api`, `/api/*`, `/health`) runs on the Worker; static assets (`dist/frontend`) use hash routing (`#groups`, `#account`, `#invitations`, `#groups/<id>/events`, `#events/<id>`) with `not_found_handling=none` in `wrangler.site.jsonc` and `Cache-Control: no-store` on API responses.
+- **Public SEO pages:** The Vite multi-page build serves static Spanish pages at `/`, `/sorteo-amigo-invisible/`, `/como-organizar-amigo-invisible/`, `/reglas-amigo-invisible/` and `/ideas-regalos-amigo-invisible/`. The private Vue app is `/app/` (`noindex,nofollow`); old root hash links redirect client-side to `/app/` for compatibility. `frontend/public/robots.txt` points to the public-only sitemap. Keep auth/private content out of the sitemap and preserve real 404s.
+- **Public entry CTAs:** Public “Crear grupo”/start buttons target `/app/#groups`: signed-in users land on their group list, while unauthenticated visitors see the login screen. Google OAuth creates an account for a new verified email; email/password registration remains available from login. Keep an explicit `/app/#login` link visible in public headers.
 
 ## Key modules & migrations
 

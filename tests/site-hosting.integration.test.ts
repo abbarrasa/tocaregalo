@@ -51,22 +51,53 @@ test('compiled site serves public assets and preserves API routing on one origin
     await applyMigration(db, name);
   }
 
-  const index = await mf.dispatchFetch(origin + '/');
-  assert.equal(index.status, 200);
-  assert.match(index.headers.get('Content-Type') ?? '', /text\/html/);
-  const html = await index.text();
-  assert.match(html, /TocaRegalo/);
-  assert.doesNotMatch(html, /\/src\/main.ts/);
-  const js = html.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
-  const css = html.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
+  const publicPages = [
+    ['/', 'Organiza tu amigo invisible', 'https://tocaregalo.es/'],
+    ['/sorteo-amigo-invisible/', 'Organiza tu sorteo de amigo invisible online', 'https://tocaregalo.es/sorteo-amigo-invisible/'],
+    ['/como-organizar-amigo-invisible/', 'Cómo organizar un amigo invisible', 'https://tocaregalo.es/como-organizar-amigo-invisible/'],
+    ['/reglas-amigo-invisible/', 'Reglas para el amigo invisible', 'https://tocaregalo.es/reglas-amigo-invisible/'],
+    ['/ideas-regalos-amigo-invisible/', 'Ideas de regalos para el amigo invisible', 'https://tocaregalo.es/ideas-regalos-amigo-invisible/'],
+  ] as const;
+  for (const [path, heading, canonical] of publicPages) {
+    const response = await mf.dispatchFetch(origin + path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers.get('Content-Type') ?? '', /text\/html/, path);
+    const html = await response.text();
+    assert.match(html, /<html lang="es">/i, path);
+    assert.match(html, new RegExp(`<h1[^>]*>${heading}`), path);
+    assert.match(html, new RegExp(`<link rel="canonical" href="${canonical.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">`), path);
+    assert.match(html, /property="og:title"/, path);
+    assert.match(html, /href="\/app\/#login"/, path);
+    assert.match(html, /href="\/app\/#groups"/, path);
+    assert.doesNotMatch(html, /\/src\/main\.ts/, path);
+  }
+  const root = await mf.dispatchFetch(origin + '/');
+  const rootHtml = await root.text();
+  assert.match(rootHtml, /location\.replace\('\/app\/' \+ location\.hash\)/);
+  const app = await mf.dispatchFetch(origin + '/app/');
+  assert.equal(app.status, 200);
+  assert.match(app.headers.get('Content-Type') ?? '', /text\/html/);
+  const appHtml = await app.text();
+  assert.match(appHtml, /name="robots" content="noindex, nofollow"/);
+  assert.match(appHtml, /<div id="app"><\/div>/);
+  const js = appHtml.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
+  const css = appHtml.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
   assert.ok(js); assert.ok(css);
-  for (const [path, type] of [[js, /javascript/], [css, /text\/css/], ['/gift.svg', /image\/svg\+xml/]] as const) {
+  for (const [path, type] of [[js, /javascript/], [css, /text\/css/], ['/gift.svg', /image\/svg\+xml/], ['/marketing.css', /text\/css/]] as const) {
     const response = await mf.dispatchFetch(origin + path);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('Content-Type') ?? '', type);
     assert.equal(response.headers.get('Set-Cookie'), null);
     await response.body?.cancel();
   }
+  const robots = await mf.dispatchFetch(origin + '/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(await robots.text(), /Sitemap: https:\/\/tocaregalo\.es\/sitemap\.xml/);
+  const sitemap = await mf.dispatchFetch(origin + '/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  const sitemapXml = await sitemap.text();
+  for (const [, , canonical] of publicPages) assert.match(sitemapXml, new RegExp(`<loc>${canonical.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</loc>`));
+  assert.doesNotMatch(sitemapXml, /\/app\//);
   const head = await mf.dispatchFetch(origin + '/', { method: 'HEAD' });
   assert.equal(head.status, 200); assert.equal(await head.text(), '');
   const health = await mf.dispatchFetch(origin + '/health');

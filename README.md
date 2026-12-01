@@ -31,7 +31,13 @@ Node, Worker y componentes Vue con configuraciones independientes.
 
 ## Frontend: acceso, cuenta, grupos, invitaciones y eventos
 
-[frontend](frontend/) contiene la primera entrega Vue/Bootstrap: login por correo
+[frontend](frontend/) contiene páginas públicas estáticas para la portada y las
+guías de sorteo, organización, reglas e ideas de regalo. Cada página tiene HTML y
+metadatos propios. La aplicación Vue/Bootstrap está en `/app/` y lleva `noindex`.
+Los botones públicos para empezar enlazan a `/app/#groups`: una sesión vigente
+abre los grupos; sin sesión se muestra el acceso, con Google o correo y contraseña.
+Google crea una cuenta si el correo verificado aún no existe. El enlace visible
+«Iniciar sesión» usa `/app/#login`. La aplicación incluye login por correo
 o teléfono, registro público, recuperación con código, consulta de cuenta,
 verificación de correo y logout. Conserva el estilo del prototipo HTML facilitado
 el 20-11-2026: marfil, ciruela, coral, títulos serif y logotipo de regalo.
@@ -48,8 +54,9 @@ npm run dev:api
 npm run dev:frontend
 ```
 
-Abrir `https://localhost:5173/`. Vite genera un certificado autofirmado únicamente
-para desarrollo; el navegador puede pedir que se confíe explícitamente en él.
+Abrir `https://localhost:5173/` para la portada o `https://localhost:5173/app/`
+para la aplicación. Vite genera un certificado autofirmado únicamente para
+desarrollo; el navegador puede pedir que se confíe explícitamente en él.
 La API local escucha en `127.0.0.1:8787`; Vite envía `/api` a ese servidor sin
 reescribir Origin. `dev:api` fija `APP_ORIGIN=https://localhost:5173` solo para
 esa ejecución. Conservar exactamente ese hostname y puerto para las cookies
@@ -73,8 +80,10 @@ en las contraseñas; apellidos y teléfono son opcionales.
 `npm run build:site` compila el frontend en `dist/frontend` y empaqueta el Worker
 en `dist/worker` mediante un dry run de [wrangler.site.jsonc](wrangler.site.jsonc).
 No publica nada. Esta configuración sirve assets y API bajo el mismo origen:
-`/api`, `/api/*` y `/health` pasan primero al backend. La navegación usa fragmentos
-(`#groups`, `#account`); no hay fallback de rutas inexistentes a `index.html`.
+`/api`, `/api/*` y `/health` pasan primero al backend. La aplicación usa fragmentos
+(`#groups`, `#account`); las rutas raíz heredadas con fragmentos redirigen a
+`/app/`. `robots.txt` apunta al sitemap de páginas públicas; no hay fallback de
+rutas inexistentes a `index.html`.
 Los errores de API no se convierten en HTML. Los assets públicos no contienen
 cuentas, sesiones ni asignaciones. No se necesita un binding de assets en el código:
 el enrutamiento lo realiza Cloudflare antes de ejecutar el Worker.
