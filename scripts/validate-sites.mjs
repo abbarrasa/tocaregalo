@@ -37,6 +37,16 @@ try {
     assert.match(response.headers.get('Content-Type'), type);
     assert.ok((await response.text()).length > 0);
   }
+  const robots = await mf.dispatchFetch(origin + '/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get('Content-Type'), /text\/plain/);
+  assert.match(await robots.text(), /Sitemap: https:\/\/tocaregalo\.es\/sitemap\.xml/);
+  const sitemap = await mf.dispatchFetch(origin + '/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
+  const sitemapText = await sitemap.text();
+  assert.match(sitemapText, /<loc>https:\/\/tocaregalo\.es\/<\/loc>/);
+  assert.doesNotMatch(sitemapText, /\/app\//);
   const head = await mf.dispatchFetch(origin + '/', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
