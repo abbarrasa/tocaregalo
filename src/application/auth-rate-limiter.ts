@@ -1,8 +1,7 @@
-export const authWindowMs = 15 * 60_000;
+import type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
 
-export interface AuthCounterStore {
-  consume(keyHash: string, windowStartMs: number, limit: number): Promise<boolean>;
-}
+export const authWindowMs = 15 * 60_000;
+export type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
 
 export class AuthRateLimiter {
   private readonly store: AuthCounterStore;

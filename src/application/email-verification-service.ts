@@ -1,18 +1,11 @@
 import { createEmailVerificationToken, hashEmailVerificationToken, isEmailVerificationToken } from '../domain/email-verification.ts';
 import { requireId, requireTimestamp } from '../domain/validation.ts';
+import type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
+import type { VerificationSender } from './ports/outgoing/verification-sender.ts';
 
-export interface EmailVerificationStore {
-  issue(accountId: string, tokenHash: string, createdAtMs: number, expiresAtMs: number): Promise<{ email: string } | null>;
-  invalidate(accountId: string, tokenHash: string): Promise<void>;
-  consume(tokenHash: string, nowMs: number): Promise<boolean>;
-}
-
-export type VerificationMessage = Readonly<{ email: string; token: string; expiresAtMs: number }>;
-export interface VerificationSender { send(message: VerificationMessage): Promise<void> }
-
-export class VerificationDeliveryError extends Error {
-  constructor() { super('Verification delivery unavailable.'); this.name = 'VerificationDeliveryError'; }
-}
+export { VerificationDeliveryError } from './errors/verification-errors.ts';
+export type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
+export type { VerificationMessage, VerificationSender } from './ports/outgoing/verification-sender.ts';
 
 export class EmailVerificationService {
   private readonly store: EmailVerificationStore;

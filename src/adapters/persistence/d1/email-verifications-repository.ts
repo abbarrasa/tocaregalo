@@ -1,4 +1,4 @@
-import type { EmailVerificationStore } from '../../../application/email-verification-service.ts';
+import type { EmailVerificationStore } from '../../../application/ports/outgoing/email-verification-store.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 export class EmailVerificationsRepository implements EmailVerificationStore {

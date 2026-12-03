@@ -1,4 +1,5 @@
-import { authWindowMs, type AuthCounterStore } from '../../../application/auth-rate-limiter.ts';
+import { authWindowMs } from '../../../application/auth-rate-limiter.ts';
+import type { AuthCounterStore } from '../../../application/ports/outgoing/auth-counter-store.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 export class AuthCountersRepository implements AuthCounterStore {

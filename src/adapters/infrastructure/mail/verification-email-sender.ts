@@ -1,4 +1,5 @@
-import { VerificationDeliveryError, type VerificationMessage, type VerificationSender } from '../../../application/email-verification-service.ts';
+import { VerificationDeliveryError } from '../../../application/errors/verification-errors.ts';
+import type { VerificationMessage, VerificationSender } from '../../../application/ports/outgoing/verification-sender.ts';
 import type { MailDelivery } from '../../../application/mail-delivery.ts';
 import { formatEmailDate, renderTransactionalEmail } from './email-templates.ts';
 
