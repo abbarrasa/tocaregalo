@@ -1,11 +1,8 @@
 import { eventCursor, requireFutureClosure, type EventCreation, type GroupEvent, type EventCursor, type EventPageInput } from '../domain/events.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { EventStore } from './ports/outgoing/event-store.ts';
 
-export interface EventStore {
-  createEvent(actorAccountId: string, event: GroupEvent): Promise<void>;
-  findEventForAccount(eventId: string, actorAccountId: string): Promise<GroupEvent | null>;
-  listEventsForAccount(groupId: string, actorAccountId: string, limit: number, cursor: EventCursor | null): Promise<GroupEvent[] | null>;
-}
+export type { EventStore } from './ports/outgoing/event-store.ts';
 
 export class EventService {
   private readonly store: EventStore;

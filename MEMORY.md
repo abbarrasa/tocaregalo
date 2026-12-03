@@ -6,7 +6,7 @@ Last updated: 2026-12-01. Dated handoff — verify current `git status` and file
 
 - **Repository:** TypeScript + Vue 3 + Bootstrap 5 + Cloudflare Workers/D1 + Resend; Symfony is a separate repository. Preserve security and product invariants in AGENTS.md.
 - **Routing and public pages:** Worker serves `/api`, `/api/*`, `/health`; Vue app at `/app/`; public SEO pages, robots/sitemap and legal pages remain separate. Preserve same-origin routing and real 404s.
-- **Architecture migration:** Backend refactor is in progress on `feature/clean-architecture-backend`. Task 1 relocated adapters under `src/adapters/`; contract extraction has covered authentication, sessions, profiles, auth counters, verification, recovery, mail delivery, social identity, groups, and invitations under `src/application/ports/outgoing/`. Shared account/session models and neutral errors are in `models/` and `errors/`. Transitional re-exports preserve service import paths. Composition remains in `src/worker.ts`. Target and sequence: `docs/architecture/clean-architecture-refactoring.md`.
+- **Architecture migration:** Backend refactor is in progress on `feature/clean-architecture-backend`. Task 1 relocated adapters under `src/adapters/`; contract extraction has covered auth, sessions, profiles, counters, verification, recovery, mail, social identity, groups, invitations, members, and events under `src/application/ports/`. Shared account/session models and neutral errors are in `models/` and `errors/`; incoming event redraw is explicit. Transitional re-exports preserve service import paths. Composition remains in `src/worker.ts`. Target and sequence: `docs/architecture/clean-architecture-refactoring.md`.
 - **Frontend phase:** Vue components and clients remain in `frontend/src/`; extracting framework-independent controllers is phase two.
 - **Migrations (`0001`–`0014`):** Preserve schema and trigger history. `0010` lifecycle/version fences; `0011` bounded scheduled jobs and retry fences; `0012` durable closure notifications; `0013` social identities/OAuth states; `0014` recovery for accounts without credentials.
 
@@ -21,4 +21,4 @@ Last updated: 2026-12-01. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Contract extraction latest unit moved invitation ports, sender contract, and delivery error. Validation passed: `npm test` (188 backend and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Contract extraction latest unit moved member/event stores and the incoming redraw contract. Validation passed: `npm test` (188 backend and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.

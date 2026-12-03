@@ -2,6 +2,7 @@ import { drawRecipients } from '../domain/draw.ts';
 import { drawState, type EventSnapshot, type EventDrawState, type LifecycleResult } from '../domain/event-lifecycle.ts';
 import { encryptRecipient, type RecipientEnvelope, type RecipientKey } from '../domain/recipient-protection.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { EventRedraws } from './ports/incoming/events.ts';
 
 export type ProtectedAssignment = Readonly<{ giverId: string; envelope: RecipientEnvelope }>;
 export interface EventLifecycleStore {
@@ -12,7 +13,7 @@ export interface EventLifecycleStore {
   pendingRedraws(groupId: string, actorAccountId: string, afterId: string | null): Promise<string[]>;
 }
 
-export class EventLifecycleService {
+export class EventLifecycleService implements EventRedraws {
   private readonly store: EventLifecycleStore;
   private readonly key: () => Promise<RecipientKey>;
   private readonly now: () => number;

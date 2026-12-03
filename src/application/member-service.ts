@@ -1,15 +1,11 @@
 import type { GroupMember, MemberRemovalResult } from '../domain/members.ts';
 import type { PageInput } from '../domain/pagination.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { MemberStore } from './ports/outgoing/member-store.ts';
+import type { EventRedraws } from './ports/incoming/events.ts';
 
-export interface MemberStore {
-  listForMember(groupId: string, actorAccountId: string, limit: number, afterAccountId: string | null): Promise<GroupMember[] | null>;
-  removeForOwner(groupId: string, actorAccountId: string, accountId: string, nowMs: number): Promise<MemberRemovalResult>;
-}
-
-export interface MemberRedraws {
-  redrawAfterRemoval(actorAccountId: string, groupId: string): Promise<void>;
-}
+export type { MemberStore } from './ports/outgoing/member-store.ts';
+export type { EventRedraws as MemberRedraws } from './ports/incoming/events.ts';
 
 export class MemberRedrawPending extends Error {
   constructor(cause: unknown) {
@@ -20,8 +16,8 @@ export class MemberRedrawPending extends Error {
 export class MemberService {
   private readonly store: MemberStore;
   private readonly now: () => number;
-  private readonly redraws: MemberRedraws;
-  constructor(store: MemberStore, redraws: MemberRedraws, now = Date.now) {
+  private readonly redraws: EventRedraws;
+  constructor(store: MemberStore, redraws: EventRedraws, now = Date.now) {
     this.store = store; this.now = now; this.redraws = redraws;
   }
 

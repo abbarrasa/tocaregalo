@@ -1,4 +1,4 @@
-import type { MemberStore } from '../../../application/member-service.ts';
+import type { MemberStore } from '../../../application/ports/outgoing/member-store.ts';
 import type { GroupMember, MemberRemovalResult } from '../../../domain/members.ts';
 import type { PersistenceDatabase } from './d1.ts';
 

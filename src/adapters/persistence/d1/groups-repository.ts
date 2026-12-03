@@ -3,12 +3,13 @@ import { normalizedName, requireId, requireTimestamp } from '../../../domain/val
 import { GroupAccessError, type Group } from '../../../domain/groups.ts';
 import type { EventCursor, GroupEvent } from '../../../domain/events.ts';
 import type { GroupStore } from '../../../application/ports/outgoing/group-store.ts';
+import type { EventStore } from '../../../application/ports/outgoing/event-store.ts';
 export { GroupAccessError, type Group } from '../../../domain/groups.ts';
 export type { GroupEvent } from '../../../domain/events.ts';
 
 // All actorAccountId values must come from a verified session.
 // Ownership is derived from groups, never accepted as a caller-provided role.
-export class GroupsRepository implements GroupStore {
+export class GroupsRepository implements GroupStore, EventStore {
   private readonly db: PersistenceDatabase;
   constructor(db: PersistenceDatabase) { this.db = db; }
 
