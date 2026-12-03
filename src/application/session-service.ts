@@ -1,16 +1,10 @@
 import { createSessionToken, hashSessionToken, isSessionToken, sessionCsrfToken } from '../domain/session.ts';
 import { requireId, requireTimestamp } from '../domain/validation.ts';
+import type { Session } from './models/session.ts';
+import type { SessionStore } from './ports/outgoing/session-store.ts';
 
-export type Session = Readonly<{
-  tokenHash: string; accountId: string; createdAtMs: number; expiresAtMs: number;
-}>;
-
-export interface SessionStore {
-  insert(session: Session): Promise<void>;
-  insertForCredential(session: Session, passwordHash: string): Promise<boolean>;
-  findActive(tokenHash: string, nowMs: number): Promise<Session | null>;
-  remove(tokenHash: string): Promise<void>;
-}
+export type { Session } from './models/session.ts';
+export type { SessionStore } from './ports/outgoing/session-store.ts';
 
 export class SessionService {
   private readonly store: SessionStore;

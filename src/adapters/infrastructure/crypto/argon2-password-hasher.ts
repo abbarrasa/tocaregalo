@@ -1,5 +1,5 @@
 import { argon2id } from '@noble/hashes/argon2.js';
-import type { PasswordHasher } from '../../../application/authentication-service.ts';
+import type { PasswordHasher } from '../../../application/ports/outgoing/password-hasher.ts';
 
 const parameters = { m: 19456, t: 2, p: 1, dkLen: 32, version: 0x13, maxmem: 32 * 1024 * 1024 };
 const prefix = '$argon2id$v=19$m=19456,t=2,p=1$';

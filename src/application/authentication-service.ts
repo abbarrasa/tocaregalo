@@ -1,28 +1,12 @@
 import type { Registration } from '../domain/authentication.ts';
 import type { SessionService } from './session-service.ts';
+import type { RegisteredAccount } from './models/account.ts';
+import type { CredentialStore } from './ports/outgoing/credential-store.ts';
+import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
+import { RegistrationConflictError } from './errors/authentication-errors.ts';
 
-export class RegistrationConflictError extends Error {
-  readonly fields: Record<string, string>;
-  constructor(fields: Record<string, string> = {}) {
-    super('Registration unavailable.');
-    this.name = 'RegistrationConflictError';
-    this.fields = fields;
-  }
-}
-
-export type RegisteredAccount = Readonly<{
-  id: string; email: string; displayName: string; lastName: string | null; phone: string | null; createdAtMs: number;
-}>;
-
-export interface CredentialStore {
-  create(account: RegisteredAccount, passwordHash: string): Promise<void>;
-  findCredential(identifier: string): Promise<{ accountId: string; passwordHash: string } | null>;
-}
-
-export interface PasswordHasher {
-  hash(password: string): Promise<string>;
-  verify(password: string, encoded: string | null): Promise<boolean>;
-}
+export { RegistrationConflictError } from './errors/authentication-errors.ts';
+export type { RegisteredAccount } from './models/account.ts';
 
 export class AuthenticationService {
   private readonly credentials: CredentialStore;

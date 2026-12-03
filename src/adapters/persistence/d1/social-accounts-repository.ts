@@ -1,4 +1,4 @@
-import type { RegisteredAccount } from '../../../application/authentication-service.ts';
+import type { Account } from '../../../application/models/account.ts';
 import { SocialAccountAdoptionError, type SocialIdentityStore } from '../../../application/social-auth-service.ts';
 import { normalizeEmail, AuthInputError } from '../../../domain/authentication.ts';
 import { normalizedName } from '../../../domain/validation.ts';
@@ -14,7 +14,7 @@ export class SocialAccountsRepository implements SocialIdentityStore {
     email: string;
     displayName: string;
     linkedAtMs: number;
-  }): Promise<RegisteredAccount> {
+  }): Promise<Account> {
     let email: string;
     let displayName: string;
     try {
@@ -30,7 +30,7 @@ export class SocialAccountsRepository implements SocialIdentityStore {
       FROM social_accounts s JOIN accounts a ON a.id = s.account_id
       WHERE s.provider = ? AND s.subject = ?`)
       .bind(input.provider, input.subject)
-      .first<RegisteredAccount>();
+      .first<Account>();
     if (existing) {
       await this.db.batch([this.db.prepare(`UPDATE accounts SET email_verified_at_ms = COALESCE(email_verified_at_ms, ?)
         WHERE id = ? AND email = ?`).bind(input.linkedAtMs, existing.id, email)]);
@@ -41,7 +41,7 @@ export class SocialAccountsRepository implements SocialIdentityStore {
       a.last_name AS lastName, a.phone, a.created_at_ms AS createdAtMs,
       a.email_verified_at_ms AS emailVerifiedAtMs
       FROM accounts a WHERE a.email = ?`)
-      .bind(email).first<RegisteredAccount & { emailVerifiedAtMs: number | null }>();
+      .bind(email).first<Account & { emailVerifiedAtMs: number | null }>();
     if (linked) {
       if (linked.emailVerifiedAtMs === null
         || !Number.isSafeInteger(linked.emailVerifiedAtMs)) throw new SocialAccountAdoptionError();
@@ -78,6 +78,7 @@ export class SocialAccountsRepository implements SocialIdentityStore {
         (provider, subject, account_id, email, linked_at_ms) VALUES (?, ?, ?, ?, ?)`)
         .bind(input.provider, input.subject, id, email, input.linkedAtMs),
     ]);
-    return { id, email, displayName, lastName: null, phone: null, createdAtMs: input.linkedAtMs };
+    return { id, email, displayName, lastName: null, phone: null, createdAtMs: input.linkedAtMs,
+      emailVerifiedAtMs: input.linkedAtMs };
   }
 }

@@ -2,20 +2,19 @@ import type { PersistenceDatabase } from './d1.ts';
 import { normalizedName, requireId, requireTimestamp } from '../../../domain/validation.ts';
 import { normalizeEmail, AuthInputError } from '../../../domain/authentication.ts';
 import type { ProfileUpdate } from '../../../domain/authentication.ts';
-import { ProfileConflictError, type ProfileStore } from '../../../application/profile-service.ts';
+import { ProfileConflictError } from '../../../application/errors/authentication-errors.ts';
+import type { ProfileStore } from '../../../application/ports/outgoing/profile-store.ts';
+import type { ProfileAccount } from '../../../application/models/account.ts';
 
-export type Account = Readonly<{
-  id: string; email: string; displayName: string; createdAtMs: number;
-  lastName: string | null; phone: string | null;
-  emailVerifiedAtMs: number | null;
-}>;
+import type { Account as AccountModel } from '../../../application/models/account.ts';
+export type { Account } from '../../../application/models/account.ts';
 
 // Provisioning only. Creating an account does not verify its email or authenticate it.
 export class AccountsRepository implements ProfileStore {
   private readonly db: PersistenceDatabase;
   constructor(db: PersistenceDatabase) { this.db = db; }
 
-  async create(account: Omit<Account, 'lastName' | 'phone' | 'emailVerifiedAtMs'>): Promise<void> {
+  async create(account: Omit<AccountModel, 'lastName' | 'phone' | 'emailVerifiedAtMs'>): Promise<void> {
     requireId(account.id);
     requireTimestamp(account.createdAtMs);
     let email: string;
@@ -29,16 +28,13 @@ export class AccountsRepository implements ProfileStore {
   }
 
   // accountId must come from a verified session, never from an unchecked request field.
-  async findSelf(accountId: string): Promise<Account | null> {
+  async findSelf(accountId: string): Promise<AccountModel | null> {
     return this.db.prepare(`SELECT id, email, display_name AS displayName, created_at_ms AS createdAtMs,
       last_name AS lastName, phone, email_verified_at_ms AS emailVerifiedAtMs
-      FROM accounts WHERE id = ?`).bind(accountId).first<Account>();
+      FROM accounts WHERE id = ?`).bind(accountId).first<AccountModel>();
   }
 
-  async findProfile(accountId: string): Promise<{
-    id: string; email: string; displayName: string; lastName: string | null; phone: string | null;
-    createdAtMs: number; emailVerifiedAtMs: number | null;
-  } | null> {
+  async findProfile(accountId: string): Promise<ProfileAccount | null> {
     return this.findSelf(accountId);
   }
 
@@ -50,10 +46,7 @@ export class AccountsRepository implements ProfileStore {
 
   async update(accountId: string, input: ProfileUpdate, passwordHash: string | null,
     credential: { passwordHash: string; revision: number } | null,
-    previousEmail: string, nowMs: number): Promise<{
-    id: string; email: string; displayName: string; lastName: string | null; phone: string | null;
-    createdAtMs: number; emailVerifiedAtMs: number | null;
-  }> {
+    previousEmail: string, nowMs: number): Promise<ProfileAccount> {
     if (passwordHash !== null && credential === null) throw new RangeError('Credential snapshot required.');
 
     const statements = [];

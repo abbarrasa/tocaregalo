@@ -6,7 +6,7 @@ Last updated: 2026-12-01. Dated handoff — verify current `git status` and file
 
 - **Repository:** TypeScript + Vue 3 + Bootstrap 5 + Cloudflare Workers/D1 + Resend; Symfony is a separate repository. Preserve security and product invariants in AGENTS.md.
 - **Routing and public pages:** Worker serves `/api`, `/api/*`, `/health`; Vue app at `/app/`; public SEO pages, robots/sitemap and legal pages remain separate. Preserve same-origin routing and real 404s.
-- **Architecture migration:** Backend refactor is in progress on `feature/clean-architecture-backend`. Current task 1 moved HTTP to `src/adapters/http/`, D1 to `src/adapters/persistence/d1/`, crypto/runtime-provider files to `src/adapters/infrastructure/{crypto,mail,social-auth}/`. Composition remains in `src/worker.ts`. Target, exceptions, and task plan: `docs/architecture/clean-architecture-refactoring.md`.
+- **Architecture migration:** Backend refactor is in progress on `feature/clean-architecture-backend`. Task 1 relocated adapters under `src/adapters/`; task 2 extracted authentication, session, and profile ports to `src/application/ports/outgoing/`, shared account/session models to `models/`, and neutral errors to `errors/`. Transitional re-exports preserve service import paths. Composition remains in `src/worker.ts`. Target and sequence: `docs/architecture/clean-architecture-refactoring.md`.
 - **Frontend phase:** Vue components and clients remain in `frontend/src/`; extracting framework-independent controllers is phase two.
 - **Migrations (`0001`–`0014`):** Preserve schema and trigger history. `0010` lifecycle/version fences; `0011` bounded scheduled jobs and retry fences; `0012` durable closure notifications; `0013` social identities/OAuth states; `0014` recovery for accounts without credentials.
 
@@ -21,4 +21,4 @@ Last updated: 2026-12-01. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Task 1 relocates adapters, updates imports/docs/config, and adds dependency checks. Stop when its full validation passes; wait for explicit approval before task 2. Never deploy or run persistent/remote migrations for this refactor.
+- Task 2 extracted contracts for authentication, sessions, and profiles only. Validation passed: `npm test` (188 backend and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before task 3. Never deploy or run persistent/remote migrations for this refactor.

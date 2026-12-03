@@ -1,4 +1,5 @@
-import type { Session, SessionStore } from '../../../application/session-service.ts';
+import type { Session } from '../../../application/models/session.ts';
+import type { SessionStore } from '../../../application/ports/outgoing/session-store.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 export class SessionsRepository implements SessionStore {

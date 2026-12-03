@@ -1,5 +1,5 @@
 import type { SessionService } from './session-service.ts';
-import type { RegisteredAccount } from './authentication-service.ts';
+import type { Account } from './models/account.ts';
 
 export class SocialAccountAdoptionError extends Error {
   constructor() {
@@ -15,7 +15,7 @@ export interface SocialIdentityStore {
     email: string;
     displayName: string;
     linkedAtMs: number;
-  }): Promise<RegisteredAccount>;
+  }): Promise<Account>;
 }
 
 export class SocialAuthService {

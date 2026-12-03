@@ -1,7 +1,7 @@
 import { createPasswordRecoveryToken, hashPasswordRecoveryToken, isPasswordRecoveryToken } from '../domain/password-recovery.ts';
 import { passwordInput } from '../domain/authentication.ts';
 import { requireTimestamp } from '../domain/validation.ts';
-import type { PasswordHasher } from './authentication-service.ts';
+import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
 
 export interface PasswordRecoveryStore {
   issue(identifier: string, tokenHash: string, createdAtMs: number, expiresAtMs: number): Promise<{ email: string } | null>;

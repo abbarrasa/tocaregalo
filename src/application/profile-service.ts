@@ -1,29 +1,12 @@
 import type { ProfileUpdate } from '../domain/authentication.ts';
-import type { PasswordHasher } from './authentication-service.ts';
-import type { RegisteredAccount } from './authentication-service.ts';
+import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
+import type { ProfileStore } from './ports/outgoing/profile-store.ts';
+import type { ProfileAccount } from './models/account.ts';
+import { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
 
-export class ProfilePasswordError extends Error {
-  constructor() { super('Current password is invalid.'); this.name = 'ProfilePasswordError'; }
-}
-
-export class ProfileConflictError extends Error {
-  readonly fields: Record<string, string>;
-  constructor(fields: Record<string, string> = {}) {
-    super('Profile data conflicts.');
-    this.name = 'ProfileConflictError';
-    this.fields = fields;
-  }
-}
-
-export type ProfileAccount = RegisteredAccount & Readonly<{ emailVerifiedAtMs: number | null }>;
-
-export interface ProfileStore {
-  findCredential(accountId: string): Promise<{ passwordHash: string; revision: number } | null>;
-  findProfile(accountId: string): Promise<ProfileAccount | null>;
-  update(accountId: string, input: ProfileUpdate, passwordHash: string | null,
-    credential: { passwordHash: string; revision: number } | null,
-    previousEmail: string, nowMs: number): Promise<ProfileAccount>;
-}
+export { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
+export type { ProfileAccount } from './models/account.ts';
+export type { ProfileStore } from './ports/outgoing/profile-store.ts';
 
 export class ProfileService {
   private readonly store: ProfileStore;

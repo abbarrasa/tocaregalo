@@ -1,4 +1,6 @@
-import { RegistrationConflictError, type CredentialStore, type RegisteredAccount } from '../../../application/authentication-service.ts';
+import { RegistrationConflictError } from '../../../application/errors/authentication-errors.ts';
+import type { RegisteredAccount } from '../../../application/models/account.ts';
+import type { CredentialStore } from '../../../application/ports/outgoing/credential-store.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 export class CredentialsRepository implements CredentialStore {
