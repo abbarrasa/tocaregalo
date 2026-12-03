@@ -4,6 +4,7 @@ import { requireTimestamp } from '../domain/validation.ts';
 import type { DrawNotificationMessage } from '../domain/draw-notifications.ts';
 import type { DrawNotificationStore } from './ports/outgoing/draw-notification-store.ts';
 import type { DrawNotificationSender } from './ports/outgoing/message-senders.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 
 export type { DrawNotificationStore } from './ports/outgoing/draw-notification-store.ts';
 export type { DrawNotificationSender } from './ports/outgoing/message-senders.ts';
@@ -11,9 +12,10 @@ export type { DrawNotificationSender } from './ports/outgoing/message-senders.ts
 export class DrawNotificationService {
   private readonly store: DrawNotificationStore;
   private readonly sender: DrawNotificationSender;
+  private readonly ids: IdGenerator;
   private readonly now: () => number;
-  constructor(store: DrawNotificationStore, sender: DrawNotificationSender, now = Date.now) {
-    this.store = store; this.sender = sender; this.now = now;
+  constructor(store: DrawNotificationStore, sender: DrawNotificationSender, ids: IdGenerator, now = Date.now) {
+    this.store = store; this.sender = sender; this.ids = ids; this.now = now;
   }
 
   async run() {
@@ -24,7 +26,7 @@ export class DrawNotificationService {
       const claimedAt = this.now(); requireTimestamp(claimedAt);
       const expiresAt = claimedAt + notificationLeaseMs; requireTimestamp(expiresAt);
       // Claim immediately before each send, not the whole batch in advance.
-      const lease = await this.store.claim(id, crypto.randomUUID(), claimedAt, expiresAt);
+      const lease = await this.store.claim(id, this.ids.generate(), claimedAt, expiresAt);
       if (!lease) { report.skipped++; continue; }
       const message = await this.store.message(lease, this.now());
       if (!message) { report.skipped++; continue; }

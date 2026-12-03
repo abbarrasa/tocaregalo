@@ -62,6 +62,12 @@ test('auth rate limiter delegates key hashing to an application port', () => {
   assert.match(source, /AuthRateKeyHasher/);
 });
 
+test('draw notification use case delegates lease ID generation to an application port', () => {
+  const source = readFileSync('src/application/draw-notification-service.ts', 'utf8');
+  assert.doesNotMatch(source, /\bcrypto\b|randomUUID/);
+  assert.match(source, /IdGenerator/);
+});
+
 test('D1 repositories do not import other repositories', () => {
   const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
   const violations = repositories.flatMap(path => imports(path).filter(specifier =>

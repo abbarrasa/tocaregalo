@@ -100,7 +100,7 @@ export default {
     // Aggregate counts only: never log recipients, tokens, keys or raw database errors.
     console.info('Scheduled event processing', JSON.stringify(report));
     const notifications = await new DrawNotificationService(new DrawNotificationsRepository(env.DB),
-      new DrawNotificationEmailSender(createMailDelivery(env))).run();
+      new DrawNotificationEmailSender(createMailDelivery(env)), new UuidGenerator()).run();
     console.info('Draw notification processing', JSON.stringify(notifications));
   },
   async fetch(request, env, context) {
