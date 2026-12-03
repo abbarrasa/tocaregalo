@@ -6,6 +6,7 @@ import { EventLifecycleService, type EventLifecycleStore } from '../src/applicat
 import { drawState, type EventSnapshot } from '../src/domain/event-lifecycle.ts';
 import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { loadRecipientKey, RecipientKeyUnavailable } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
 
 const snapshot: EventSnapshot = { eventId: 'event', groupId: 'group', revision: 1,
   closedAtMs: null, closureAtMs: null, currentDrawId: null, drawRevision: null, memberIds: ['owner', 'a', 'b'] };
@@ -26,9 +27,11 @@ test('lifecycle encrypts a complete permutation, retries stale publication and b
     index: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
   };
   let writes = 0;
+  const drawIds: string[] = [];
   const store: EventLifecycleStore = {
     async snapshot() { return snapshot; },
     async publish(value, actor, drawId, assignments, now, close) {
+      drawIds.push(drawId);
       assert.equal(actor, 'owner'); assert.equal(now, 1000); assert.equal(close, false);
       assert.deepEqual(assignments.map(a => a.giverId), value.memberIds);
       const recipients = [];
@@ -43,8 +46,11 @@ test('lifecycle encrypts a complete permutation, retries stale publication and b
     async close() { assert.fail('No close expected'); },
     async pendingRedraws() { return []; },
   };
-  const service = new EventLifecycleService(store, protectionForKey(key), secureRandomIndex, () => 1000);
+  const service = new EventLifecycleService(store, protectionForKey(key), secureRandomIndex, new UuidGenerator(), () => 1000);
   assert.equal((await service.execute('owner', 'event')).kind, 'ok'); assert.equal(writes, 2);
+  assert.equal(drawIds.length, 2);
+  assert.notEqual(drawIds[0], drawIds[1]);
+  assert.ok(drawIds.every(id => /^[a-f0-9-]{36}$/.test(id)));
   writes = 10;
   assert.equal((await service.execute('owner', 'event')).kind, 'conflict'); assert.equal(writes, 13);
 });
@@ -55,7 +61,7 @@ test('lifecycle refuses missing, closed or undersized events without loading key
     async snapshot() { return value; }, async publish() { assert.fail(); },
     async close() { assert.fail(); }, async pendingRedraws() { return []; },
   };
-  const service = new EventLifecycleService(store, unusedRecipientProtection, secureRandomIndex);
+  const service = new EventLifecycleService(store, unusedRecipientProtection, secureRandomIndex, new UuidGenerator());
   assert.equal((await service.execute('owner', 'event')).kind, 'not-found');
   value = { ...snapshot, closedAtMs: 0 };
   assert.equal((await service.execute('owner', 'event', true)).kind, 'closed');

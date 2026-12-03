@@ -15,6 +15,7 @@ import { MembersRepository } from '../src/adapters/persistence/d1/members-reposi
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { EventLifecycleService } from '../src/application/event-lifecycle-service.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
 import { RecipientService } from '../src/application/recipient-service.ts';
 import { loadRecipientDecryptionKey, loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 import { recipientProtection } from './helpers/recipient-protection.ts';
@@ -70,7 +71,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
   await applyMigration(db, '0010_event_draw_lifecycle.sql');
   const repository = new RecipientsRepository(db);
   const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
-    recipientProtection(() => loadRecipientKey(active), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex);
+    recipientProtection(() => loadRecipientKey(active), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator());
   const read = (event: string, actor = 'owner', query = '', extra: Record<string, string> = {}) => mf.dispatchFetch(
     origin + '/api/events/' + event + '/recipient' + query, { headers: { ...headers.get(actor), ...extra } });
   const body = async (event: string, actor = 'owner', query = '') => {

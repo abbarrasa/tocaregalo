@@ -12,6 +12,7 @@ import { GroupsRepository } from '../src/adapters/persistence/d1/groups-reposito
 import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
 import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
 import { EventLifecycleService, type EventLifecycleStore } from '../src/application/event-lifecycle-service.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
@@ -139,7 +140,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.publish(...args);
       },
     };
-    const service = new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex);
+    const service = new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex, new UuidGenerator());
     assert.equal((await service.execute('owner', 'race', true)).kind, 'ok');
     assert.equal(await count('race'), 1);
     const current = await state('race');
@@ -198,7 +199,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.close(...args);
       },
     };
-    const result = await new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex).execute('owner', 'ready-close-race', true);
+    const result = await new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex, new UuidGenerator()).execute('owner', 'ready-close-race', true);
     assert.equal(result.kind, 'ok'); assert.equal(await count('ready-close-race'), 2);
     assert.equal((await state('ready-close-race')).status, 'closed');
     if (result.kind !== 'ok') assert.fail();

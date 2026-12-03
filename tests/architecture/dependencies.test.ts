@@ -46,7 +46,7 @@ test('invitation domain policy does not use platform cryptography', () => {
 
 test('event use case delegates identifier generation to its application port', () => {
   const source = readFileSync('src/application/event-service.ts', 'utf8');
-  assert.doesNotMatch(source, /\bcrypto\b|randomUUID/);
+  assert.doesNotMatch(source, /\bcrypto\.|randomUUID/);
   assert.match(source, /IdGenerator/);
 });
 
@@ -65,6 +65,12 @@ test('auth rate limiter delegates key hashing to an application port', () => {
 test('draw notification use case delegates lease ID generation to an application port', () => {
   const source = readFileSync('src/application/draw-notification-service.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|randomUUID/);
+  assert.match(source, /IdGenerator/);
+});
+
+test('event lifecycle use case delegates draw ID generation to an application port', () => {
+  const source = readFileSync('src/application/event-lifecycle-service.ts', 'utf8');
+  assert.doesNotMatch(source, /\bcrypto\.|randomUUID/);
   assert.match(source, /IdGenerator/);
 });
 

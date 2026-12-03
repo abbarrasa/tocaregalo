@@ -4,6 +4,7 @@ import { requireTimestamp } from '../domain/validation.ts';
 import type { EventRedraws, ScheduledEventLifecycle } from './ports/incoming/events.ts';
 import type { EventLifecycleStore, ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 import type { RecipientProtection } from './ports/outgoing/recipient-protection.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 
 export type { ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store.ts';
@@ -12,9 +13,10 @@ export class EventLifecycleService implements EventRedraws, ScheduledEventLifecy
   private readonly store: EventLifecycleStore;
   private readonly protection: RecipientProtection;
   private readonly randomIndex: RandomIndex;
+  private readonly ids: IdGenerator;
   private readonly now: () => number;
-  constructor(store: EventLifecycleStore, protection: RecipientProtection, randomIndex: RandomIndex, now = Date.now) {
-    this.store = store; this.protection = protection; this.randomIndex = randomIndex; this.now = now;
+  constructor(store: EventLifecycleStore, protection: RecipientProtection, randomIndex: RandomIndex, ids: IdGenerator, now = Date.now) {
+    this.store = store; this.protection = protection; this.randomIndex = randomIndex; this.ids = ids; this.now = now;
   }
 
   async state(actorAccountId: string, eventId: string): Promise<EventDrawState | null> {
@@ -50,7 +52,7 @@ export class EventLifecycleService implements EventRedraws, ScheduledEventLifecy
         }
         continue;
       }
-      const drawId = crypto.randomUUID();
+      const drawId = this.ids.generate();
       const assignments: ProtectedAssignment[] = [];
       // Bound concurrent crypto work without imposing a new product participant limit.
       const permutation = drawRecipients(snapshot.memberIds, this.randomIndex);

@@ -7,6 +7,7 @@ import { applyMigration } from './helpers/migrations.ts';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
 import { EventLifecycleService } from '../src/application/event-lifecycle-service.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
 import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
 import { loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 import { loadRecipientDecryptionKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
@@ -43,7 +44,7 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   const keySettings = { DRAW_KEY_ID: 'synthetic', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
   const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
     recipientProtection(() => loadRecipientKey(keySettings), id => loadRecipientDecryptionKey(keySettings, id)),
-    secureRandomIndex, () => 1000);
+    secureRandomIndex, new UuidGenerator(), () => 1000);
   assert.equal((await lifecycle.execute('a0', 'closed', true)).kind, 'ok');
   await db.batch([
     db.prepare("UPDATE draw_notifications SET available_at_ms = ? WHERE account_id = 'a1'").bind(future),
