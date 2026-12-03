@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DrawNotificationService, type DrawNotificationStore } from '../src/application/draw-notification-service.ts';
-import { DrawNotificationEmailSender } from '../src/infrastructure/draw-notification-email-sender.ts';
+import { DrawNotificationEmailSender } from '../src/adapters/infrastructure/mail/draw-notification-email-sender.ts';
 import { authObject } from '../src/domain/authentication.ts';
-import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
+import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
 
 test('closed-event email uses the unavailable title and keeps assignment details private', async () => {
   const sender = new DrawNotificationEmailSender(new ResendTransport({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test' }, async (url, options) => {

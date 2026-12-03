@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+function files(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? files(path) : path.endsWith('.ts') ? [path] : [];
+  });
+}
+
+function imports(path: string): string[] {
+  return [...readFileSync(path, 'utf8').matchAll(/\bfrom\s+['"]([^'"]+)['"]|\bimport\s*\(['"]([^'"]+)['"]\s*\)/g)]
+    .map(match => match[1] ?? match[2]);
+}
+
+test('domain and application do not import concrete adapter layers', () => {
+  const core = [...files('src/domain'), ...files('src/application')];
+  const violations = core.flatMap(path => imports(path).filter(specifier =>
+    /(?:^|\/)(?:adapters|http|persistence|infrastructure)(?:\/|$)/.test(specifier))
+    .map(specifier => `${path}: ${specifier}`));
+  assert.deepEqual(violations, []);
+});
+
+test('D1 repositories do not import other repositories', () => {
+  const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
+  const violations = repositories.flatMap(path => imports(path).filter(specifier =>
+    /(?:^|\/)(?:accounts|auth-counters|credentials|draw-notifications|draw|email-verifications|event-lifecycle|event-processing|groups|invitations|members|oauth-states|password-recoveries|recipients|sessions|social-accounts)-repository(?:\.ts)?$/.test(specifier))
+    .map(specifier => `${path}: ${specifier}`));
+  assert.deepEqual(violations, []);
+});

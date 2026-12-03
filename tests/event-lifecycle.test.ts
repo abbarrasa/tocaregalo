@@ -3,7 +3,7 @@ import test from 'node:test';
 import { EventLifecycleService, type EventLifecycleStore } from '../src/application/event-lifecycle-service.ts';
 import { drawState, type EventSnapshot } from '../src/domain/event-lifecycle.ts';
 import { decryptRecipient } from '../src/domain/recipient-protection.ts';
-import { loadRecipientKey, RecipientKeyUnavailable } from '../src/infrastructure/recipient-key.ts';
+import { loadRecipientKey, RecipientKeyUnavailable } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 
 const snapshot: EventSnapshot = { eventId: 'event', groupId: 'group', revision: 1,
   closedAtMs: null, closureAtMs: null, currentDrawId: null, drawRevision: null, memberIds: ['owner', 'a', 'b'] };

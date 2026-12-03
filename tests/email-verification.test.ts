@@ -4,8 +4,8 @@ import { createEmailVerificationToken, hashEmailVerificationToken } from '../src
 import { hashSessionToken } from '../src/domain/session.ts';
 import { VerificationDeliveryError } from '../src/application/email-verification-service.ts';
 import { authObject } from '../src/domain/authentication.ts';
-import { VerificationEmailSender } from '../src/infrastructure/verification-email-sender.ts';
-import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
+import { VerificationEmailSender } from '../src/adapters/infrastructure/mail/verification-email-sender.ts';
+import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
 
 test('verification tokens are random, hashed and separated from session token hashes', async () => {
   const token = createEmailVerificationToken();

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RecipientService, type RecipientSelection, type RecipientStore } from '../src/application/recipient-service.ts';
 import { encryptRecipient } from '../src/domain/recipient-protection.ts';
-import { loadRecipientDecryptionKey, loadRecipientKey, RecipientKeyUnavailable } from '../src/infrastructure/recipient-key.ts';
+import { loadRecipientDecryptionKey, loadRecipientKey, RecipientKeyUnavailable } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 
 const active = { DRAW_KEY_ID: 'active', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
 

@@ -5,16 +5,16 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
-import { CredentialsRepository } from '../src/persistence/credentials-repository.ts';
-import { PasswordRecoveriesRepository } from '../src/persistence/password-recoveries-repository.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { CredentialsRepository } from '../src/adapters/persistence/d1/credentials-repository.ts';
+import { PasswordRecoveriesRepository } from '../src/adapters/persistence/d1/password-recoveries-repository.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { AuthenticationService } from '../src/application/authentication-service.ts';
 import { PasswordRecoveryService } from '../src/application/password-recovery-service.ts';
 import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
 import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/domain/email-verification.ts';
 import { authObject } from '../src/domain/authentication.ts';
-import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher.ts';
+import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 
 test('password recovery runs through the bundled Worker and atomic D1 mutations', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-recovery-'));

@@ -5,9 +5,9 @@ import { hashEmailVerificationToken } from '../src/domain/email-verification.ts'
 import { hashSessionToken } from '../src/domain/session.ts';
 import { PasswordRecoveryService, type PasswordRecoveryStore } from '../src/application/password-recovery-service.ts';
 import { AuthInputError, normalizeLoginIdentifier } from '../src/domain/authentication.ts';
-import { RecoveryEmailSender } from '../src/infrastructure/recovery-email-sender.ts';
+import { RecoveryEmailSender } from '../src/adapters/infrastructure/mail/recovery-email-sender.ts';
 import { MailDeliveryError } from '../src/application/mail-delivery.ts';
-import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
+import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
 
 test('recovery tokens are random and cannot cross session or email-verification purposes', async () => {
   const token = createPasswordRecoveryToken();

@@ -3,11 +3,11 @@ import test from 'node:test';
 import { readFile, readdir } from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { applyMigration } from './helpers/migrations.ts';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository } from '../src/persistence/groups-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
 import { EventLifecycleService } from '../src/application/event-lifecycle-service.ts';
-import { EventLifecycleRepository } from '../src/persistence/event-lifecycle-repository.ts';
-import { loadRecipientKey } from '../src/infrastructure/recipient-key.ts';
+import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
+import { loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 
 test('operational SQL reports only aggregate queue health without changing D1 state', async t => {
   const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: 'operations-test', modules: true,

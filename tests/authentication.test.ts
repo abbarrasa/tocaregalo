@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuthInputError, loginInput, normalizeNationalOrInternationalPhone, passwordInput, profileUpdateInput, registrationInput } from '../src/domain/authentication.ts';
-import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher.ts';
+import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { ProfileService, ProfileConflictError, type ProfileStore } from '../src/application/profile-service.ts';
 
 test('password policy is only a minimum of six characters, without trimming or a specific maximum', () => {

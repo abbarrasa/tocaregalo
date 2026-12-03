@@ -3,10 +3,10 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { SessionService } from '../src/application/session-service.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { handleSessionRequest } from '../src/http/session-routes.ts';
-import { sessionCookieName } from '../src/http/session-cookie.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { handleSessionRequest } from '../src/adapters/http/session-routes.ts';
+import { sessionCookieName } from '../src/adapters/http/session-cookie.ts';
 
 test('persistent sessions enforce identity, expiration, revocation and HTTP protections', async t => {
   const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{

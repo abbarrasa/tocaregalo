@@ -5,17 +5,17 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository } from '../src/persistence/groups-repository.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { InvitationsRepository } from '../src/persistence/invitations-repository.ts';
+import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
 import { InvitationService, InvitationDeliveryError } from '../src/application/invitation-service.ts';
 import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
 import { hashEmailVerificationToken } from '../src/domain/email-verification.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { AuthRateLimiter } from '../src/application/auth-rate-limiter.ts';
-import { AuthCountersRepository } from '../src/persistence/auth-counters-repository.ts';
+import { AuthCountersRepository } from '../src/adapters/persistence/d1/auth-counters-repository.ts';
 import { applyMigration } from './helpers/migrations.ts';
 
 test('group invitations run through the bundled Worker and atomic D1 acceptance', async t => {

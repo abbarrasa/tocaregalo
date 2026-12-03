@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { PersistenceDatabase } from '../../src/persistence/d1.ts';
+import type { PersistenceDatabase } from '../../src/adapters/persistence/d1/d1.ts';
 
 // Legacy migrations are plain DDL. New multi-statement trigger migrations use
 // explicit block delimiters so embedded semicolons remain inside their statement.

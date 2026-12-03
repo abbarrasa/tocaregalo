@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSessionToken, hashSessionToken, sessionCsrfToken, equalCsrfTokens } from '../src/domain/session.ts';
-import { sessionCookie, sessionCookieName, readSessionCookie, expiredSessionCookie } from '../src/http/session-cookie.ts';
+import { sessionCookie, sessionCookieName, readSessionCookie, expiredSessionCookie } from '../src/adapters/http/session-cookie.ts';
 
 test('session tokens are random and their stored hashes cannot be used as CSRF tokens', async () => {
   const token = createSessionToken();

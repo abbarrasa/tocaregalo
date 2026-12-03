@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { DrawRepository } from '../src/persistence/draw-repository.ts';
+import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
 import { decryptRecipient } from '../src/domain/recipient-protection.ts';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository, GroupAccessError } from '../src/persistence/groups-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository, GroupAccessError } from '../src/adapters/persistence/d1/groups-repository.ts';
 
 test('D1 binding persists ciphertext, enforces uniqueness and rolls back failed batches', async t => {
   const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{

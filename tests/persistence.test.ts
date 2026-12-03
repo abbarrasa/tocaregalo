@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { DrawRepository } from '../src/persistence/draw-repository.ts';
+import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
 import { decryptRecipient } from '../src/domain/recipient-protection.ts';
-import type { D1Statement, D1Value } from '../src/persistence/d1.ts';
+import type { D1Statement, D1Value } from '../src/adapters/persistence/d1/d1.ts';
 
 // Execute the repository's actual SQL against SQLite, with D1 BLOB serialization.
 class Statement implements D1Statement {

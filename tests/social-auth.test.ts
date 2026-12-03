@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { SocialAccountsRepository } from '../src/persistence/social-accounts-repository.ts';
+import { SocialAccountsRepository } from '../src/adapters/persistence/d1/social-accounts-repository.ts';
 import { SocialAccountAdoptionError } from '../src/application/social-auth-service.ts';
-import { GoogleSocialAuth } from '../src/infrastructure/google-social-auth.ts';
+import { GoogleSocialAuth } from '../src/adapters/infrastructure/social-auth/google-social-auth.ts';
 import { SocialAuthError } from '../src/domain/social-auth.ts';
-import type { PersistenceDatabase } from '../src/persistence/d1.ts';
-import { handleSocialAuthRequest, oauthStateCookieName, expiredOAuthStateCookie } from '../src/http/social-auth-routes.ts';
-import { OAuthStatesRepository } from '../src/persistence/oauth-states-repository.ts';
+import type { PersistenceDatabase } from '../src/adapters/persistence/d1/d1.ts';
+import { handleSocialAuthRequest, oauthStateCookieName, expiredOAuthStateCookie } from '../src/adapters/http/social-auth-routes.ts';
+import { OAuthStatesRepository } from '../src/adapters/persistence/d1/oauth-states-repository.ts';
 import { sha256Base64Url } from '../src/domain/social-auth.ts';
 import { SocialAuthService } from '../src/application/social-auth-service.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { DatabaseSync } from 'node:sqlite';
-import type { D1Statement, D1Value } from '../src/persistence/d1.ts';
+import type { D1Statement, D1Value } from '../src/adapters/persistence/d1/d1.ts';
 
 class SocialD1Statement implements D1Statement {
   private values: D1Value[] = [];

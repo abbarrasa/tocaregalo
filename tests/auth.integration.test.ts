@@ -5,13 +5,13 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { CredentialsRepository } from '../src/persistence/credentials-repository.ts';
+import { CredentialsRepository } from '../src/adapters/persistence/d1/credentials-repository.ts';
 import { RegistrationConflictError } from '../src/application/authentication-service.ts';
-import { AuthCountersRepository } from '../src/persistence/auth-counters-repository.ts';
+import { AuthCountersRepository } from '../src/adapters/persistence/d1/auth-counters-repository.ts';
 import { AuthRateLimiter, authWindowMs } from '../src/application/auth-rate-limiter.ts';
 import { authObject } from '../src/domain/authentication.ts';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { ProfileConflictError } from '../src/application/profile-service.ts';
 
 async function accountFrom(response: { json(): Promise<unknown> }): Promise<Record<string, unknown>> {

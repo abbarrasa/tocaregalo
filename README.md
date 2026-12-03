@@ -347,6 +347,14 @@ previsto en un entorno publicado, sin tráfico de navegador ni sesión abierta.
 Si Sites no expone un programador con esa cadencia y latencia, el procesamiento
 necesitará un programador externo que invoque un endpoint autenticado e idempotente.
 
+## Arquitectura del backend
+
+Los adaptadores HTTP, D1 e infraestructura están en `src/adapters/`; los servicios
+de aplicación y las reglas de dominio permanecen en `src/application/` y
+`src/domain/`. La composición sigue temporalmente en `src/worker.ts`. Las
+dependencias y desviaciones pendientes de esta migración se registran en
+[el informe de arquitectura](docs/architecture/clean-architecture-refactoring.md).
+
 ## Persistencia D1
 
 La migración [0001_draws.sql](migrations/0001_draws.sql) prepara eventos,
@@ -355,7 +363,7 @@ Los tiempos se guardan como milisegundos UTC. La migración
 [0002_accounts_groups.sql](migrations/0002_accounts_groups.sql) añade cuentas,
 grupos, membresías y la relación opcional de eventos con grupos.
 
-[DrawRepository](src/persistence/draw-repository.ts) recibe el binding D1 del
+[DrawRepository](src/adapters/persistence/d1/draw-repository.ts) recibe el binding D1 del
 Worker. `save` valida la permutación completa, cifra todos los destinatarios y
 guarda el sorteo mediante un único `DB.batch`, que D1 ejecuta atómicamente.
 La migración inicial permite un solo sorteo por evento. Desde la migración
@@ -398,13 +406,13 @@ La validación en un D1 remoto queda pendiente.
 
 ## Cuentas, grupos y permisos de persistencia
 
-[AccountsRepository](src/persistence/accounts-repository.ts) permite provisionar
+[AccountsRepository](src/adapters/persistence/d1/accounts-repository.ts) permite provisionar
 cuentas con correo único normalizado (espacios exteriores eliminados y minúsculas)
 y nombre visible. El registro público añade credenciales en una tabla separada;
 la provisión interna existente sigue sin asignar contraseñas. La creación de una
 cuenta no inicia una sesión ni demuestra que el solicitante controle ese correo.
 
-[GroupsRepository](src/persistence/groups-repository.ts) crea el grupo y la
+[GroupsRepository](src/adapters/persistence/d1/groups-repository.ts) crea el grupo y la
 membresía de su propietario en un único batch. La política inicial permite solo
 al propietario añadir o retirar miembros y crear eventos. El propietario no se
 puede retirar mediante este repositorio. No se implementan todavía transferencia
@@ -568,7 +576,7 @@ Se confía en `CF-Connecting-IP` establecido por Cloudflare; sin cabecera todos
 comparten el contador `unknown`. Un proxy alternativo deberá conservar esa
 frontera de confianza y no aceptar direcciones elegidas por el cliente.
 
-[Argon2PasswordHasher](src/infrastructure/argon2-password-hasher.ts) utiliza
+[Argon2PasswordHasher](src/adapters/infrastructure/crypto/argon2-password-hasher.ts) utiliza
 `@noble/hashes` con Argon2id v19, memoria de 19 MiB, dos iteraciones, paralelismo
 uno, salt aleatorio de 16 bytes y salida de 32 bytes, en formato PHC. Los
 parámetros están fijados y el verificador rechaza formatos no soportados; no
