@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GroupInputError, groupNameInput, groupPageInput, type Group } from '../src/domain/groups.ts';
 import { GroupService, type GroupStore } from '../src/application/group-service.ts';
+import type { Clock } from '../src/application/ports/outgoing/clock.ts';
+import type { IdGenerator } from '../src/application/ports/outgoing/id-generator.ts';
 
 test('group input uses existing name rules and bounded unambiguous page sizes', () => {
   assert.equal(groupNameInput({ name: ' Gifts ', ownerAccountId: 'ignored' }), 'Gifts');
@@ -26,14 +28,17 @@ test('group service generates identity and time, propagates failures and emits c
         .sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).slice(0, limit);
     },
   };
-  const service = new GroupService(store, () => 1234);
+  const generatedIds = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003'];
+  const ids: IdGenerator = { generate: () => generatedIds.shift() ?? '00000000-0000-4000-8000-000000000004' };
+  const clock: Clock = { now: () => 1234 };
+  const service = new GroupService(store, ids, clock);
   const first = await service.create('owner', ' First ');
   const second = await service.create('owner', 'Second');
   assert.equal(first.name, 'First');
   assert.equal(first.ownerAccountId, 'owner');
   assert.equal(first.createdAtMs, 1234);
-  assert.match(first.id, /^[a-f0-9-]{36}$/);
-  assert.notEqual(first.id, second.id);
+  assert.equal(first.id, '00000000-0000-4000-8000-000000000001');
+  assert.equal(second.id, '00000000-0000-4000-8000-000000000002');
   assert.equal(await service.find('other', first.id), null);
   const page = await service.list('owner', { limit: 1, cursor: null });
   assert.equal(page.groups.length, 1);
@@ -42,6 +47,6 @@ test('group service generates identity and time, propagates failures and emits c
   assert.equal(next.groups.length, 1);
   assert.equal(next.nextCursor, null);
   assert.notEqual(next.groups[0].id, page.groups[0].id);
-  const failing = new GroupService({ ...store, async create() { throw new Error('storage failure'); } });
+  const failing = new GroupService({ ...store, async create() { throw new Error('storage failure'); } }, ids, clock);
   await assert.rejects(failing.create('owner', 'Test'), /storage failure/);
 });

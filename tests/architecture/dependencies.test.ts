@@ -62,6 +62,13 @@ test('invitation management use case delegates time to its application clock por
   assert.match(source, /Clock/);
 });
 
+test('group use case delegates time and ID generation to application ports', () => {
+  const source = readFileSync('src/application/group-service.ts', 'utf8');
+  assert.doesNotMatch(source, /Date\.now|\bcrypto\.|randomUUID/);
+  assert.match(source, /Clock/);
+  assert.match(source, /IdGenerator/);
+});
+
 test('auth rate limiter delegates key hashing to an application port', () => {
   const source = readFileSync('src/application/auth-rate-limiter.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);

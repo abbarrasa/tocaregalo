@@ -155,7 +155,7 @@ export default {
       }
       if (url.pathname === '/api/groups' || url.pathname.startsWith('/api/groups/')) {
         return await handleGroupRequest(request, {
-          groups: new GroupService(new GroupsRepository(env.DB)), sessions, applicationOrigin: env.APP_ORIGIN,
+          groups: new GroupService(new GroupsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
         });
       }
       if (url.pathname === '/api/password-recovery/request' || url.pathname === '/api/password-recovery/confirm') {
