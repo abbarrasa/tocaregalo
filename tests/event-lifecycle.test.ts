@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { protectionForKey, unusedRecipientProtection } from './helpers/recipient-protection.ts';
 import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { EventLifecycleService, type EventLifecycleStore } from '../src/application/event-lifecycle-service.ts';
 import { drawState, type EventSnapshot } from '../src/domain/event-lifecycle.ts';
-import { decryptRecipient } from '../src/domain/recipient-protection.ts';
+import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { loadRecipientKey, RecipientKeyUnavailable } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 
 const snapshot: EventSnapshot = { eventId: 'event', groupId: 'group', revision: 1,
@@ -42,7 +43,7 @@ test('lifecycle encrypts a complete permutation, retries stale publication and b
     async close() { assert.fail('No close expected'); },
     async pendingRedraws() { return []; },
   };
-  const service = new EventLifecycleService(store, async () => key, secureRandomIndex, () => 1000);
+  const service = new EventLifecycleService(store, protectionForKey(key), secureRandomIndex, () => 1000);
   assert.equal((await service.execute('owner', 'event')).kind, 'ok'); assert.equal(writes, 2);
   writes = 10;
   assert.equal((await service.execute('owner', 'event')).kind, 'conflict'); assert.equal(writes, 13);
@@ -54,7 +55,7 @@ test('lifecycle refuses missing, closed or undersized events without loading key
     async snapshot() { return value; }, async publish() { assert.fail(); },
     async close() { assert.fail(); }, async pendingRedraws() { return []; },
   };
-  const service = new EventLifecycleService(store, async () => { assert.fail('No crypto needed'); }, secureRandomIndex);
+  const service = new EventLifecycleService(store, unusedRecipientProtection, secureRandomIndex);
   assert.equal((await service.execute('owner', 'event')).kind, 'not-found');
   value = { ...snapshot, closedAtMs: 0 };
   assert.equal((await service.execute('owner', 'event', true)).kind, 'closed');

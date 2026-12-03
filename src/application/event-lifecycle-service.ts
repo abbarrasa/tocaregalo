@@ -1,20 +1,20 @@
 import { drawRecipients, type RandomIndex } from '../domain/draw.ts';
 import { drawState, type EventSnapshot, type EventDrawState, type LifecycleResult } from '../domain/event-lifecycle.ts';
-import { encryptRecipient, type RecipientEnvelope, type RecipientKey } from '../domain/recipient-protection.ts';
 import { requireTimestamp } from '../domain/validation.ts';
 import type { EventRedraws, ScheduledEventLifecycle } from './ports/incoming/events.ts';
 import type { EventLifecycleStore, ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
+import type { RecipientProtection } from './ports/outgoing/recipient-protection.ts';
 
 export type { ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store.ts';
 
 export class EventLifecycleService implements EventRedraws, ScheduledEventLifecycle {
   private readonly store: EventLifecycleStore;
-  private readonly key: () => Promise<RecipientKey>;
+  private readonly protection: RecipientProtection;
   private readonly randomIndex: RandomIndex;
   private readonly now: () => number;
-  constructor(store: EventLifecycleStore, key: () => Promise<RecipientKey>, randomIndex: RandomIndex, now = Date.now) {
-    this.store = store; this.key = key; this.randomIndex = randomIndex; this.now = now;
+  constructor(store: EventLifecycleStore, protection: RecipientProtection, randomIndex: RandomIndex, now = Date.now) {
+    this.store = store; this.protection = protection; this.randomIndex = randomIndex; this.now = now;
   }
 
   async state(actorAccountId: string, eventId: string): Promise<EventDrawState | null> {
@@ -50,7 +50,6 @@ export class EventLifecycleService implements EventRedraws, ScheduledEventLifecy
         }
         continue;
       }
-      const key = await this.key();
       const drawId = crypto.randomUUID();
       const assignments: ProtectedAssignment[] = [];
       // Bound concurrent crypto work without imposing a new product participant limit.
@@ -58,7 +57,7 @@ export class EventLifecycleService implements EventRedraws, ScheduledEventLifecy
       for (let start = 0; start < permutation.length; start += 16) {
         assignments.push(...await Promise.all(permutation.slice(start, start + 16).map(async assignment => ({
           giverId: assignment.giverId,
-          envelope: await encryptRecipient(key, { drawId, giverId: assignment.giverId }, assignment.recipientId),
+          envelope: await this.protection.encrypt({ drawId, giverId: assignment.giverId }, assignment.recipientId),
         }))));
       }
       if (await this.store.publish(snapshot, actorAccountId, drawId, assignments, nowMs, close, cutoff)) {

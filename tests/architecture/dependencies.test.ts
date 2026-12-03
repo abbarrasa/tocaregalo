@@ -23,6 +23,12 @@ test('domain and application do not import concrete adapter layers', () => {
   assert.deepEqual(violations, []);
 });
 
+test('domain and application do not expose Web Crypto key types', () => {
+  const core = [...files('src/domain'), ...files('src/application')];
+  const violations = core.filter(path => /\bCryptoKey\b/.test(readFileSync(path, 'utf8')));
+  assert.deepEqual(violations, []);
+});
+
 test('D1 repositories do not import other repositories', () => {
   const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
   const violations = repositories.flatMap(path => imports(path).filter(specifier =>

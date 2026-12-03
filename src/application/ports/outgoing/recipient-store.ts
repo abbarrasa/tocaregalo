@@ -1,5 +1,5 @@
-import type { RecipientEnvelope } from '../../../domain/recipient-protection.ts';
 import type { GroupMember } from '../../../domain/members.ts';
+import type { RecipientEnvelope } from '../../models/protected-assignment.ts';
 
 export type RecipientSelection =
   | { kind: 'not-found' | 'pending' }

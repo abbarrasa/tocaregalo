@@ -1,8 +1,9 @@
-import type { RecipientDecryptionKey, RecipientKey } from '../../../domain/recipient-protection.ts';
+import { RecipientKeyUnavailable } from '../../../application/errors/recipient-protection-errors.ts';
 
-export class RecipientKeyUnavailable extends Error {
-  constructor() { super('Recipient key unavailable.'); this.name = 'RecipientKeyUnavailable'; }
-}
+export { RecipientKeyUnavailable } from '../../../application/errors/recipient-protection-errors.ts';
+
+export type RecipientKey = Readonly<{ id: string; cipher: CryptoKey; index: CryptoKey }>;
+export type RecipientDecryptionKey = Pick<RecipientKey, 'id' | 'cipher'>;
 
 export interface RecipientKeySettings {
   DRAW_KEY_ID?: string;

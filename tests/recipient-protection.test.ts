@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decryptRecipient, encryptRecipient, recipientIndex } from '../src/domain/recipient-protection.ts';
+import { decryptRecipient, encryptRecipient, recipientIndex } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 
 async function createKey(id: string) {
   const [cipher, index] = await Promise.all([

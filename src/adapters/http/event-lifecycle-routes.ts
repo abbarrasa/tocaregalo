@@ -1,7 +1,7 @@
 import type { EventLifecycleService } from '../../application/event-lifecycle-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
-import { RecipientKeyUnavailable } from '../infrastructure/crypto/recipient-key.ts';
+import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { readSessionCookie } from './session-cookie.ts';
 

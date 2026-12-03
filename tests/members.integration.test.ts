@@ -13,9 +13,10 @@ import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.t
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
-import { decryptRecipient } from '../src/domain/recipient-protection.ts';
+import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { applyMigration } from './helpers/migrations.ts';
+import { protectDraw } from './helpers/recipient-protection.ts';
 
 test('group member HTTP uses scoped D1 reads and atomic removal with invitation cancellation', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-members-'));
@@ -56,9 +57,9 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
     cipher: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
     index: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
   };
-  await draws.save({ id: 'draw', eventId: 'event', createdAtMs: 1000, assignments: [
+  await draws.save(await protectDraw({ id: 'draw', eventId: 'event', createdAtMs: 1000, assignments: [
     { giverId: 'owner', recipientId: 'member' }, { giverId: 'member', recipientId: 'third' }, { giverId: 'third', recipientId: 'owner' },
-  ] }, key);
+  ] }, key));
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
   const get = (path: string, actor = 'owner') => mf.dispatchFetch(origin + path, { headers: headers(actor) });
   const remove = (id: string, actor = 'owner', group = 'group', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + '/api/groups/' + group + '/members/' + id, {

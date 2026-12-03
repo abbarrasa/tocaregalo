@@ -1,6 +1,6 @@
 import type { RecipientService } from '../../application/recipient-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
-import { RecipientKeyUnavailable } from '../infrastructure/crypto/recipient-key.ts';
+import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
 import { readSessionCookie } from './session-cookie.ts';
 
 interface Dependencies { recipients: RecipientService; sessions: SessionService }

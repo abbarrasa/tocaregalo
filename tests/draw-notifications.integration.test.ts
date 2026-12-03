@@ -14,7 +14,8 @@ import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repo
 import { SessionService } from '../src/application/session-service.ts';
 import { EventLifecycleService } from '../src/application/event-lifecycle-service.ts';
 import { DrawNotificationService, type DrawNotificationStore } from '../src/application/draw-notification-service.ts';
-import { loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { loadRecipientDecryptionKey, loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { recipientProtection } from './helpers/recipient-protection.ts';
 import { notificationLeaseMs } from '../src/domain/draw-notifications.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { applyMigration } from './helpers/migrations.ts';
@@ -45,7 +46,8 @@ test('durable closure notifications enqueue atomically and recover fenced leases
     '0009_group_invitations.sql', '0010_event_draw_lifecycle.sql', '0011_scheduled_event_processing.sql']) await applyMigration(db, name);
   const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const store = new DrawNotificationsRepository(db);
   let now = 1000;
-  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey(keys), secureRandomIndex, () => now);
+  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
+    recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, () => now);
   for (const id of ['owner', 'a', 'b']) await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
   const create = async (id: string) => {
     await groups.create('owner', { id, name: id, createdAtMs: 0 });

@@ -9,6 +9,8 @@ import { GroupsRepository } from '../src/adapters/persistence/d1/groups-reposito
 import { EventLifecycleService } from '../src/application/event-lifecycle-service.ts';
 import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
 import { loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { loadRecipientDecryptionKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { recipientProtection } from './helpers/recipient-protection.ts';
 
 test('operational SQL reports only aggregate queue health without changing D1 state', async t => {
   const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: 'operations-test', modules: true,
@@ -38,9 +40,10 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   await db.prepare("UPDATE event_processing_jobs SET retry_stage = 2, next_attempt_at_ms = ? WHERE event_id = 'retry'").bind(future).run();
   // Even an early retry timestamp cannot make a future closure runnable.
   await db.prepare("UPDATE event_processing_jobs SET next_attempt_at_ms = 0 WHERE event_id = 'future'").run();
-  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey({
-    DRAW_KEY_ID: 'synthetic', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32),
-   }), secureRandomIndex, () => 1000);
+  const keySettings = { DRAW_KEY_ID: 'synthetic', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
+  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
+    recipientProtection(() => loadRecipientKey(keySettings), id => loadRecipientDecryptionKey(keySettings, id)),
+    secureRandomIndex, () => 1000);
   assert.equal((await lifecycle.execute('a0', 'closed', true)).kind, 'ok');
   await db.batch([
     db.prepare("UPDATE draw_notifications SET available_at_ms = ? WHERE account_id = 'a1'").bind(future),

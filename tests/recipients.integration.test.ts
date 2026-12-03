@@ -17,8 +17,10 @@ import { SessionService } from '../src/application/session-service.ts';
 import { EventLifecycleService } from '../src/application/event-lifecycle-service.ts';
 import { RecipientService } from '../src/application/recipient-service.ts';
 import { loadRecipientDecryptionKey, loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { recipientProtection } from './helpers/recipient-protection.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { applyMigration } from './helpers/migrations.ts';
+import { protectDraw } from './helpers/recipient-protection.ts';
 
 test('private recipient HTTP scopes current versions, decrypts retained keys and rechecks concurrent changes in D1', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-recipients-'));
@@ -61,13 +63,14 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
   };
   const legacy = await group('legacy');
   const oldKey = await loadRecipientKey(old);
-  await draws.save({ id: 'old-draw', eventId: legacy, createdAtMs: 1, assignments: [
+  await draws.save(await protectDraw({ id: 'old-draw', eventId: legacy, createdAtMs: 1, assignments: [
     { giverId: 'owner', recipientId: 'a' }, { giverId: 'a', recipientId: 'b' }, { giverId: 'b', recipientId: 'owner' },
-  ] }, oldKey);
+  ] }, oldKey));
   await db.prepare('INSERT INTO events (id, closure_at_ms, created_at_ms) VALUES (?, NULL, 0)').bind('unlinked').run();
   await applyMigration(db, '0010_event_draw_lifecycle.sql');
   const repository = new RecipientsRepository(db);
-  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey(active), secureRandomIndex);
+  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
+    recipientProtection(() => loadRecipientKey(active), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex);
   const read = (event: string, actor = 'owner', query = '', extra: Record<string, string> = {}) => mf.dispatchFetch(
     origin + '/api/events/' + event + '/recipient' + query, { headers: { ...headers.get(actor), ...extra } });
   const body = async (event: string, actor = 'owner', query = '') => {
@@ -139,7 +142,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
     for (const change of ['remove', 'invalidate', 'redraw']) {
       const event = await group('race-' + change);
       assert.equal((await lifecycle.execute('owner', event)).kind, 'ok');
-      const service = new RecipientService(repository, async id => {
+      const protection = recipientProtection(async () => { throw new Error('Write key not expected.'); }, async id => {
         if (change === 'remove') await new MembersRepository(db).removeForOwner('race-' + change, 'owner', 'a', Date.now());
         else {
           await groups.addMember('race-' + change, 'owner', 'c', 3);
@@ -147,6 +150,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
         }
         return loadRecipientDecryptionKey(keys, id);
       });
+      const service = new RecipientService(repository, protection);
       assert.deepEqual(await service.find('a', event), { kind: change === 'remove' ? 'not-found' : 'pending' });
     }
   });
@@ -170,13 +174,14 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
 
   await t.test('rejoining during decryption does not grant participation in a different closed snapshot', async () => {
     const event = await group('race-rejoin'); assert.equal((await lifecycle.execute('owner', event)).kind, 'ok');
-    const service = new RecipientService(repository, async id => {
+    const protection = recipientProtection(async () => { throw new Error('Write key not expected.'); }, async id => {
       await new MembersRepository(db).removeForOwner('race-rejoin', 'owner', 'a', Date.now());
       await groups.addMember('race-rejoin', 'owner', 'c', 3);
       assert.equal((await lifecycle.execute('owner', event, true)).kind, 'ok');
       await groups.addMember('race-rejoin', 'owner', 'a', 4);
       return loadRecipientDecryptionKey(keys, id);
     });
+    const service = new RecipientService(repository, protection);
     assert.deepEqual(await service.find('a', event), { kind: 'not-found' });
     assert.equal((await read(event, 'a')).status, 404);
     assert.equal((await read(event, 'c')).status, 200);

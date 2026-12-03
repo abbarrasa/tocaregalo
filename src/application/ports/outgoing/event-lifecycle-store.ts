@@ -1,7 +1,6 @@
 import type { EventSnapshot } from '../../../domain/event-lifecycle.ts';
-import type { RecipientEnvelope } from '../../../domain/recipient-protection.ts';
-
-export type ProtectedAssignment = Readonly<{ giverId: string; envelope: RecipientEnvelope }>;
+import type { ProtectedAssignment } from '../../models/protected-assignment.ts';
+export type { ProtectedAssignment } from '../../models/protected-assignment.ts';
 
 export interface EventLifecycleStore {
   snapshot(eventId: string, actorAccountId: string, ownerOnly: boolean): Promise<EventSnapshot | null>;

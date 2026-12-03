@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { protectionForKey, unusedRecipientProtection } from './helpers/recipient-protection.ts';
 import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { eventProcessingRetry, type EventProcessingJob } from '../src/domain/event-processing.ts';
 import { ScheduledEventService, type EventProcessingStore } from '../src/application/scheduled-event-service.ts';
@@ -60,7 +61,7 @@ test('scheduled lifecycle never closes null/future schedules or trusts a future 
     async snapshot() { return snapshot; }, async publish() { assert.fail(); }, async pendingRedraws() { return []; },
     async close(_snapshot, _actor, now, dueAt) { assert.equal(now, 1000); assert.equal(dueAt, 1000); writes++; return true; },
   };
-  const lifecycle = new EventLifecycleService(store, async () => { assert.fail('Existing draw needs no new key'); }, secureRandomIndex, () => 1000);
+  const lifecycle = new EventLifecycleService(store, unusedRecipientProtection, secureRandomIndex, () => 1000);
   assert.equal((await lifecycle.closeScheduled('owner', 'event', 1000)).kind, 'not-due');
   snapshot = { ...snapshot, closureAtMs: 1001 };
   assert.equal((await lifecycle.closeScheduled('owner', 'event', 2000)).kind, 'not-due');

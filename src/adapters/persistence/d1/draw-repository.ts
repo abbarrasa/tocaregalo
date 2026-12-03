@@ -1,12 +1,12 @@
-import { encryptRecipient, type RecipientKey, type RecipientEnvelope } from '../../../domain/recipient-protection.ts';
-import type { Assignment } from '../../../domain/draw.ts';
+import type { RecipientEnvelope, ProtectedAssignment } from '../../../application/models/protected-assignment.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 type SaveDraw = Readonly<{
   id: string;
   eventId: string;
   createdAtMs: number;
-  assignments: readonly Assignment[];
+  memberIds: readonly string[];
+  assignments: readonly ProtectedAssignment[];
 }>;
 
 type EnvelopeRow = { key_id: string; iv: number[]; ciphertext: number[]; recipient_index: number[] };
@@ -23,12 +23,12 @@ function decodeEnvelope(row: EnvelopeRow | null): RecipientEnvelope | null {
 }
 
 function validate(draw: SaveDraw): void {
+  const members = new Set(draw.memberIds);
   const givers = new Set(draw.assignments.map(a => a.giverId));
-  const recipients = new Set(draw.assignments.map(a => a.recipientId));
   if (!draw.id || !draw.eventId || !Number.isSafeInteger(draw.createdAtMs)
-    || givers.size < 3 || givers.size !== draw.assignments.length
-    || recipients.size !== givers.size
-    || draw.assignments.some(a => !a.giverId || !givers.has(a.recipientId) || a.giverId === a.recipientId)) {
+    || members.size < 3 || members.size !== draw.memberIds.length
+    || givers.size !== draw.assignments.length || givers.size !== members.size
+    || draw.assignments.some(a => !members.has(a.giverId))) {
     throw new RangeError('Invalid draw snapshot.');
   }
 }
@@ -44,23 +44,22 @@ export class DrawRepository {
 
   // A duplicate event/draw fails instead of replacing a previously committed draw.
   // Callers retry by reading findByEvent, never by overwriting assignments.
-  async save(draw: SaveDraw, key: RecipientKey): Promise<void> {
+  async save(draw: SaveDraw): Promise<void> {
     validate(draw);
-    const envelopes = await Promise.all(draw.assignments.map(a =>
-      encryptRecipient(key, { drawId: draw.id, giverId: a.giverId }, a.recipientId)));
     const statements = [this.db.prepare(
       `INSERT INTO draws (id, event_id, created_at_ms) SELECT ?, ?, ?
         WHERE NOT EXISTS (SELECT 1 FROM draws WHERE event_id = ?)`,
     ).bind(draw.id, draw.eventId, draw.createdAtMs, draw.eventId)];
-    for (const [i, assignment] of draw.assignments.entries()) {
-      const envelope = envelopes[i];
+    for (const memberId of draw.memberIds) {
       statements.push(this.db.prepare(
         'INSERT INTO draw_participants (draw_id, member_id) VALUES (?, ?)',
-      ).bind(draw.id, assignment.giverId));
+      ).bind(draw.id, memberId));
+    }
+    for (const assignment of draw.assignments) {
       statements.push(this.db.prepare(
         'INSERT INTO assignments (draw_id, giver_id, key_id, iv, ciphertext, recipient_index) VALUES (?, ?, ?, ?, ?, ?)',
-      ).bind(draw.id, assignment.giverId, envelope.keyId, envelope.iv,
-        envelope.ciphertext, envelope.recipientIndex));
+      ).bind(draw.id, assignment.giverId, assignment.envelope.keyId, assignment.envelope.iv,
+        assignment.envelope.ciphertext, assignment.envelope.recipientIndex));
     }
     await this.db.batch(statements);
   }

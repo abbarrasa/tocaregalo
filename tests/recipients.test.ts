@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { RecipientService, type RecipientSelection, type RecipientStore } from '../src/application/recipient-service.ts';
-import { encryptRecipient } from '../src/domain/recipient-protection.ts';
+import { encryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { loadRecipientDecryptionKey, loadRecipientKey, RecipientKeyUnavailable } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { recipientProtection } from './helpers/recipient-protection.ts';
 
 const active = { DRAW_KEY_ID: 'active', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
 
@@ -20,7 +21,9 @@ test('private reads use decrypt-only active and retained keys without needing hi
         return { kind: 'ok', drawId, recipient: { accountId: recipientId, displayName: 'Recipient' } };
       },
     };
-    const result = await new RecipientService(store, id => loadRecipientDecryptionKey(settings, id)).find('actor', 'event');
+    const protection = recipientProtection(async () => { throw new Error('Write key not expected.'); },
+      id => loadRecipientDecryptionKey(settings, id));
+    const result = await new RecipientService(store, protection).find('actor', 'event');
     assert.deepEqual(result, { kind: 'ok', drawId: 'draw', recipient: { accountId: 'recipient', displayName: 'Recipient' } });
   }
   const readOnly = await loadRecipientDecryptionKey({ DRAW_PREVIOUS_CIPHER_KEYS_JSON: settings.DRAW_PREVIOUS_CIPHER_KEYS_JSON }, 'old');
@@ -51,9 +54,10 @@ test('unauthorized and pending reads do not load keys; access is rechecked after
     async select() { return selection; },
     async resolve() { assert.equal(accessRevoked, true); resolves++; return { kind: 'not-found' }; },
   };
-  const service = new RecipientService(store, async id => {
+  const protection = recipientProtection(async () => { throw new Error('Write key not expected.'); }, async id => {
     keys++; assert.equal(id, 'active'); accessRevoked = true; return loadRecipientDecryptionKey(active, id);
   });
+  const service = new RecipientService(store, protection);
   assert.deepEqual(await service.find('actor', 'event'), { kind: 'not-found' });
   selection = { kind: 'pending' }; assert.deepEqual(await service.find('actor', 'event'), { kind: 'pending' });
   assert.equal(keys, 0); assert.equal(resolves, 0);
@@ -69,6 +73,8 @@ test('scope corruption and invalid decrypted recipients fail before profile look
       async select() { return { kind: 'ready', drawId: 'draw', envelope }; },
       async resolve() { assert.fail('Do not resolve an invalid assignment'); },
     };
-    await assert.rejects(new RecipientService(store, id => loadRecipientDecryptionKey(active, id)).find('actor', 'event'));
+    const protection = recipientProtection(async () => { throw new Error('Write key not expected.'); },
+      id => loadRecipientDecryptionKey(active, id));
+    await assert.rejects(new RecipientService(store, protection).find('actor', 'event'));
   }
 });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { protectionForKey } from './helpers/recipient-protection.ts';
 import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -15,9 +16,10 @@ import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repo
 import { SessionService } from '../src/application/session-service.ts';
 import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
 import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
-import { decryptRecipient } from '../src/domain/recipient-protection.ts';
+import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { applyMigration } from './helpers/migrations.ts';
+import { protectDraw } from './helpers/recipient-protection.ts';
 
 test('event lifecycle versions complete draws atomically in the Worker and D1', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-lifecycle-'));
@@ -56,11 +58,11 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
     index: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
   };
   const legacyAssignments = [{ giverId: 'owner', recipientId: 'a' }, { giverId: 'a', recipientId: 'b' }, { giverId: 'b', recipientId: 'owner' }];
-  await draws.save({ id: 'legacy-draw', eventId: 'legacy', createdAtMs: 10, assignments: legacyAssignments }, legacyKey);
+  await draws.save(await protectDraw({ id: 'legacy-draw', eventId: 'legacy', createdAtMs: 10, assignments: legacyAssignments }, legacyKey));
   await createEvent('mismatched');
-  await draws.save({ id: 'mismatched-draw', eventId: 'mismatched', createdAtMs: 11, assignments: [
+  await draws.save(await protectDraw({ id: 'mismatched-draw', eventId: 'mismatched', createdAtMs: 11, assignments: [
     { giverId: 'owner', recipientId: 'a' }, { giverId: 'a', recipientId: 'absent' }, { giverId: 'absent', recipientId: 'owner' },
-  ] }, legacyKey);
+  ] }, legacyKey));
   const before = await draws.findRecipient('legacy-draw', 'owner'); assert.ok(before);
   await applyMigration(db, '0010_event_draw_lifecycle.sql');
   const repository = new EventLifecycleRepository(db);
@@ -82,7 +84,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
     assert.equal((await groups.findEventForAccount('legacy', 'owner'))?.createdAtMs, 0);
     assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
     await assert.rejects(db.prepare('UPDATE events SET created_at_ms = 1 WHERE id = ?').bind('legacy').run());
-    await assert.rejects(draws.save({ id: 'replace', eventId: 'legacy', createdAtMs: 20, assignments: legacyAssignments }, legacyKey));
+    await assert.rejects(draws.save(await protectDraw({ id: 'replace', eventId: 'legacy', createdAtMs: 20, assignments: legacyAssignments }, legacyKey)));
   });
 
   await t.test('manual draw is idempotent for unchanged membership and manual closing can precede the schedule', async () => {
@@ -137,7 +139,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.publish(...args);
       },
     };
-    const service = new EventLifecycleService(racing, async () => legacyKey, secureRandomIndex);
+    const service = new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex);
     assert.equal((await service.execute('owner', 'race', true)).kind, 'ok');
     assert.equal(await count('race'), 1);
     const current = await state('race');
@@ -196,7 +198,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.close(...args);
       },
     };
-    const result = await new EventLifecycleService(racing, async () => legacyKey, secureRandomIndex).execute('owner', 'ready-close-race', true);
+    const result = await new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex).execute('owner', 'ready-close-race', true);
     assert.equal(result.kind, 'ok'); assert.equal(await count('ready-close-race'), 2);
     assert.equal((await state('ready-close-race')).status, 'closed');
     if (result.kind !== 'ok') assert.fail();

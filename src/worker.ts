@@ -9,6 +9,7 @@ import { CredentialsRepository } from './adapters/persistence/d1/credentials-rep
 import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
+import { WebCryptoRecipientProtection } from './adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { handleAuthRequest } from './adapters/http/auth-routes.ts';
 import { EmailVerificationService } from './application/email-verification-service.ts';
 import { EmailVerificationsRepository } from './adapters/persistence/d1/email-verifications-repository.ts';
@@ -79,9 +80,16 @@ function createMailDelivery(env: Env): ResendTransport {
   });
 }
 
+function createRecipientProtection(env: Env): WebCryptoRecipientProtection {
+  return new WebCryptoRecipientProtection(
+    () => loadRecipientKey(env),
+    id => loadRecipientDecryptionKey(env, id),
+  );
+}
+
 export default {
   async scheduled(_controller, env) {
-    const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), () => loadRecipientKey(env), secureRandomIndex);
+    const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex);
     const report = await new ScheduledEventService(new EventProcessingRepository(env.DB), lifecycle).run();
     // Aggregate counts only: never log recipients, tokens, keys or raw database errors.
     console.info('Scheduled event processing', JSON.stringify(report));
@@ -98,10 +106,10 @@ export default {
       const sessions = new SessionService(new SessionsRepository(env.DB));
       if (/^\/api\/events\/[^/]+\/recipient$/.test(url.pathname)) {
         return await handleRecipientRequest(request, { sessions,
-          recipients: new RecipientService(new RecipientsRepository(env.DB), id => loadRecipientDecryptionKey(env, id)),
+          recipients: new RecipientService(new RecipientsRepository(env.DB), createRecipientProtection(env)),
         });
       }
-      const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), () => loadRecipientKey(env), secureRandomIndex);
+      const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex);
       if (/^\/api\/events\/[^/]+\/(draw|close)$/.test(url.pathname)) {
         return await handleEventLifecycleRequest(request, { lifecycle, sessions, applicationOrigin: env.APP_ORIGIN });
       }
