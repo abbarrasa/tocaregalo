@@ -1,5 +1,6 @@
 import type { Account } from '../../../application/models/account.ts';
-import { SocialAccountAdoptionError, type SocialIdentityStore } from '../../../application/social-auth-service.ts';
+import { SocialAccountAdoptionError } from '../../../application/errors/social-auth-errors.ts';
+import type { SocialIdentityStore } from '../../../application/ports/outgoing/social-identity-store.ts';
 import { normalizeEmail, AuthInputError } from '../../../domain/authentication.ts';
 import { normalizedName } from '../../../domain/validation.ts';
 import type { PersistenceDatabase } from './d1.ts';

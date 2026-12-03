@@ -1,22 +1,9 @@
 import type { SessionService } from './session-service.ts';
 import type { Account } from './models/account.ts';
+import type { SocialIdentityStore } from './ports/outgoing/social-identity-store.ts';
 
-export class SocialAccountAdoptionError extends Error {
-  constructor() {
-    super('Account ownership must be recovered before linking.');
-    this.name = 'SocialAccountAdoptionError';
-  }
-}
-
-export interface SocialIdentityStore {
-  resolve(input: {
-    provider: 'google';
-    subject: string;
-    email: string;
-    displayName: string;
-    linkedAtMs: number;
-  }): Promise<Account>;
-}
+export { SocialAccountAdoptionError } from './errors/social-auth-errors.ts';
+export type { SocialIdentityStore } from './ports/outgoing/social-identity-store.ts';
 
 export class SocialAuthService {
   private readonly identities: SocialIdentityStore;

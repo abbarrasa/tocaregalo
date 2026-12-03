@@ -29,6 +29,7 @@ Applies to the TocaRegalo repository. Read [MEMORY.md](./MEMORY.md) and [README.
 - **Migration status:** The target boundaries are introduced incrementally through approved tasks. Existing deviations are recorded in `docs/architecture/clean-architecture-refactoring.md` and must be removed by their assigned task. Do not introduce new violations. Update this status as each task completes.
 - **Architecture checks:** Enforce dependency direction for runtime and type-only imports, reject cross-layer cycles, and typecheck domain/application without Node, DOM or Cloudflare globals. Include architecture and contract tests in the test commands actually run by CI. Keyset pagination must not use OFFSET; a bounded existence check for a minimum member count is not pagination.
 - **Code & test style:** Avoid `any`, unsafe casts, broad exception swallowing and speculative abstractions. Keep focused behavioral, security, concurrency and rollback tests; do not remove passing tests to simplify the refactor.
+
 ## Core domain & security invariants
 
 - **Session & CSRF:** Derive acting account ID strictly from a verified session (`__Host-tocaregalo_session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain`). Require exact HTTPS `APP_ORIGIN` (no trailing slash/path) and session-bound `X-CSRF-Token` on state-changing requests. Never store tokens, passwords, codes, sessions, or assignments in `localStorage`/`sessionStorage`, URLs, or logs; never log secrets or PII.

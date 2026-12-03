@@ -1,11 +1,8 @@
 import type { Group, GroupPageInput } from '../domain/groups.ts';
 import { normalizedName } from '../domain/validation.ts';
+import type { GroupStore } from './ports/outgoing/group-store.ts';
 
-export interface GroupStore {
-  create(actorAccountId: string, group: Omit<Group, 'ownerAccountId'>): Promise<void>;
-  findForAccount(groupId: string, actorAccountId: string): Promise<Group | null>;
-  listForAccount(actorAccountId: string, limit: number, afterId: string | null): Promise<Group[]>;
-}
+export type { GroupStore } from './ports/outgoing/group-store.ts';
 
 export class GroupService {
   private readonly store: GroupStore;
