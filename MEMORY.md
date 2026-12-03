@@ -21,4 +21,4 @@ Last updated: 2026-12-03. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit extracted event draw ID generation through the existing `IdGenerator` port, preserving UUID format and fresh identifiers for retries. Validation passed: `npm test` (200 backend/architecture tests and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit injected the application `Clock` into `InvitationManagementService` via `SystemClock`, preserving expiry and revocation timestamps. Validation passed: `npm test` (201 backend/architecture tests and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.

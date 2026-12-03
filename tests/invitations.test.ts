@@ -104,7 +104,7 @@ test('management service keeps inaccessible and empty results distinct and emits
       return actor === 'owner';
     },
   };
-  const service = new InvitationManagementService(store, () => 1000);
+  const service = new InvitationManagementService(store, { now: () => 1000 });
   assert.equal(await service.list('other', 'group', { limit: 1, cursor: null }), null);
   assert.deepEqual(await service.list('owner', 'empty', { limit: 1, cursor: null }), { invitations: [], nextCursor: null });
   assert.deepEqual(await service.list('owner', 'group', { limit: 1, cursor: null }), {

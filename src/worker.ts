@@ -127,7 +127,7 @@ export default {
       if (/^\/api\/groups\/[^/]+\/invitations$/.test(url.pathname) || url.pathname === '/api/invitations/accept') {
         return await handleInvitationRequest(request, {
           sessions, applicationOrigin: env.APP_ORIGIN,
-          management: new InvitationManagementService(new InvitationsRepository(env.DB)),
+          management: new InvitationManagementService(new InvitationsRepository(env.DB), new SystemClock()),
           invitations: new InvitationService(new InvitationsRepository(env.DB),
             new InvitationEmailSender(createMailDelivery(env), env.APP_ORIGIN),
             new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()), new WebCryptoInvitationTokenSecurity()),
