@@ -11,7 +11,8 @@ import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repo
 import { SessionService } from '../src/application/session-service.ts';
 import { AuthenticationService } from '../src/application/authentication-service.ts';
 import { PasswordRecoveryService } from '../src/application/password-recovery-service.ts';
-import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
+import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
+import { WebCryptoRecoveryTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
@@ -199,7 +200,8 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     let replacement = '';
     const service = new PasswordRecoveryService(repository, {
       async hash() { return 'unused'; }, async verify() { return false; },
-    }, { async send() { replacement = await issue('send-race'); throw new Error('synthetic send failure'); } }, () => 1000);
+    }, { async send() { replacement = await issue('send-race'); throw new Error('synthetic send failure'); } },
+      new WebCryptoRecoveryTokenSecurity(), () => 1000);
     await assert.rejects(service.request('send-race@example.test', 1000), /synthetic send failure/);
     assert.equal(await repository.isActive(await hashPasswordRecoveryToken(replacement), 1500), true);
   });

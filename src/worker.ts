@@ -9,6 +9,7 @@ import { CredentialsRepository } from './adapters/persistence/d1/credentials-rep
 import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { WebCryptoRecoveryTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
 import { WebCryptoRecipientProtection } from './adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { handleAuthRequest } from './adapters/http/auth-routes.ts';
@@ -156,7 +157,7 @@ export default {
       if (url.pathname === '/api/password-recovery/request' || url.pathname === '/api/password-recovery/confirm') {
         return await handlePasswordRecoveryRequest(request, {
           recovery: new PasswordRecoveryService(new PasswordRecoveriesRepository(env.DB), new Argon2PasswordHasher(),
-            new RecoveryEmailSender(createMailDelivery(env))),
+            new RecoveryEmailSender(createMailDelivery(env)), new WebCryptoRecoveryTokenSecurity()),
           limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB)),
           applicationOrigin: env.APP_ORIGIN, tokenTtlSeconds: env.PASSWORD_RECOVERY_TTL_SECONDS,
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,

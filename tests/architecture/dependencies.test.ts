@@ -34,6 +34,11 @@ test('email verification domain policy does not use platform cryptography', () =
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);
 });
 
+test('password recovery domain policy does not use platform cryptography', () => {
+  const source = readFileSync('src/domain/password-recovery.ts', 'utf8');
+  assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);
+});
+
 test('D1 repositories do not import other repositories', () => {
   const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
   const violations = repositories.flatMap(path => imports(path).filter(specifier =>
