@@ -4,6 +4,7 @@ import { EventInputError, eventCreationInput, eventPageInput, eventCursor, type 
 import { EventService, type EventStore } from '../src/application/event-service.ts';
 import { GroupAccessError } from '../src/domain/groups.ts';
 import type { IdGenerator } from '../src/application/ports/outgoing/id-generator.ts';
+import type { Clock } from '../src/application/ports/outgoing/clock.ts';
 
 test('event input requires an explicit nullable safe-integer closure without coercion', () => {
   assert.deepEqual(eventCreationInput({ closureAtMs: null }), { closureAtMs: null });
@@ -47,7 +48,8 @@ test('event service checks the exact creation boundary and generates trusted fie
   let now = 1000;
   const generatedIds = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
   const ids: IdGenerator = { generate: () => generatedIds.shift() ?? '00000000-0000-4000-8000-000000000003' };
-  const service = new EventService(store, ids, () => now);
+  const clock: Clock = { now: () => now };
+  const service = new EventService(store, ids, clock);
   for (const closureAtMs of [999, 1000]) {
     await assert.rejects(service.create('owner', 'group', { closureAtMs }), EventInputError);
   }

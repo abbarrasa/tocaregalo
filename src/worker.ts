@@ -56,6 +56,7 @@ import { ProfileService } from './application/profile-service.ts';
 import { handleProfileRequest } from './adapters/http/profile-routes.ts';
 import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.ts';
+import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
 
 export interface Env extends RecipientKeySettings {
   DB: D1Database;
@@ -148,7 +149,7 @@ export default {
       }
       if (/^\/api\/groups\/[^/]+\/events$/.test(url.pathname) || url.pathname.startsWith('/api/events/')) {
         return await handleEventRequest(request, {
-          events: new EventService(new GroupsRepository(env.DB), new UuidGenerator()), sessions, applicationOrigin: env.APP_ORIGIN,
+          events: new EventService(new GroupsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
         });
       }
       if (url.pathname === '/api/groups' || url.pathname.startsWith('/api/groups/')) {

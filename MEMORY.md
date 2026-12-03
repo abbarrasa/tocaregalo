@@ -21,4 +21,4 @@ Last updated: 2026-12-03. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit extracted event UUID generation behind `IdGenerator` and injected `UuidGenerator` into `EventService`. Validation passed: `npm test` (195 backend/architecture tests and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit extracted event ID and time generation behind `IdGenerator` and `Clock`, injected as `UuidGenerator` and `SystemClock` into `EventService`. Validation passed: `npm test` (196 backend/architecture tests and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.

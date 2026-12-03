@@ -50,6 +50,12 @@ test('event use case delegates identifier generation to its application port', (
   assert.match(source, /IdGenerator/);
 });
 
+test('event use case delegates time to its application clock port', () => {
+  const source = readFileSync('src/application/event-service.ts', 'utf8');
+  assert.doesNotMatch(source, /Date\.now/);
+  assert.match(source, /Clock/);
+});
+
 test('D1 repositories do not import other repositories', () => {
   const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
   const violations = repositories.flatMap(path => imports(path).filter(specifier =>

@@ -2,17 +2,18 @@ import { eventCursor, requireFutureClosure, type EventCreation, type GroupEvent,
 import { requireTimestamp } from '../domain/validation.ts';
 import type { EventStore } from './ports/outgoing/event-store.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
 
 export type { EventStore } from './ports/outgoing/event-store.ts';
 
 export class EventService {
   private readonly store: EventStore;
   private readonly ids: IdGenerator;
-  private readonly now: () => number;
-  constructor(store: EventStore, ids: IdGenerator, now = Date.now) { this.store = store; this.ids = ids; this.now = now; }
+  private readonly clock: Clock;
+  constructor(store: EventStore, ids: IdGenerator, clock: Clock) { this.store = store; this.ids = ids; this.clock = clock; }
 
   async create(actorAccountId: string, groupId: string, input: EventCreation): Promise<GroupEvent> {
-    const createdAtMs = this.now();
+    const createdAtMs = this.clock.now();
     requireTimestamp(createdAtMs);
     requireFutureClosure(input.closureAtMs, createdAtMs);
     const event = { id: this.ids.generate(), groupId, closureAtMs: input.closureAtMs, createdAtMs };
