@@ -1,4 +1,4 @@
-import type { EventProcessingStore } from '../../../application/scheduled-event-service.ts';
+import type { EventProcessingStore } from '../../../application/ports/outgoing/event-processing-store.ts';
 import { eventProcessingBatchSize, type EventProcessingJob, type EventProcessingKind } from '../../../domain/event-processing.ts';
 import type { PersistenceDatabase } from './d1.ts';
 

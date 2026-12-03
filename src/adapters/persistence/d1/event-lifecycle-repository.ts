@@ -1,4 +1,4 @@
-import type { EventLifecycleStore, ProtectedAssignment } from '../../../application/event-lifecycle-service.ts';
+import type { EventLifecycleStore, ProtectedAssignment } from '../../../application/ports/outgoing/event-lifecycle-store.ts';
 import type { EventSnapshot } from '../../../domain/event-lifecycle.ts';
 import type { PersistenceDatabase } from './d1.ts';
 

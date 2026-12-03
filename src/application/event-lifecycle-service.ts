@@ -2,18 +2,13 @@ import { drawRecipients } from '../domain/draw.ts';
 import { drawState, type EventSnapshot, type EventDrawState, type LifecycleResult } from '../domain/event-lifecycle.ts';
 import { encryptRecipient, type RecipientEnvelope, type RecipientKey } from '../domain/recipient-protection.ts';
 import { requireTimestamp } from '../domain/validation.ts';
-import type { EventRedraws } from './ports/incoming/events.ts';
+import type { EventRedraws, ScheduledEventLifecycle } from './ports/incoming/events.ts';
+import type { EventLifecycleStore, ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 
-export type ProtectedAssignment = Readonly<{ giverId: string; envelope: RecipientEnvelope }>;
-export interface EventLifecycleStore {
-  snapshot(eventId: string, actorAccountId: string, ownerOnly: boolean): Promise<EventSnapshot | null>;
-  publish(snapshot: EventSnapshot, actorAccountId: string, drawId: string,
-    assignments: readonly ProtectedAssignment[], nowMs: number, close: boolean, dueAtMs?: number | null): Promise<boolean>;
-  close(snapshot: EventSnapshot, actorAccountId: string, nowMs: number, dueAtMs?: number | null): Promise<boolean>;
-  pendingRedraws(groupId: string, actorAccountId: string, afterId: string | null): Promise<string[]>;
-}
+export type { ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
+export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store.ts';
 
-export class EventLifecycleService implements EventRedraws {
+export class EventLifecycleService implements EventRedraws, ScheduledEventLifecycle {
   private readonly store: EventLifecycleStore;
   private readonly key: () => Promise<RecipientKey>;
   private readonly now: () => number;

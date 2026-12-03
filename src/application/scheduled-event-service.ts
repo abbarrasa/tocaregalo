@@ -1,17 +1,11 @@
 import { eventProcessingRetry, type EventProcessingJob, type EventProcessingKind } from '../domain/event-processing.ts';
 import type { LifecycleResult } from '../domain/event-lifecycle.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { EventProcessingStore } from './ports/outgoing/event-processing-store.ts';
+import type { ScheduledEventLifecycle } from './ports/incoming/events.ts';
 
-export interface EventProcessingStore {
-  due(kind: EventProcessingKind, nowMs: number): Promise<EventProcessingJob[]>;
-  defer(job: EventProcessingJob, retryStage: number, nextAttemptAtMs: number): Promise<void>;
-  complete(job: EventProcessingJob): Promise<void>;
-}
-
-export interface ScheduledEventLifecycle {
-  closeScheduled(ownerAccountId: string, eventId: string, dueAtMs: number): Promise<LifecycleResult>;
-  execute(ownerAccountId: string, eventId: string): Promise<LifecycleResult>;
-}
+export type { EventProcessingStore } from './ports/outgoing/event-processing-store.ts';
+export type { ScheduledEventLifecycle } from './ports/incoming/events.ts';
 
 export class ScheduledEventService {
   private readonly store: EventProcessingStore;
