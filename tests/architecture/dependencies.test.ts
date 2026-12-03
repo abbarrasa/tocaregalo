@@ -56,6 +56,12 @@ test('event use case delegates time to its application clock port', () => {
   assert.match(source, /Clock/);
 });
 
+test('auth rate limiter delegates key hashing to an application port', () => {
+  const source = readFileSync('src/application/auth-rate-limiter.ts', 'utf8');
+  assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);
+  assert.match(source, /AuthRateKeyHasher/);
+});
+
 test('D1 repositories do not import other repositories', () => {
   const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
   const violations = repositories.flatMap(path => imports(path).filter(specifier =>

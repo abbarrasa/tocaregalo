@@ -1,16 +1,19 @@
 import type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
+import type { AuthRateKeyHasher } from './ports/outgoing/auth-rate-key-hasher.ts';
 
 export const authWindowMs = 15 * 60_000;
 export type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
 
 export class AuthRateLimiter {
   private readonly store: AuthCounterStore;
+  private readonly keyHasher: AuthRateKeyHasher;
   private readonly now: () => number;
-  constructor(store: AuthCounterStore, now = Date.now) { this.store = store; this.now = now; }
+  constructor(store: AuthCounterStore, keyHasher: AuthRateKeyHasher, now = Date.now) {
+    this.store = store; this.keyHasher = keyHasher; this.now = now;
+  }
 
   private async consume(key: string, limit: number, windowStartMs: number): Promise<boolean> {
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tocaregalo/auth-rate/v1:' + key));
-    const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+    const hash = await this.keyHasher.hash(key);
     return this.store.consume(hash, windowStartMs, limit);
   }
 

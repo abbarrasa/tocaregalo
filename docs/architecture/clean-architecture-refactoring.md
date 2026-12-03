@@ -80,6 +80,7 @@ src/
 │   │       ├── session-store.ts
 │   │       ├── profile-store.ts
 │   │       ├── auth-counter-store.ts
+│   │       ├── auth-rate-key-hasher.ts
 │   │       ├── verification-store.ts
 │   │       ├── recovery-store.ts
 │   │       ├── social-identity-store.ts
@@ -239,7 +240,7 @@ Services remain in `src/application/`. Extract their contracts into `src/applica
 | `authentication-service.ts` | `CredentialStore` → `credential-store.ts`; `PasswordHasher` → `password-hasher.ts` |
 | `session-service.ts` | `SessionStore` → `session-store.ts`; model → `models/session.ts` |
 | `profile-service.ts` | `ProfileStore` → `profile-store.ts` |
-| `auth-rate-limiter.ts` | `AuthCounterStore` → `auth-counter-store.ts`; hashing through a port |
+| `auth-rate-limiter.ts` | `AuthCounterStore` → `auth-counter-store.ts`; `AuthRateKeyHasher` → `auth-rate-key-hasher.ts` |
 | `email-verification-service.ts` | `EmailVerificationStore` → `verification-store.ts`; sender → `message-senders.ts` |
 | `password-recovery-service.ts` | `PasswordRecoveryStore` → `recovery-store.ts`; sender → `message-senders.ts` |
 | `social-auth-service.ts` | `SocialIdentityStore` → `social-identity-store.ts` |

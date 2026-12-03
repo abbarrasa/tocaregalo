@@ -57,6 +57,7 @@ import { handleProfileRequest } from './adapters/http/profile-routes.ts';
 import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.ts';
 import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
+import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 
 export interface Env extends RecipientKeySettings {
   DB: D1Database;
@@ -129,7 +130,7 @@ export default {
           management: new InvitationManagementService(new InvitationsRepository(env.DB)),
           invitations: new InvitationService(new InvitationsRepository(env.DB),
             new InvitationEmailSender(createMailDelivery(env), env.APP_ORIGIN),
-            new AuthRateLimiter(new AuthCountersRepository(env.DB)), new WebCryptoInvitationTokenSecurity()),
+            new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()), new WebCryptoInvitationTokenSecurity()),
         });
       }
       if (url.pathname === '/api/auth/google/start' || url.pathname === '/api/auth/google/callback') {
@@ -161,7 +162,7 @@ export default {
         return await handlePasswordRecoveryRequest(request, {
           recovery: new PasswordRecoveryService(new PasswordRecoveriesRepository(env.DB), new Argon2PasswordHasher(),
             new RecoveryEmailSender(createMailDelivery(env)), new WebCryptoRecoveryTokenSecurity()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB)),
+          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
           applicationOrigin: env.APP_ORIGIN, tokenTtlSeconds: env.PASSWORD_RECOVERY_TTL_SECONDS,
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,
           schedule: work => context.waitUntil(work),
@@ -172,7 +173,7 @@ export default {
           sessions,
           verification: new EmailVerificationService(new EmailVerificationsRepository(env.DB),
             new VerificationEmailSender(createMailDelivery(env)), new WebCryptoVerificationTokenSecurity()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB)),
+          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
           applicationOrigin: env.APP_ORIGIN,
           tokenTtlSeconds: env.EMAIL_VERIFICATION_TTL_SECONDS,
         });
@@ -180,7 +181,7 @@ export default {
       if (url.pathname === '/api/register' || url.pathname === '/api/login') {
         return await handleAuthRequest(request, {
           authentication: new AuthenticationService(new CredentialsRepository(env.DB), new Argon2PasswordHasher(), sessions),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB)),
+          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
           applicationOrigin: env.APP_ORIGIN,
           sessionTtlSeconds: env.SESSION_TTL_SECONDS,
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,
