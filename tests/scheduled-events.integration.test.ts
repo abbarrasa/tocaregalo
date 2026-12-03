@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -41,7 +42,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
   const draws = new DrawRepository(db); const lifecycleStore = new EventLifecycleRepository(db);
   const processing = new EventProcessingRepository(db);
   let nowMs = 1000;
-  const lifecycle = new EventLifecycleService(lifecycleStore, () => loadRecipientKey(keys), () => nowMs);
+  const lifecycle = new EventLifecycleService(lifecycleStore, () => loadRecipientKey(keys), secureRandomIndex, () => nowMs);
   const run = () => new ScheduledEventService(new EventProcessingRepository(db), lifecycle, () => nowMs).run();
   for (const id of ['owner', 'a', 'b', 'c']) await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
   const group = async (id: string, size = 3) => {
@@ -110,7 +111,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
         async publish(...args) { if (mode === 'publish') await change(); return lifecycleStore.publish(...args); },
         async close(...args) { if (mode === 'close') await change(); return lifecycleStore.close(...args); },
       };
-      const result = await new EventLifecycleService(racing, () => loadRecipientKey(keys), () => 1000).closeScheduled('owner', id, 1000);
+      const result = await new EventLifecycleService(racing, () => loadRecipientKey(keys), secureRandomIndex, () => 1000).closeScheduled('owner', id, 1000);
       assert.equal(result.kind, 'not-due'); assert.equal((await state(id))?.closedAtMs, null);
       assert.equal(await count(id), mode === 'close' ? 1 : 0); assert.equal((await job(id))?.nextAt, 2000);
       // The authenticated owner's manual close still permits early closure.

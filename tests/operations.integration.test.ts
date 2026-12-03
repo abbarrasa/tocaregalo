@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { readFile, readdir } from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { applyMigration } from './helpers/migrations.ts';
@@ -39,7 +40,7 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   await db.prepare("UPDATE event_processing_jobs SET next_attempt_at_ms = 0 WHERE event_id = 'future'").run();
   const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey({
     DRAW_KEY_ID: 'synthetic', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32),
-  }), () => 1000);
+   }), secureRandomIndex, () => 1000);
   assert.equal((await lifecycle.execute('a0', 'closed', true)).kind, 'ok');
   await db.batch([
     db.prepare("UPDATE draw_notifications SET available_at_ms = ? WHERE account_id = 'a1'").bind(future),

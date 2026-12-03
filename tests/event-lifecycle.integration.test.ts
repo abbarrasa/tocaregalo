@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -136,7 +137,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.publish(...args);
       },
     };
-    const service = new EventLifecycleService(racing, async () => legacyKey);
+    const service = new EventLifecycleService(racing, async () => legacyKey, secureRandomIndex);
     assert.equal((await service.execute('owner', 'race', true)).kind, 'ok');
     assert.equal(await count('race'), 1);
     const current = await state('race');
@@ -195,7 +196,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.close(...args);
       },
     };
-    const result = await new EventLifecycleService(racing, async () => legacyKey).execute('owner', 'ready-close-race', true);
+    const result = await new EventLifecycleService(racing, async () => legacyKey, secureRandomIndex).execute('owner', 'ready-close-race', true);
     assert.equal(result.kind, 'ok'); assert.equal(await count('ready-close-race'), 2);
     assert.equal((await state('ready-close-race')).status, 'closed');
     if (result.kind !== 'ok') assert.fail();

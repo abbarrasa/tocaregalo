@@ -1,4 +1,4 @@
-import { drawRecipients } from '../domain/draw.ts';
+import { drawRecipients, type RandomIndex } from '../domain/draw.ts';
 import { drawState, type EventSnapshot, type EventDrawState, type LifecycleResult } from '../domain/event-lifecycle.ts';
 import { encryptRecipient, type RecipientEnvelope, type RecipientKey } from '../domain/recipient-protection.ts';
 import { requireTimestamp } from '../domain/validation.ts';
@@ -11,9 +11,10 @@ export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store
 export class EventLifecycleService implements EventRedraws, ScheduledEventLifecycle {
   private readonly store: EventLifecycleStore;
   private readonly key: () => Promise<RecipientKey>;
+  private readonly randomIndex: RandomIndex;
   private readonly now: () => number;
-  constructor(store: EventLifecycleStore, key: () => Promise<RecipientKey>, now = Date.now) {
-    this.store = store; this.key = key; this.now = now;
+  constructor(store: EventLifecycleStore, key: () => Promise<RecipientKey>, randomIndex: RandomIndex, now = Date.now) {
+    this.store = store; this.key = key; this.randomIndex = randomIndex; this.now = now;
   }
 
   async state(actorAccountId: string, eventId: string): Promise<EventDrawState | null> {
@@ -53,7 +54,7 @@ export class EventLifecycleService implements EventRedraws, ScheduledEventLifecy
       const drawId = crypto.randomUUID();
       const assignments: ProtectedAssignment[] = [];
       // Bound concurrent crypto work without imposing a new product participant limit.
-      const permutation = drawRecipients(snapshot.memberIds);
+      const permutation = drawRecipients(snapshot.memberIds, this.randomIndex);
       for (let start = 0; start < permutation.length; start += 16) {
         assignments.push(...await Promise.all(permutation.slice(start, start + 16).map(async assignment => ({
           giverId: assignment.giverId,

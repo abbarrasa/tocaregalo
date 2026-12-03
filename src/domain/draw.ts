@@ -1,20 +1,6 @@
 export type RandomIndex = (exclusiveUpperBound: number) => number;
 export type Assignment = Readonly<{ giverId: string; recipientId: string }>;
 
-export function secureRandomIndex(exclusiveUpperBound: number): number {
-  const range = 2 ** 32;
-  if (!Number.isInteger(exclusiveUpperBound) || exclusiveUpperBound < 1 || exclusiveUpperBound > range) {
-    throw new RangeError('Invalid random index bound.');
-  }
-
-  const limit = range - range % exclusiveUpperBound;
-  const word = new Uint32Array(1);
-  do {
-    crypto.getRandomValues(word);
-  } while (word[0] >= limit);
-  return word[0] % exclusiveUpperBound;
-}
-
 export function shuffled<T>(values: readonly T[], nextIndex: RandomIndex): T[] {
   const result = [...values];
   for (let i = result.length - 1; i > 0; i--) {
@@ -29,7 +15,7 @@ export function shuffled<T>(values: readonly T[], nextIndex: RandomIndex): T[] {
 
 export function drawRecipients(
   memberIds: readonly string[],
-  nextIndex: RandomIndex = secureRandomIndex,
+  nextIndex: RandomIndex,
 ): Assignment[] {
   if (memberIds.length < 3 || new Set(memberIds).size !== memberIds.length) {
     throw new RangeError('A draw requires at least three distinct participants.');

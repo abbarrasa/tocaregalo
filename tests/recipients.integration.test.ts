@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -66,7 +67,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
   await db.prepare('INSERT INTO events (id, closure_at_ms, created_at_ms) VALUES (?, NULL, 0)').bind('unlinked').run();
   await applyMigration(db, '0010_event_draw_lifecycle.sql');
   const repository = new RecipientsRepository(db);
-  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey(active));
+  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey(active), secureRandomIndex);
   const read = (event: string, actor = 'owner', query = '', extra: Record<string, string> = {}) => mf.dispatchFetch(
     origin + '/api/events/' + event + '/recipient' + query, { headers: { ...headers.get(actor), ...extra } });
   const body = async (event: string, actor = 'owner', query = '') => {

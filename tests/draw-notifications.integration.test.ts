@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -44,7 +45,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
     '0009_group_invitations.sql', '0010_event_draw_lifecycle.sql', '0011_scheduled_event_processing.sql']) await applyMigration(db, name);
   const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const store = new DrawNotificationsRepository(db);
   let now = 1000;
-  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey(keys), () => now);
+  const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db), () => loadRecipientKey(keys), secureRandomIndex, () => now);
   for (const id of ['owner', 'a', 'b']) await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
   const create = async (id: string) => {
     await groups.create('owner', { id, name: id, createdAtMs: 0 });
