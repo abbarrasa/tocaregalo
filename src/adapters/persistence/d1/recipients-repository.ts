@@ -1,4 +1,4 @@
-import type { RecipientResult, RecipientSelection, RecipientStore } from '../../../application/recipient-service.ts';
+import type { RecipientResult, RecipientSelection, RecipientStore } from '../../../application/ports/outgoing/recipient-store.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 // Same validity predicate for envelope selection and the post-decryption recheck.

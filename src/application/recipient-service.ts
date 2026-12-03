@@ -1,17 +1,7 @@
 import { decryptRecipient, type RecipientDecryptionKey, type RecipientEnvelope } from '../domain/recipient-protection.ts';
+import type { RecipientResult, RecipientStore } from './ports/outgoing/recipient-store.ts';
 
-export type RecipientSelection =
-  | { kind: 'not-found' | 'pending' }
-  | { kind: 'ready'; drawId: string; envelope: RecipientEnvelope };
-export type RecipientResult =
-  | { kind: 'not-found' | 'pending' }
-  | { kind: 'ok'; drawId: string; recipient: { accountId: string; displayName: string } };
-
-export interface RecipientStore {
-  select(eventId: string, actorAccountId: string): Promise<RecipientSelection>;
-  // Recheck membership, participation and the current version after asynchronous decryption.
-  resolve(eventId: string, actorAccountId: string, drawId: string, recipientId: string): Promise<RecipientResult>;
-}
+export type { RecipientResult, RecipientSelection, RecipientStore } from './ports/outgoing/recipient-store.ts';
 
 export class RecipientService {
   private readonly store: RecipientStore;
