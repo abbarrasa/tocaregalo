@@ -180,7 +180,8 @@ export default {
       }
       if (url.pathname === '/api/register' || url.pathname === '/api/login') {
         return await handleAuthRequest(request, {
-          authentication: new AuthenticationService(new CredentialsRepository(env.DB), new Argon2PasswordHasher(), sessions),
+          authentication: new AuthenticationService(new CredentialsRepository(env.DB), new Argon2PasswordHasher(),
+            sessions, new UuidGenerator(), new SystemClock()),
           limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
           applicationOrigin: env.APP_ORIGIN,
           sessionTtlSeconds: env.SESSION_TTL_SECONDS,

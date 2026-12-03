@@ -10,6 +10,8 @@ import { PasswordRecoveriesRepository } from '../src/adapters/persistence/d1/pas
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { AuthenticationService } from '../src/application/authentication-service.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import { PasswordRecoveryService } from '../src/application/password-recovery-service.ts';
 import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { WebCryptoRecoveryTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
@@ -191,7 +193,7 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
         assert.equal(await repository.consume(await hashPasswordRecoveryToken(token), 'new-hash', 1500), true);
         return true;
       },
-    }, sessions);
+    }, sessions, new UuidGenerator(), new SystemClock());
     assert.equal(await auth.login('race@example.test', 'old-password', 86400000), null);
     assert.equal(await db.prepare('SELECT count(*) AS n FROM sessions WHERE account_id = ?').bind('race').first('n'), 0);
   });
