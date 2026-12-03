@@ -1,4 +1,4 @@
-import type { DrawNotificationStore } from '../../../application/draw-notification-service.ts';
+import type { DrawNotificationStore } from '../../../application/ports/outgoing/draw-notification-store.ts';
 import { notificationBatchSize, type DrawNotificationMessage, type NotificationId, type NotificationLease } from '../../../domain/draw-notifications.ts';
 import type { PersistenceDatabase } from './d1.ts';
 

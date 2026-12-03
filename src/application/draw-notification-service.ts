@@ -1,15 +1,12 @@
-import { notificationLeaseMs, notificationRetryBaseMs, type DrawNotificationMessage, type NotificationId, type NotificationLease } from '../domain/draw-notifications.ts';
+import { notificationLeaseMs, notificationRetryBaseMs } from '../domain/draw-notifications.ts';
 import { nextDeliveryAt } from '../domain/timing.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { DrawNotificationMessage } from '../domain/draw-notifications.ts';
+import type { DrawNotificationStore } from './ports/outgoing/draw-notification-store.ts';
+import type { DrawNotificationSender } from './ports/outgoing/message-senders.ts';
 
-export interface DrawNotificationStore {
-  due(nowMs: number): Promise<NotificationId[]>;
-  claim(id: NotificationId, token: string, nowMs: number, expiresAtMs: number): Promise<NotificationLease | null>;
-  message(lease: NotificationLease, nowMs: number): Promise<DrawNotificationMessage | null>;
-  accept(lease: NotificationLease, nowMs: number): Promise<void>;
-  fail(lease: NotificationLease, failedAttempts: number, nextAtMs: number | null, nowMs: number): Promise<void>;
-}
-export interface DrawNotificationSender { send(message: DrawNotificationMessage): Promise<void> }
+export type { DrawNotificationStore } from './ports/outgoing/draw-notification-store.ts';
+export type { DrawNotificationSender } from './ports/outgoing/message-senders.ts';
 
 export class DrawNotificationService {
   private readonly store: DrawNotificationStore;
