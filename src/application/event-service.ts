@@ -1,19 +1,21 @@
 import { eventCursor, requireFutureClosure, type EventCreation, type GroupEvent, type EventCursor, type EventPageInput } from '../domain/events.ts';
 import { requireTimestamp } from '../domain/validation.ts';
 import type { EventStore } from './ports/outgoing/event-store.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 
 export type { EventStore } from './ports/outgoing/event-store.ts';
 
 export class EventService {
   private readonly store: EventStore;
+  private readonly ids: IdGenerator;
   private readonly now: () => number;
-  constructor(store: EventStore, now = Date.now) { this.store = store; this.now = now; }
+  constructor(store: EventStore, ids: IdGenerator, now = Date.now) { this.store = store; this.ids = ids; this.now = now; }
 
   async create(actorAccountId: string, groupId: string, input: EventCreation): Promise<GroupEvent> {
     const createdAtMs = this.now();
     requireTimestamp(createdAtMs);
     requireFutureClosure(input.closureAtMs, createdAtMs);
-    const event = { id: crypto.randomUUID(), groupId, closureAtMs: input.closureAtMs, createdAtMs };
+    const event = { id: this.ids.generate(), groupId, closureAtMs: input.closureAtMs, createdAtMs };
     // Repository SQL checks ownership during insertion, without a separate authorization lookup.
     await this.store.createEvent(actorAccountId, event);
     return event;

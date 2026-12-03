@@ -3,6 +3,7 @@ import test from 'node:test';
 import { EventInputError, eventCreationInput, eventPageInput, eventCursor, type GroupEvent } from '../src/domain/events.ts';
 import { EventService, type EventStore } from '../src/application/event-service.ts';
 import { GroupAccessError } from '../src/domain/groups.ts';
+import type { IdGenerator } from '../src/application/ports/outgoing/id-generator.ts';
 
 test('event input requires an explicit nullable safe-integer closure without coercion', () => {
   assert.deepEqual(eventCreationInput({ closureAtMs: null }), { closureAtMs: null });
@@ -44,7 +45,9 @@ test('event service checks the exact creation boundary and generates trusted fie
     },
   };
   let now = 1000;
-  const service = new EventService(store, () => now);
+  const generatedIds = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002'];
+  const ids: IdGenerator = { generate: () => generatedIds.shift() ?? '00000000-0000-4000-8000-000000000003' };
+  const service = new EventService(store, ids, () => now);
   for (const closureAtMs of [999, 1000]) {
     await assert.rejects(service.create('owner', 'group', { closureAtMs }), EventInputError);
   }
@@ -53,10 +56,10 @@ test('event service checks the exact creation boundary and generates trusted fie
   assert.equal(scheduled.groupId, 'group');
   assert.equal(scheduled.createdAtMs, 1000);
   assert.equal(scheduled.closureAtMs, 1001);
-  assert.match(scheduled.id, /^[a-f0-9-]{36}$/);
+  assert.equal(scheduled.id, '00000000-0000-4000-8000-000000000001');
   const manual = await service.create('owner', 'group', { closureAtMs: null });
   assert.equal(manual.closureAtMs, null);
-  assert.notEqual(manual.id, scheduled.id);
+  assert.equal(manual.id, '00000000-0000-4000-8000-000000000002');
   now = 1001;
   await assert.rejects(service.create('owner', 'group', { closureAtMs: 1001 }), EventInputError);
   await assert.rejects(service.create('member', 'group', { closureAtMs: null }), GroupAccessError);

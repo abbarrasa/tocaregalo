@@ -44,6 +44,12 @@ test('invitation domain policy does not use platform cryptography', () => {
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);
 });
 
+test('event use case delegates identifier generation to its application port', () => {
+  const source = readFileSync('src/application/event-service.ts', 'utf8');
+  assert.doesNotMatch(source, /\bcrypto\b|randomUUID/);
+  assert.match(source, /IdGenerator/);
+});
+
 test('D1 repositories do not import other repositories', () => {
   const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
   const violations = repositories.flatMap(path => imports(path).filter(specifier =>
