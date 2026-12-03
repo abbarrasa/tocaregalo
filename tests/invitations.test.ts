@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInvitationToken, hashInvitationToken, invitationEmailInput, invitationLifetimeMs, invitationPageInput, invitationStatus } from '../src/domain/invitations.ts';
+import { invitationEmailInput, invitationLifetimeMs, invitationPageInput, invitationStatus } from '../src/domain/invitations.ts';
+import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { hashSessionToken } from '../src/domain/session.ts';
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
@@ -16,6 +17,8 @@ test('invitation tokens are random, purpose-separated and addressed with normali
   assert.notEqual(token, createInvitationToken());
   const hash = await hashInvitationToken(token);
   assert.notEqual(hash, token);
+  assert.equal(await hashInvitationToken('a'.repeat(64)), '376dc388eeb63c48f1b33cc6859cf947780b71ece29d29f9d443c4ff99cd4617');
+  await assert.rejects(hashInvitationToken('invalid'), RangeError);
   for (const other of [hashSessionToken, hashEmailVerificationToken, hashPasswordRecoveryToken]) assert.notEqual(hash, await other(token));
   assert.equal(invitationLifetimeMs, 604800000);
   assert.equal(invitationEmailInput({ email: ' Alice@EXAMPLE.TEST ' }), 'alice@example.test');
@@ -40,7 +43,7 @@ test('invitation use case authorizes before quotas and invalidates only the fail
   };
   const service = new InvitationService(store, { async send() { throw new Error('provider details'); } }, {
     async allowInvitation() { quotaCalls++; return allowed; },
-  }, () => 1000);
+  }, new WebCryptoInvitationTokenSecurity(), () => 1000);
   assert.equal(await service.request('owner', 'group', 'Alice@example.test'), 'not-found');
   assert.equal(quotaCalls, 0);
   owner = true; allowed = false;

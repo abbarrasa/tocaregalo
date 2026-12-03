@@ -11,7 +11,7 @@ import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repo
 import { SessionService } from '../src/application/session-service.ts';
 import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
 import { InvitationService, InvitationDeliveryError } from '../src/application/invitation-service.ts';
-import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
+import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { AuthRateLimiter } from '../src/application/auth-rate-limiter.ts';
@@ -169,7 +169,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     let replacement = '';
     const service = new InvitationService(repository, { async send() {
       replacement = await issue('late@example.test'); throw new Error('synthetic provider failure');
-    } }, { async allowInvitation() { return true; } }, () => 1000);
+    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), () => 1000);
     await assert.rejects(service.request('owner', 'group', 'late@example.test'), InvitationDeliveryError);
     assert.equal(await db.prepare('SELECT token_hash FROM group_invitations WHERE email = ?').bind('late@example.test').first('token_hash'), await hashInvitationToken(replacement));
     providerStatus = 500;

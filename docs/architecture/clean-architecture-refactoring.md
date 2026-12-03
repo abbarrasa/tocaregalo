@@ -97,6 +97,7 @@ src/
 │   │       ├── message-senders.ts
 │   │       ├── password-hasher.ts
 │   │       ├── recipient-protection.ts
+│   │       ├── invitation-token-security.ts
 │   │       ├── token-security.ts
 │   │       └── runtime.ts
 │   ├── models/
@@ -218,7 +219,7 @@ The existing infrastructure files moved to these destinations:
 | `src/domain/session.ts` | Application model and applicable pure rules | Generation, hashing, CSRF derivation, and comparison in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
 | `src/domain/email-verification.ts` | Pure format validation and expiration policy | Generation and hashing in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
 | `src/domain/password-recovery.ts` | Pure format validation and recovery policy | Generation and hashing in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
-| `src/domain/invitations.ts` | Invitation lifetime, states, and rules | Generation and hashing in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
+| `src/domain/invitations.ts` | Invitation lifetime, states, input rules, and token format validation | Generation and hashing through `InvitationTokenSecurity`, implemented in `src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts` |
 | `src/domain/social-auth.ts` | Social identity and policy without HTTP status codes | Hashing and technical encoding in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts`; neutral errors in application |
 
 Sharing an implementation does not mean merging purposes: declare distinct operations or interfaces for sessions, CSRF, verification, recovery, invitations, and OAuth state. Preserve all existing formats and prefixes; the session hash and CSRF proof are not interchangeable.

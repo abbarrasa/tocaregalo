@@ -15,7 +15,7 @@ import { EventLifecycleService, type EventLifecycleStore } from '../src/applicat
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
-import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
+import { createInvitationToken, hashInvitationToken } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { applyMigration } from './helpers/migrations.ts';

@@ -1,9 +1,10 @@
-import { createInvitationToken, hashInvitationToken, invitationLifetimeMs, isInvitationToken } from '../domain/invitations.ts';
+import { invitationLifetimeMs, isInvitationToken } from '../domain/invitations.ts';
 import { normalizeEmail } from '../domain/authentication.ts';
 import { requireTimestamp } from '../domain/validation.ts';
 import type { InvitationStore } from './ports/outgoing/invitation-store.ts';
 import type { InvitationSender } from './ports/outgoing/message-senders.ts';
 import type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
+import type { InvitationTokenSecurity } from './ports/outgoing/invitation-token-security.ts';
 import { InvitationDeliveryError } from './errors/invitation-errors.ts';
 
 export { InvitationDeliveryError } from './errors/invitation-errors.ts';
@@ -15,9 +16,10 @@ export class InvitationService {
   private readonly store: InvitationStore;
   private readonly sender: InvitationSender;
   private readonly limiter: InvitationLimiter;
+  private readonly tokens: InvitationTokenSecurity;
   private readonly now: () => number;
-  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, now = Date.now) {
-    this.store = store; this.sender = sender; this.limiter = limiter; this.now = now;
+  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, tokens: InvitationTokenSecurity, now = Date.now) {
+    this.store = store; this.sender = sender; this.limiter = limiter; this.tokens = tokens; this.now = now;
   }
 
   async request(actorAccountId: string, groupId: string, email: string): Promise<'sent' | 'not-found' | 'limited'> {
@@ -28,8 +30,8 @@ export class InvitationService {
     const createdAtMs = this.now();
     const expiresAtMs = createdAtMs + invitationLifetimeMs;
     requireTimestamp(createdAtMs); requireTimestamp(expiresAtMs);
-    const token = createInvitationToken();
-    const tokenHash = await hashInvitationToken(token);
+    const token = this.tokens.create();
+    const tokenHash = await this.tokens.hash(token);
     // Recheck ownership in the write itself, even after the quota preflight.
     const target = await this.store.issue(groupId, actorAccountId, recipient, tokenHash, createdAtMs, expiresAtMs);
     if (!target) return 'not-found';
@@ -41,6 +43,6 @@ export class InvitationService {
   async accept(actorAccountId: string, token: string): Promise<boolean> {
     if (!isInvitationToken(token)) return false;
     const nowMs = this.now(); requireTimestamp(nowMs);
-    return this.store.consume(await hashInvitationToken(token), actorAccountId, nowMs);
+    return this.store.consume(await this.tokens.hash(token), actorAccountId, nowMs);
   }
 }

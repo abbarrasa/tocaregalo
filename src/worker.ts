@@ -54,6 +54,7 @@ import { OAuthStatesRepository } from './adapters/persistence/d1/oauth-states-re
 import { handleSocialAuthRequest } from './adapters/http/social-auth-routes.ts';
 import { ProfileService } from './application/profile-service.ts';
 import { handleProfileRequest } from './adapters/http/profile-routes.ts';
+import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 
 export interface Env extends RecipientKeySettings {
   DB: D1Database;
@@ -126,7 +127,7 @@ export default {
           management: new InvitationManagementService(new InvitationsRepository(env.DB)),
           invitations: new InvitationService(new InvitationsRepository(env.DB),
             new InvitationEmailSender(createMailDelivery(env), env.APP_ORIGIN),
-            new AuthRateLimiter(new AuthCountersRepository(env.DB))),
+            new AuthRateLimiter(new AuthCountersRepository(env.DB)), new WebCryptoInvitationTokenSecurity()),
         });
       }
       if (url.pathname === '/api/auth/google/start' || url.pathname === '/api/auth/google/callback') {
