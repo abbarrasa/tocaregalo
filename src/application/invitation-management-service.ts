@@ -2,11 +2,9 @@ import { normalizeEmail } from '../domain/authentication.ts';
 import { invitationStatus, type InvitationRecord } from '../domain/invitations.ts';
 import type { PageInput } from '../domain/pagination.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { InvitationManagementStore } from './ports/outgoing/invitation-store.ts';
 
-export interface InvitationManagementStore {
-  listForOwner(groupId: string, actorAccountId: string, limit: number, afterEmail: string | null): Promise<InvitationRecord[] | null>;
-  revokeForOwner(groupId: string, actorAccountId: string, email: string, nowMs: number): Promise<boolean>;
-}
+export type { InvitationManagementStore } from './ports/outgoing/invitation-store.ts';
 
 export class InvitationManagementService {
   private readonly store: InvitationManagementStore;

@@ -1,20 +1,15 @@
 import { createInvitationToken, hashInvitationToken, invitationLifetimeMs, isInvitationToken } from '../domain/invitations.ts';
 import { normalizeEmail } from '../domain/authentication.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { InvitationStore } from './ports/outgoing/invitation-store.ts';
+import type { InvitationSender } from './ports/outgoing/message-senders.ts';
+import type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
+import { InvitationDeliveryError } from './errors/invitation-errors.ts';
 
-export interface InvitationStore {
-  isOwner(groupId: string, actorAccountId: string): Promise<boolean>;
-  issue(groupId: string, actorAccountId: string, email: string, tokenHash: string, createdAtMs: number, expiresAtMs: number): Promise<{ groupName: string } | null>;
-  invalidate(tokenHash: string): Promise<void>;
-  consume(tokenHash: string, actorAccountId: string, nowMs: number): Promise<boolean>;
-}
-export type InvitationMessage = Readonly<{ email: string; groupName: string; token: string; expiresAtMs: number }>;
-export interface InvitationSender { send(message: InvitationMessage): Promise<void> }
-export interface InvitationLimiter { allowInvitation(ownerId: string, groupId: string, email: string): Promise<boolean> }
-
-export class InvitationDeliveryError extends Error {
-  constructor() { super('Invitation delivery unavailable.'); this.name = 'InvitationDeliveryError'; }
-}
+export { InvitationDeliveryError } from './errors/invitation-errors.ts';
+export type { InvitationMessage, InvitationSender } from './ports/outgoing/message-senders.ts';
+export type { InvitationStore } from './ports/outgoing/invitation-store.ts';
+export type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
 
 export class InvitationService {
   private readonly store: InvitationStore;

@@ -1,5 +1,4 @@
-import type { InvitationStore } from '../../../application/invitation-service.ts';
-import type { InvitationManagementStore } from '../../../application/invitation-management-service.ts';
+import type { InvitationStore, InvitationManagementStore } from '../../../application/ports/outgoing/invitation-store.ts';
 import type { InvitationRecord } from '../../../domain/invitations.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
