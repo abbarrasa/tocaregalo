@@ -1,6 +1,6 @@
 import type { DrawNotificationSender } from '../../../application/draw-notification-service.ts';
 import type { DrawNotificationMessage } from '../../../domain/draw-notifications.ts';
-import type { MailDelivery } from '../../../application/mail-delivery.ts';
+import type { MailDelivery } from '../../../application/ports/outgoing/mail-delivery.ts';
 import { renderTransactionalEmail } from './email-templates.ts';
 
 export class DrawNotificationEmailSender implements DrawNotificationSender {

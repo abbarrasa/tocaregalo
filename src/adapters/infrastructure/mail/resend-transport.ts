@@ -1,5 +1,6 @@
 import { normalizeEmail } from '../../../domain/authentication.ts';
-import { MailDeliveryError, type MailDelivery, type OutgoingEmail } from '../../../application/mail-delivery.ts';
+import { MailDeliveryError } from '../../../application/errors/delivery-errors.ts';
+import type { MailDelivery, OutgoingEmail } from '../../../application/ports/outgoing/mail-delivery.ts';
 
 export type ResendConfiguration = Readonly<{
   apiKey: string | undefined;

@@ -1,4 +1,4 @@
-import type { PasswordRecoveryStore } from '../../../application/password-recovery-service.ts';
+import type { PasswordRecoveryStore } from '../../../application/ports/outgoing/recovery-store.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 const activeAccount = `EXISTS (

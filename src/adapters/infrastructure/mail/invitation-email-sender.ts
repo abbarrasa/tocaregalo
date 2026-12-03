@@ -1,5 +1,5 @@
 import type { InvitationMessage, InvitationSender } from '../../../application/invitation-service.ts';
-import type { MailDelivery } from '../../../application/mail-delivery.ts';
+import type { MailDelivery } from '../../../application/ports/outgoing/mail-delivery.ts';
 import { formatEmailDate, renderTransactionalEmail } from './email-templates.ts';
 
 export class InvitationEmailSender implements InvitationSender {

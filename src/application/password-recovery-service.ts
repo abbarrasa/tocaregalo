@@ -2,17 +2,11 @@ import { createPasswordRecoveryToken, hashPasswordRecoveryToken, isPasswordRecov
 import { passwordInput } from '../domain/authentication.ts';
 import { requireTimestamp } from '../domain/validation.ts';
 import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
+import type { PasswordRecoveryStore } from './ports/outgoing/recovery-store.ts';
+import type { RecoverySender } from './ports/outgoing/message-senders.ts';
 
-export interface PasswordRecoveryStore {
-  issue(identifier: string, tokenHash: string, createdAtMs: number, expiresAtMs: number): Promise<{ email: string } | null>;
-  invalidate(tokenHash: string): Promise<void>;
-  isActive(tokenHash: string, nowMs: number): Promise<boolean>;
-  consume(tokenHash: string, passwordHash: string, nowMs: number): Promise<boolean>;
-}
-
-export interface RecoverySender {
-  send(message: { email: string; token: string; expiresAtMs: number }): Promise<void>;
-}
+export type { PasswordRecoveryStore } from './ports/outgoing/recovery-store.ts';
+export type { RecoverySender } from './ports/outgoing/message-senders.ts';
 
 export class PasswordRecoveryService {
   private readonly store: PasswordRecoveryStore;

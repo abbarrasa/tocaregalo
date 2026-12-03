@@ -1,4 +1,4 @@
-import type { OutgoingEmail } from '../../../application/mail-delivery.ts';
+import type { OutgoingEmail } from '../../../application/ports/outgoing/mail-delivery.ts';
 
 const colors = {
   ivory: '#F7F4ED', paper: '#FFFFFF', ink: '#28212A', muted: '#756960',
