@@ -1,7 +1,8 @@
-import { createEmailVerificationToken, hashEmailVerificationToken, isEmailVerificationToken } from '../domain/email-verification.ts';
+import { isEmailVerificationToken } from '../domain/email-verification.ts';
 import { requireId, requireTimestamp } from '../domain/validation.ts';
 import type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
 import type { VerificationSender } from './ports/outgoing/verification-sender.ts';
+import type { VerificationTokenSecurity } from './ports/outgoing/verification-token-security.ts';
 
 export { VerificationDeliveryError } from './errors/verification-errors.ts';
 export type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
@@ -10,9 +11,10 @@ export type { VerificationMessage, VerificationSender } from './ports/outgoing/v
 export class EmailVerificationService {
   private readonly store: EmailVerificationStore;
   private readonly sender: VerificationSender;
+  private readonly tokens: VerificationTokenSecurity;
   private readonly now: () => number;
-  constructor(store: EmailVerificationStore, sender: VerificationSender, now = Date.now) {
-    this.store = store; this.sender = sender; this.now = now;
+  constructor(store: EmailVerificationStore, sender: VerificationSender, tokens: VerificationTokenSecurity, now = Date.now) {
+    this.store = store; this.sender = sender; this.tokens = tokens; this.now = now;
   }
 
   async request(accountId: string, lifetimeMs: number): Promise<boolean> {
@@ -22,8 +24,8 @@ export class EmailVerificationService {
     if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs < 1000) throw new RangeError('Invalid verification lifetime.');
     const expiresAtMs = createdAtMs + lifetimeMs;
     requireTimestamp(expiresAtMs);
-    const token = createEmailVerificationToken();
-    const tokenHash = await hashEmailVerificationToken(token);
+    const token = this.tokens.create();
+    const tokenHash = await this.tokens.hash(token);
     const target = await this.store.issue(accountId, tokenHash, createdAtMs, expiresAtMs);
     if (!target) return false;
     try {
@@ -40,6 +42,6 @@ export class EmailVerificationService {
     if (!isEmailVerificationToken(token)) return false;
     const nowMs = this.now();
     requireTimestamp(nowMs);
-    return this.store.consume(await hashEmailVerificationToken(token), nowMs);
+    return this.store.consume(await this.tokens.hash(token), nowMs);
   }
 }

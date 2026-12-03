@@ -10,7 +10,8 @@ import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repo
 import { SessionService } from '../src/application/session-service.ts';
 import { EmailVerificationsRepository } from '../src/adapters/persistence/d1/email-verifications-repository.ts';
 import { EmailVerificationService, VerificationDeliveryError } from '../src/application/email-verification-service.ts';
-import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/domain/email-verification.ts';
+import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { WebCryptoVerificationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { authObject } from '../src/domain/authentication.ts';
 
 test('email verification uses the bundled Worker, atomic D1 consumption and simulated Resend only', async t => {
@@ -183,7 +184,7 @@ test('email verification uses the bundled Worker, atomic D1 consumption and simu
     const service = new EmailVerificationService(repository, { async send(message) {
       tokens.push(message.token);
       if (tokens.length === 1) { entered(); await pending; }
-    } }, () => 1000);
+    } }, new WebCryptoVerificationTokenSecurity(), () => 1000);
     const firstResult = service.request('send-race', 1000).then(() => null, error => error);
     await firstEntered;
     assert.equal(await service.request('send-race', 1000), true);

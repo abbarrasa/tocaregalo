@@ -12,7 +12,7 @@ import { SessionService } from '../src/application/session-service.ts';
 import { AuthenticationService } from '../src/application/authentication-service.ts';
 import { PasswordRecoveryService } from '../src/application/password-recovery-service.ts';
 import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
-import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/domain/email-verification.ts';
+import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createInvitationToken, hashInvitationToken, invitationEmailInput, invitationLifetimeMs, invitationPageInput, invitationStatus } from '../src/domain/invitations.ts';
 import { hashSessionToken } from '../src/domain/session.ts';
-import { hashEmailVerificationToken } from '../src/domain/email-verification.ts';
+import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
 import { AuthInputError } from '../src/domain/authentication.ts';
 import { InvitationEmailSender } from '../src/adapters/infrastructure/mail/invitation-email-sender.ts';

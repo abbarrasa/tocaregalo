@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
-import { hashEmailVerificationToken } from '../src/domain/email-verification.ts';
+import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { hashSessionToken } from '../src/domain/session.ts';
 import { PasswordRecoveryService, type PasswordRecoveryStore } from '../src/application/password-recovery-service.ts';
 import { AuthInputError, normalizeLoginIdentifier } from '../src/domain/authentication.ts';

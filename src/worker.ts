@@ -8,6 +8,7 @@ import { AuthRateLimiter } from './application/auth-rate-limiter.ts';
 import { CredentialsRepository } from './adapters/persistence/d1/credentials-repository.ts';
 import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
+import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
 import { WebCryptoRecipientProtection } from './adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { handleAuthRequest } from './adapters/http/auth-routes.ts';
@@ -166,7 +167,7 @@ export default {
         return await handleEmailVerificationRequest(request, {
           sessions,
           verification: new EmailVerificationService(new EmailVerificationsRepository(env.DB),
-            new VerificationEmailSender(createMailDelivery(env))),
+            new VerificationEmailSender(createMailDelivery(env)), new WebCryptoVerificationTokenSecurity()),
           limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB)),
           applicationOrigin: env.APP_ORIGIN,
           tokenTtlSeconds: env.EMAIL_VERIFICATION_TTL_SECONDS,

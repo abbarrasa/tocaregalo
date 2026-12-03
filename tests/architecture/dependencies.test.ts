@@ -29,6 +29,11 @@ test('domain and application do not expose Web Crypto key types', () => {
   assert.deepEqual(violations, []);
 });
 
+test('email verification domain policy does not use platform cryptography', () => {
+  const source = readFileSync('src/domain/email-verification.ts', 'utf8');
+  assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);
+});
+
 test('D1 repositories do not import other repositories', () => {
   const repositories = files('src/adapters/persistence/d1').filter(path => path.endsWith('-repository.ts'));
   const violations = repositories.flatMap(path => imports(path).filter(specifier =>

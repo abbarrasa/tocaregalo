@@ -12,7 +12,7 @@ import { SessionService } from '../src/application/session-service.ts';
 import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
 import { InvitationService, InvitationDeliveryError } from '../src/application/invitation-service.ts';
 import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
-import { hashEmailVerificationToken } from '../src/domain/email-verification.ts';
+import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { AuthRateLimiter } from '../src/application/auth-rate-limiter.ts';
 import { AuthCountersRepository } from '../src/adapters/persistence/d1/auth-counters-repository.ts';
