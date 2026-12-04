@@ -1,5 +1,16 @@
-import { EventInputError, type EventPageInput } from '../../../domain/events.ts';
+import { EventInputError, type EventCreation, type EventPageInput } from '../../../domain/events.ts';
 import { pageInput, PaginationInputError } from '../../../domain/pagination.ts';
+
+export function eventCreationInput(value: unknown): EventCreation {
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || !('closureAtMs' in value)) {
+    throw new EventInputError();
+  }
+  const closureAtMs = value.closureAtMs;
+  if (closureAtMs !== null && (typeof closureAtMs !== 'number' || !Number.isSafeInteger(closureAtMs))) {
+    throw new EventInputError();
+  }
+  return { closureAtMs };
+}
 
 export function eventPageInput(limit: string | null, cursor: string | null): EventPageInput {
   let page: ReturnType<typeof pageInput>;

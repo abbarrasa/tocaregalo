@@ -15,17 +15,6 @@ export function eventCursor(event: EventCursor): string {
   return JSON.stringify([1, event.createdAtMs, event.id]);
 }
 
-export function eventCreationInput(value: unknown): EventCreation {
-  if (typeof value !== 'object' || value === null || Array.isArray(value) || !('closureAtMs' in value)) {
-    throw new EventInputError();
-  }
-  const closureAtMs = value.closureAtMs;
-  if (closureAtMs !== null && (typeof closureAtMs !== 'number' || !Number.isSafeInteger(closureAtMs))) {
-    throw new EventInputError();
-  }
-  return { closureAtMs };
-}
-
 export function requireFutureClosure(closureAtMs: number | null, createdAtMs: number): void {
   if (closureAtMs !== null && (!Number.isSafeInteger(closureAtMs) || closureAtMs <= createdAtMs)) {
     throw new EventInputError();

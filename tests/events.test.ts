@@ -1,20 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EventInputError, eventCreationInput, eventCursor, type GroupEvent } from '../src/domain/events.ts';
+import { EventInputError, eventCursor, type GroupEvent } from '../src/domain/events.ts';
 import { EventService, type EventStore } from '../src/application/event-service.ts';
 import { GroupAccessError } from '../src/domain/groups.ts';
 import type { IdGenerator } from '../src/application/ports/outgoing/id-generator.ts';
 import type { Clock } from '../src/application/ports/outgoing/clock.ts';
-
-test('event input requires an explicit nullable safe-integer closure without coercion', () => {
-  assert.deepEqual(eventCreationInput({ closureAtMs: null }), { closureAtMs: null });
-  assert.deepEqual(eventCreationInput({ closureAtMs: 1234, groupId: 'ignored' }), { closureAtMs: 1234 });
-  for (const input of [null, [], {}, { closureAtMs: undefined }, { closureAtMs: '1234' },
-    { closureAtMs: true }, { closureAtMs: 1.5 }, { closureAtMs: NaN }, { closureAtMs: Infinity },
-    { closureAtMs: Number.MAX_SAFE_INTEGER + 1 }]) {
-    assert.throws(() => eventCreationInput(input), EventInputError);
-  }
-});
 
 test('event service checks the exact creation boundary and generates trusted fields before owner-scoped insertion', async () => {
   const saved: GroupEvent[] = [];

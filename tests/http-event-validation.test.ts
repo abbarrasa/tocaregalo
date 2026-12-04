@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EventInputError, eventCursor } from '../src/domain/events.ts';
-import { eventPageInput } from '../src/adapters/http/validation/events.ts';
+import { eventCreationInput, eventPageInput } from '../src/adapters/http/validation/events.ts';
+
+test('event creation parser requires an explicit nullable safe-integer closure without coercion', () => {
+  assert.deepEqual(eventCreationInput({ closureAtMs: null }), { closureAtMs: null });
+  assert.deepEqual(eventCreationInput({ closureAtMs: 1234, groupId: 'ignored' }), { closureAtMs: 1234 });
+  for (const input of [null, [], {}, { closureAtMs: undefined }, { closureAtMs: '1234' },
+    { closureAtMs: true }, { closureAtMs: 1.5 }, { closureAtMs: NaN }, { closureAtMs: Infinity },
+    { closureAtMs: Number.MAX_SAFE_INTEGER + 1 }]) {
+    assert.throws(() => eventCreationInput(input), EventInputError);
+  }
+});
 
 test('event page parser preserves defaults, maximum page size and versioned cursors', () => {
   assert.deepEqual(eventPageInput(null, null), { limit: 20, cursor: null });
