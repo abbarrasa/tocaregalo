@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DrawNotificationService, type DrawNotificationStore } from '../src/application/draw-notification-service.ts';
 import { DrawNotificationEmailSender } from '../src/adapters/infrastructure/mail/draw-notification-email-sender.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
 import type { IdGenerator } from '../src/application/ports/outgoing/id-generator.ts';
 

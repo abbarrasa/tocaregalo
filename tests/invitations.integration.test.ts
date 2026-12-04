@@ -17,7 +17,7 @@ import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSec
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { WebCryptoAuthRateKeyHasher } from '../src/adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 import type { Clock } from '../src/application/ports/outgoing/clock.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { AuthRateLimiter } from '../src/application/auth-rate-limiter.ts';
 import { AuthCountersRepository } from '../src/adapters/persistence/d1/auth-counters-repository.ts';
 import { applyMigration } from './helpers/migrations.ts';

@@ -1,9 +1,10 @@
 import type { PasswordRecoveryService } from '../../application/password-recovery-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
-import { AuthInputError, authObject, normalizeLoginIdentifier, passwordInput } from '../../domain/authentication.ts';
+import { AuthInputError, normalizeLoginIdentifier, passwordInput } from '../../domain/authentication.ts';
 import { isPasswordRecoveryToken } from '../../domain/password-recovery.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
+import { authObject } from './validation/json-object.ts';
 
 interface RecoveryDependencies {
   recovery: PasswordRecoveryService;

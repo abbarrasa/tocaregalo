@@ -60,7 +60,7 @@ export function passwordInput(value: unknown): string {
   throw new AuthInputError();
 }
 
-export function authObject(value: unknown): Record<string, unknown> {
+function inputObject(value: unknown): Record<string, unknown> {
   if (!isAuthObject(value)) throw new AuthInputError();
   return value;
 }
@@ -74,7 +74,7 @@ export type Registration = Readonly<{
 }>;
 
 export function registrationInput(value: unknown): Registration {
-  const input = authObject(value);
+  const input = inputObject(value);
   const fields: Record<string, string> = {};
   let email = '';
   let password = '';
@@ -97,7 +97,7 @@ export function registrationInput(value: unknown): Registration {
 }
 
 export function loginInput(value: unknown, defaultPrefix = '+34'): { identifier: string; password: string } {
-  const input = authObject(value);
+  const input = inputObject(value);
   return { identifier: normalizeLoginIdentifier(text(input.identifier), defaultPrefix), password: passwordInput(input.password) };
 }
 
@@ -111,7 +111,7 @@ export type ProfileUpdate = Readonly<{
 }>;
 
 export function profileUpdateInput(value: unknown): ProfileUpdate {
-  const input = authObject(value);
+  const input = inputObject(value);
   const fields: Record<string, string> = {};
   let displayName = '';
   let lastName: string | null = null;

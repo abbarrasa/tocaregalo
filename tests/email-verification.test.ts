@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { hashSessionToken } from '../src/domain/session.ts';
 import { VerificationDeliveryError } from '../src/application/email-verification-service.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { VerificationEmailSender } from '../src/adapters/infrastructure/mail/verification-email-sender.ts';
 import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
 

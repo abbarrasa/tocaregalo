@@ -9,7 +9,7 @@ import { CredentialsRepository } from '../src/adapters/persistence/d1/credential
 import { RegistrationConflictError } from '../src/application/authentication-service.ts';
 import { AuthCountersRepository } from '../src/adapters/persistence/d1/auth-counters-repository.ts';
 import { AuthRateLimiter, authWindowMs } from '../src/application/auth-rate-limiter.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoAuthRateKeyHasher } from '../src/adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';

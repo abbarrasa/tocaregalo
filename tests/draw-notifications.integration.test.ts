@@ -20,7 +20,7 @@ import { DrawNotificationService, type DrawNotificationStore } from '../src/appl
 import { loadRecipientDecryptionKey, loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 import { recipientProtection } from './helpers/recipient-protection.ts';
 import { notificationLeaseMs } from '../src/domain/draw-notifications.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { applyMigration } from './helpers/migrations.ts';
 
 test('durable closure notifications enqueue atomically and recover fenced leases in D1/workerd', async t => {

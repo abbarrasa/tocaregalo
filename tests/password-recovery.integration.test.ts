@@ -16,7 +16,7 @@ import { PasswordRecoveryService } from '../src/application/password-recovery-se
 import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { WebCryptoRecoveryTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 
 test('password recovery runs through the bundled Worker and atomic D1 mutations', async t => {

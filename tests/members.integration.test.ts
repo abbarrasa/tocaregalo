@@ -16,7 +16,7 @@ import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repo
 import { SessionService } from '../src/application/session-service.ts';
 import { createInvitationToken, hashInvitationToken } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { applyMigration } from './helpers/migrations.ts';
 import { protectDraw } from './helpers/recipient-protection.ts';
 

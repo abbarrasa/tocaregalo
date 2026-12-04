@@ -13,7 +13,7 @@ import { EmailVerificationsRepository } from '../src/adapters/persistence/d1/ema
 import { EmailVerificationService, VerificationDeliveryError } from '../src/application/email-verification-service.ts';
 import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { WebCryptoVerificationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 
 test('email verification uses the bundled Worker, atomic D1 consumption and simulated Resend only', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-email-'));

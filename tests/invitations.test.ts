@@ -9,7 +9,7 @@ import { InvitationEmailSender } from '../src/adapters/infrastructure/mail/invit
 import { InvitationService, InvitationDeliveryError, type InvitationStore } from '../src/application/invitation-service.ts';
 import { InvitationManagementService, type InvitationManagementStore } from '../src/application/invitation-management-service.ts';
 import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 
 test('invitation tokens are random, purpose-separated and addressed with normalized email', async () => {
   const token = createInvitationToken();

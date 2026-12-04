@@ -21,7 +21,7 @@ import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-gener
 import { RecipientService } from '../src/application/recipient-service.ts';
 import { loadRecipientDecryptionKey, loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 import { recipientProtection } from './helpers/recipient-protection.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { applyMigration } from './helpers/migrations.ts';
 import { protectDraw } from './helpers/recipient-protection.ts';
 

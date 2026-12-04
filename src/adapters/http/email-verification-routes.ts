@@ -1,12 +1,13 @@
 import type { SessionService } from '../../application/session-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { VerificationDeliveryError, type EmailVerificationService } from '../../application/email-verification-service.ts';
-import { authObject, AuthInputError } from '../../domain/authentication.ts';
+import { AuthInputError } from '../../domain/authentication.ts';
 import { isEmailVerificationToken } from '../../domain/email-verification.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
+import { authObject } from './validation/json-object.ts';
 
 interface VerificationRouteDependencies {
   sessions: SessionService;

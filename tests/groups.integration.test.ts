@@ -10,7 +10,7 @@ import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repo
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 
 test('authenticated group API runs against the bundled Worker and D1', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-groups-'));

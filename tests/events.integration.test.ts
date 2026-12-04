@@ -11,7 +11,7 @@ import { GroupsRepository } from '../src/adapters/persistence/d1/groups-reposito
 import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { eventCursor } from '../src/domain/events.ts';
 import { applyMigration } from './helpers/migrations.ts';
 
