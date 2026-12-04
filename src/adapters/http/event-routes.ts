@@ -1,5 +1,5 @@
 import type { EventService } from '../../application/event-service.ts';
-import type { SessionService } from '../../application/session-service.ts';
+import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { EventInputError } from '../../domain/events.ts';
 import { GroupAccessError } from '../../domain/groups.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
@@ -13,7 +13,7 @@ import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface EventDependencies {
   events: EventService;
-  sessions: SessionService;
+  sessions: SessionActions;
   applicationOrigin: string;
 }
 

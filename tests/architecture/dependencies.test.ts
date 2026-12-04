@@ -180,6 +180,24 @@ test('authentication and profile HTTP handlers depend on incoming application po
   assert.match(profile, /SessionActions/);
 });
 
+test('HTTP handlers use the incoming session contract instead of SessionService', () => {
+  const http = files('src/adapters/http');
+  const violations = http.filter(path => imports(path).some(specifier =>
+    specifier.endsWith('/application/session-service.ts')));
+  assert.deepEqual(violations, []);
+  for (const path of [
+    'src/adapters/http/email-verification-routes.ts',
+    'src/adapters/http/event-lifecycle-routes.ts',
+    'src/adapters/http/event-routes.ts',
+    'src/adapters/http/group-routes.ts',
+    'src/adapters/http/invitation-routes.ts',
+    'src/adapters/http/member-routes.ts',
+    'src/adapters/http/recipient-routes.ts',
+  ]) {
+    assert.match(readFileSync(path, 'utf8'), /SessionActions/);
+  }
+});
+
 test('email verification domain policy does not use platform cryptography', () => {
   const source = readFileSync('src/domain/email-verification.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);

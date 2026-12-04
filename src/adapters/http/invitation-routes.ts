@@ -1,6 +1,6 @@
 import { InvitationDeliveryError, type InvitationService } from '../../application/invitation-service.ts';
 import type { InvitationManagementService } from '../../application/invitation-management-service.ts';
-import type { SessionService } from '../../application/session-service.ts';
+import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
@@ -14,7 +14,7 @@ import { noStoreJson as json } from './presenters/json-response.ts';
 interface InvitationDependencies {
   invitations: InvitationService;
   management: InvitationManagementService;
-  sessions: SessionService;
+  sessions: SessionActions;
   applicationOrigin: string;
 }
 

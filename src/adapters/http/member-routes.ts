@@ -1,5 +1,5 @@
 import { MemberRedrawPending, type MemberService } from '../../application/member-service.ts';
-import type { SessionService } from '../../application/session-service.ts';
+import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { MemberInputError } from '../../domain/members.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
@@ -11,7 +11,7 @@ import { hasDuplicatePaginationParameter } from './validation/query-parameters.t
 
 interface MemberDependencies {
   members: MemberService;
-  sessions: SessionService;
+  sessions: SessionActions;
   applicationOrigin: string;
 }
 
