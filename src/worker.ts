@@ -130,7 +130,7 @@ export default {
           management: new InvitationManagementService(new InvitationsRepository(env.DB), new SystemClock()),
           invitations: new InvitationService(new InvitationsRepository(env.DB),
             new InvitationEmailSender(createMailDelivery(env), env.APP_ORIGIN),
-            new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
+            new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
             new WebCryptoInvitationTokenSecurity(), new SystemClock()),
         });
       }
@@ -163,7 +163,7 @@ export default {
         return await handlePasswordRecoveryRequest(request, {
           recovery: new PasswordRecoveryService(new PasswordRecoveriesRepository(env.DB), new Argon2PasswordHasher(),
             new RecoveryEmailSender(createMailDelivery(env)), new WebCryptoRecoveryTokenSecurity()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
+          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
           applicationOrigin: env.APP_ORIGIN, tokenTtlSeconds: env.PASSWORD_RECOVERY_TTL_SECONDS,
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,
           schedule: work => context.waitUntil(work),
@@ -174,7 +174,7 @@ export default {
           sessions,
           verification: new EmailVerificationService(new EmailVerificationsRepository(env.DB),
             new VerificationEmailSender(createMailDelivery(env)), new WebCryptoVerificationTokenSecurity(), new SystemClock()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
+          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
           applicationOrigin: env.APP_ORIGIN,
           tokenTtlSeconds: env.EMAIL_VERIFICATION_TTL_SECONDS,
         });
@@ -183,7 +183,7 @@ export default {
         return await handleAuthRequest(request, {
           authentication: new AuthenticationService(new CredentialsRepository(env.DB), new Argon2PasswordHasher(),
             sessions, new UuidGenerator(), new SystemClock()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
+          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
           applicationOrigin: env.APP_ORIGIN,
           sessionTtlSeconds: env.SESSION_TTL_SECONDS,
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,

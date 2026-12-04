@@ -14,6 +14,7 @@ import { InvitationService, InvitationDeliveryError } from '../src/application/i
 import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { WebCryptoAuthRateKeyHasher } from '../src/adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
+import type { Clock } from '../src/application/ports/outgoing/clock.ts';
 import { authObject } from '../src/domain/authentication.ts';
 import { AuthRateLimiter } from '../src/application/auth-rate-limiter.ts';
 import { AuthCountersRepository } from '../src/adapters/persistence/d1/auth-counters-repository.ts';
@@ -194,7 +195,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     for (let n = 0; n < 5; n++) assert.equal((await invite('limited@example.test')).status, 202);
     const limited = await invite('limited@example.test');
     assert.equal(limited.status, 429); assert.equal(limited.headers.get('Retry-After'), '900');
-    const limiter = new AuthRateLimiter(new AuthCountersRepository(db), new WebCryptoAuthRateKeyHasher(), () => 0);
+    const limiter = new AuthRateLimiter(new AuthCountersRepository(db), new WebCryptoAuthRateKeyHasher(), { now: () => 0 } satisfies Clock);
     const ownerResults = await Promise.all(Array.from({ length: 35 }, (_, n) => limiter.allowInvitation('quota-owner', 'quota-group', n + '@example.test')));
     assert.equal(ownerResults.filter(Boolean).length, 30);
     const recipientResults = await Promise.all(Array.from({ length: 10 }, () => limiter.allowInvitation('other-owner', 'other-group', 'same@example.test')));

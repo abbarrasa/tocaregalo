@@ -13,6 +13,7 @@ import { authObject } from '../src/domain/authentication.ts';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoAuthRateKeyHasher } from '../src/adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
+import type { Clock } from '../src/application/ports/outgoing/clock.ts';
 import { ProfileConflictError } from '../src/application/profile-service.ts';
 
 async function accountFrom(response: { json(): Promise<unknown> }): Promise<Record<string, unknown>> {
@@ -285,7 +286,7 @@ test('bundled Worker registration and login run real Argon2id against D1', async
     assert.equal(results.filter(Boolean).length, 5);
     assert.equal(await counters.consume('synthetic-key-hash', authWindowMs, 5), true);
     let now = 0;
-    const limiter = new AuthRateLimiter(counters, new WebCryptoAuthRateKeyHasher(), () => now);
+    const limiter = new AuthRateLimiter(counters, new WebCryptoAuthRateKeyHasher(), { now: () => now } satisfies Clock);
     for (let i = 0; i < 10; i++) assert.equal(await limiter.allow('register', 'synthetic-ip'), true);
     assert.equal(await limiter.allow('register', 'synthetic-ip'), false);
     now = authWindowMs;

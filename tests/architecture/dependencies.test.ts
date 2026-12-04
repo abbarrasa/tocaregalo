@@ -102,8 +102,9 @@ test('invitation use case delegates challenge time to the application clock port
 
 test('auth rate limiter delegates key hashing to an application port', () => {
   const source = readFileSync('src/application/auth-rate-limiter.ts', 'utf8');
-  assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);
+  assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder|Date\.now/);
   assert.match(source, /AuthRateKeyHasher/);
+  assert.match(source, /Clock/);
 });
 
 test('draw notification use case delegates lease ID generation to an application port', () => {
