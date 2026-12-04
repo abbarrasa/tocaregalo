@@ -2,6 +2,7 @@ import { SessionService } from '../application/session-service.ts';
 import { SessionsRepository } from '../adapters/persistence/d1/sessions-repository.ts';
 import { resolveHttpRoute } from '../adapters/http/router.ts';
 import { SystemClock } from '../adapters/infrastructure/runtime/system-clock.ts';
+import { WebCryptoSessionTokenSecurity } from '../adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { handleAuthenticationHttp } from './authentication-http.ts';
 import { handleSessionHttp } from './session-http.ts';
 import { handleSocialAuthHttp } from './social-auth-http.ts';
@@ -23,7 +24,7 @@ export async function handleHttpApplication(
   if (route === 'health') return Response.json({ status: 'ok' });
 
   try {
-    const sessions = new SessionService(new SessionsRepository(env.DB), new SystemClock());
+    const sessions = new SessionService(new SessionsRepository(env.DB), new SystemClock(), new WebCryptoSessionTokenSecurity());
     if (route === 'recipient') return await handleRecipientHttp(request, env, sessions);
     if (route === 'event-lifecycle') return await handleEventLifecycleHttp(request, env, sessions);
     if (route === 'members') return await handleMemberHttp(request, env, sessions);

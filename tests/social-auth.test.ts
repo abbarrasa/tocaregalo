@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SocialAccountsRepository } from '../src/adapters/persistence/d1/social-accounts-repository.ts';
@@ -7,7 +8,6 @@ import { SocialAuthError } from '../src/domain/social-auth.ts';
 import type { PersistenceDatabase } from '../src/adapters/persistence/d1/d1.ts';
 import { handleSocialAuthRequest, oauthStateCookieName, expiredOAuthStateCookie } from '../src/adapters/http/social-auth-routes.ts';
 import { OAuthStatesRepository } from '../src/adapters/persistence/d1/oauth-states-repository.ts';
-import { sha256Base64Url } from '../src/domain/social-auth.ts';
 import { SocialAuthService } from '../src/application/social-auth-service.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
@@ -123,7 +123,7 @@ test('social authentication timestamps identity linking with its injected clock'
   }, new SessionService({
     async insert() {}, async insertForCredential() { return false; },
     async findActive() { return null; }, async remove() {},
-  }, { now: () => 400 }), { now: () => 200 });
+  }, { now: () => 400 }, new WebCryptoSessionTokenSecurity()), { now: () => 200 });
 
   const session = await socialAuth.login('google', 'google-123', account.email, account.displayName, 60_000);
 
@@ -159,7 +159,7 @@ test('OAuth state infrastructure retains the existing random state and SHA-256 U
   const security = new WebCryptoOAuthStateSecurity();
   const state = security.create();
   assert.match(state, /^[A-Za-z0-9_-]{43}$/);
-  assert.equal(await security.hash(state), await sha256Base64Url(state));
+  assert.equal(await security.hash('opaque-state'), 'kJLmn12Yh4nC6E-mHfPe1SFwMe5nB5grmSBoXefn118');
 });
 
 test('social auth start route returns the provider redirect and the state binding cookie', async () => {
@@ -176,7 +176,7 @@ test('social auth start route returns the provider redirect and the state bindin
   const clock = { now: () => 1234 };
   const startSocialAuth = new StartSocialAuthService(stateStore, provider, stateSecurity, clock);
   const socialAuth = new SocialAuthService({ async resolve() { throw new Error('Callback is not used'); } },
-    new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, { now: () => 1234 }),
+    new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, { now: () => 1234 }, new WebCryptoSessionTokenSecurity()),
     { now: () => 1234 });
   const completeSocialAuth = new CompleteSocialAuthService(stateStore, provider, stateSecurity, socialAuth, clock);
 
@@ -209,7 +209,7 @@ test('social auth callback route redirects after issuing a session and clears th
     async resolve(input) {
       return { id: 'account-1', email: input.email, displayName: input.displayName, lastName: null, phone: null, createdAtMs: 1, emailVerifiedAtMs: 1 };
     },
-  }, new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, clock), clock);
+  }, new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, clock, new WebCryptoSessionTokenSecurity()), clock);
   const security = stateSecurity;
   const startSocialAuth = new StartSocialAuthService(stateStore, provider, security, clock);
   const completeSocialAuth = new CompleteSocialAuthService(stateStore, provider, security, socialAuth, clock);
@@ -364,8 +364,9 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
     return Response.json({ error: 'must not call' }, { status: 400 });
   }) as typeof fetch);
   const state = 'attacker-state';
-  const stateHash = await sha256Base64Url(state);
-  const anotherStateHash = await sha256Base64Url('original-browser-state');
+  const hashSecurity = new WebCryptoOAuthStateSecurity();
+  const stateHash = await hashSecurity.hash(state);
+  const anotherStateHash = await hashSecurity.hash('original-browser-state');
   assert.notEqual(stateHash, anotherStateHash);
   assert.equal(anotherStateHash.length, 43);
   const db: PersistenceDatabase = {
@@ -390,7 +391,7 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
   const socialAuth = new SocialAuthService(
     { async resolve() { throw new Error('must not resolve'); } },
     new SessionService({ insert: async () => {}, insertForCredential: async () => false,
-      findActive: async () => null, remove: async () => {} }, { now: () => 100 }), new SystemClock(),
+      findActive: async () => null, remove: async () => {} }, { now: () => 100 }, new WebCryptoSessionTokenSecurity()), new SystemClock(),
   );
   const stateSecurity = new WebCryptoOAuthStateSecurity();
   const startSocialAuth = new StartSocialAuthService(oauthStates, google, stateSecurity, new SystemClock());

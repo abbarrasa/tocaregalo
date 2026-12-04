@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applicationOrigin, hasTrustedOrigin } from '../src/adapters/http/security/application-origin.ts';
 import { hasValidSessionCsrf } from '../src/adapters/http/security/session-csrf.ts';
-import { sessionCsrfToken } from '../src/domain/session.ts';
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 
 test('application origin accepts only an exact HTTPS origin without path or trailing slash', () => {
   assert.equal(applicationOrigin('https://app.example.test'), 'https://app.example.test');
@@ -20,12 +20,14 @@ test('trusted origin requires exact equality with the validated configured origi
 
 test('session CSRF check accepts only the token bound to the session credential', async () => {
   const token = 'a'.repeat(64);
-  const csrf = await sessionCsrfToken(token);
+  const security = new WebCryptoSessionTokenSecurity();
+  const csrf = await security.csrfToken(token);
+  const sessions = { async csrfToken(value: string) { return security.csrfToken(value); } };
   assert.equal(await hasValidSessionCsrf(new Request('https://app.example.test/api/action', {
     headers: { 'X-CSRF-Token': csrf },
-  }), token), true);
+  }), token, sessions), true);
   assert.equal(await hasValidSessionCsrf(new Request('https://app.example.test/api/action', {
     headers: { 'X-CSRF-Token': 'incorrect' },
-  }), token), false);
-  assert.equal(await hasValidSessionCsrf(new Request('https://app.example.test/api/action'), token), false);
+  }), token, sessions), false);
+  assert.equal(await hasValidSessionCsrf(new Request('https://app.example.test/api/action'), token, sessions), false);
 });

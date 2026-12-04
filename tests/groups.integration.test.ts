@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -32,7 +33,7 @@ test('authenticated group API runs against the bundled Worker and D1', async t =
   }
   const accounts = new AccountsRepository(db);
   const groups = new GroupsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const headers = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'member', 'other', 'pages', 'empty']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
@@ -138,7 +139,7 @@ test('authenticated group API runs against the bundled Worker and D1', async t =
     assert.equal((await post({ name: 'Test' }, { 'X-CSRF-Token': as('other')['X-CSRF-Token'] })).status, 403);
     assert.equal((await post({ name: 'Test' }, { Origin: 'https://evil.example.test' })).status, 403);
     assert.equal((await post({ name: 'Test' }, { Origin: '' })).status, 403);
-    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await post({ name: 'Test' }, { Cookie: '__Host-tocaregalo_session=' + expired.token })).status, 401);
     const method = await mf.dispatchFetch(origin + '/api/groups/' + createdId, { method: 'DELETE', headers: as('owner') });
     assert.equal(method.status, 405);

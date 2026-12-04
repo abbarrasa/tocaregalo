@@ -220,11 +220,11 @@ The existing infrastructure files moved to these destinations:
 | --- | --- | --- |
 | `src/domain/draw.ts` | `drawRecipients`, `shuffled`, and the pure `RandomIndex` contract | `src/adapters/infrastructure/crypto/secure-random-index.ts` |
 | `src/domain/recipient-protection.ts` | Technology-neutral contracts in `src/application/models/protected-assignment.ts` and `src/application/ports/outgoing/recipient-protection.ts` | `src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts` |
-| `src/domain/session.ts` | Application model and applicable pure rules | Generation, hashing, CSRF derivation, and comparison in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
+| `src/domain/session.ts` | Pure token format validation and CSRF comparison | Generation, hashing, and CSRF derivation in `src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts` |
 | `src/domain/email-verification.ts` | Pure format validation and expiration policy | Generation and hashing in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
 | `src/domain/password-recovery.ts` | Pure format validation and recovery policy | Generation and hashing in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
 | `src/domain/invitations.ts` | Invitation lifetime, states, input rules, and token format validation | Generation and hashing through `InvitationTokenSecurity`, implemented in `src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts` |
-| `src/domain/social-auth.ts` | Social identity and policy without HTTP status codes | Hashing and technical encoding in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts`; neutral errors in application |
+| `src/domain/social-auth.ts` | Social identity and policy | OAuth state hashing in `src/adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts`; provider encoding in `src/adapters/infrastructure/social-auth/google-social-auth.ts` |
 
 Sharing an implementation does not mean merging purposes: declare distinct operations or interfaces for sessions, CSRF, verification, recovery, invitations, and OAuth state. Preserve all existing formats and prefixes; the session hash and CSRF proof are not interchangeable.
 
@@ -327,7 +327,7 @@ Replacing D1, Resend, or Worker requires a new adapter and composition wiring, w
 | `src/bootstrap/configuration.ts` | Parse the platform environment without passing it into the core or turning optional keys into global failures |
 | `tsconfig.json` | Replace old directory globs with `src/adapters/**/*.ts` and include `src/bootstrap/**/*.ts`, preserving the correct Node/Worker scope |
 | `tsconfig.worker.json` | Retain coverage of `src/**/*.ts`; check new composition modules with Worker types |
-| New `tsconfig.core.json` | Check domain/application without Node, DOM, or Cloudflare types; include it in `npm run typecheck` |
+| `tsconfig.core.json` | Isolate domain/application type checking from Node, DOM, and Cloudflare globals; `npm run typecheck` runs it before Node, Worker, and frontend type checks |
 | `tests/*.test.ts` and `tests/*.integration.test.ts` | Update adapter, contract, and helper imports without weakening assertions |
 | `tests/helpers/migrations.ts` | Change the `PersistenceDatabase` import to `../../src/adapters/persistence/d1/d1.ts`; preserve correct trigger parsing |
 | `package.json` | Include architecture checks and core type checking in commands executed by CI |

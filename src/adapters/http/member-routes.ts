@@ -46,7 +46,7 @@ export async function handleMemberRequest(request: Request, dependencies: Member
     const origin = applicationOrigin(dependencies.applicationOrigin);
     if (!origin) return json({ error: 'Member removal unavailable' }, 503);
     if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
-      || !await hasValidSessionCsrf(request, token)) {
+      || !await hasValidSessionCsrf(request, token, dependencies.sessions)) {
       return json({ error: 'Forbidden' }, 403);
     }
     const result = await dependencies.members.remove(session.accountId, groupId, decodedId(route[2]));

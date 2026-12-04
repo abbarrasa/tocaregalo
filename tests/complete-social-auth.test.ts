@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CompleteSocialAuthService } from '../src/application/complete-social-auth-service.ts';
@@ -34,7 +35,7 @@ function fixture(options: { active?: boolean; consumed?: string | null; provider
   }, new SessionService({
     async insert(session) { calls.push('session'); insertedSession = session; now = 250; },
     async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {},
-  }, { now: () => now }), { now: () => now });
+  }, { now: () => now }, new WebCryptoSessionTokenSecurity()), { now: () => now });
   const service = new CompleteSocialAuthService(states, provider, {
     create: () => 'unused', async hash(state) { calls.push('hash'); assert.equal(state, 'state-1'); return 'state-hash'; },
   }, socialAuth, { now: () => now });

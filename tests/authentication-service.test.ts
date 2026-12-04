@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuthenticationService } from '../src/application/authentication-service.ts';
@@ -27,7 +28,7 @@ test('registration uses injected identity and time and passes the normalized acc
   const service = new AuthenticationService(
     credentials,
     passwords,
-    new SessionService(sessionStore, { now: () => 1_000 }),
+    new SessionService(sessionStore, { now: () => 1_000 }, new WebCryptoSessionTokenSecurity()),
     { generate: () => '00000000-0000-4000-8000-000000000001' } satisfies IdGenerator,
     { now: () => 1_234 } satisfies Clock,
   );

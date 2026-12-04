@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -85,7 +86,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
     assert.equal((await lifecycle.state('owner', 'rollback'))?.closedAtMs, null); assert.equal((await count('rollback'))?.n, 0);
     assert.equal((await db.prepare('SELECT count(*) AS n FROM draws WHERE event_id = ?').bind('rollback').first<{ n: number }>())?.n, 0);
     await db.prepare('DROP TRIGGER reject_notice').run();
-    const session = await new SessionService(new SessionsRepository(db), new SystemClock()).issueForVerifiedAccount('owner', 60000);
+    const session = await new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 60000);
     const response = await mf.dispatchFetch(origin + '/api/events/rollback/close', { method: 'POST', headers: {
       Cookie: '__Host-tocaregalo_session=' + session.token, Origin: origin, 'X-CSRF-Token': session.csrfToken,
     } });

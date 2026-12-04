@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -37,7 +38,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
   }
   const accounts = new AccountsRepository(db);
   const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'member', 'other']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
@@ -112,7 +113,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { 'X-CSRF-Token': headers('other')['X-CSRF-Token'] })).status, 403);
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { Origin: 'https://evil.example.test' })).status, 403);
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { Origin: '' })).status, 403);
-    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { Cookie: '__Host-tocaregalo_session=' + expired.token })).status, 401);
     const temporary = await sessions.issueForVerifiedAccount('owner', 86400000);
     await sessions.revoke(temporary.token);
@@ -239,7 +240,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     const issued = await sessions.issueForVerifiedAccount('owner', 86400000);
     await sessions.revoke(issued.token);
     assert.equal((await mf.dispatchFetch(path, { headers: { Cookie: '__Host-tocaregalo_session=' + issued.token } })).status, 401);
-    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await mf.dispatchFetch(path, { headers: { Cookie: '__Host-tocaregalo_session=' + expired.token } })).status, 401);
     for (const query of ['?limit=0', '?limit=51', '?limit=1.5', '?limit=01', '?limit=2&limit=3',
       '?cursor=', '?cursor=a&cursor=b', '?cursor=list-01', '?cursor=' + 'x'.repeat(513)]) {

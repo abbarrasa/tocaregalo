@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -43,7 +44,7 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
   const members = new MembersRepository(db);
   const invitations = new InvitationsRepository(db);
   const draws = new DrawRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'member', 'third', 'other', 'racer', 'rollback', 'page-owner']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
@@ -190,7 +191,7 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
     assert.equal((await remove('third', 'owner', 'group', { 'X-CSRF-Token': '' })).status, 403);
     assert.equal((await remove('third', 'owner', 'group', { Origin: 'https://evil.example.test' })).status, 403);
     assert.equal((await remove('third', 'owner', 'group', { Cookie: '' })).status, 401);
-    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await remove('third', 'owner', 'group', { Cookie: '__Host-tocaregalo_session=' + expired.token })).status, 401);
     assert.equal((await remove('%E0%A4%A')).status, 400);
     assert.equal((await remove('%20')).status, 400);

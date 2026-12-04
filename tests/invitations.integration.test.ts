@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -54,7 +55,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   }
   const accounts = new AccountsRepository(db);
   const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'recipient', 'outsider', 'rollback', 'quota-owner']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });

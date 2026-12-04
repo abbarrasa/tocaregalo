@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { WebCryptoRecoveryTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
-import { hashSessionToken } from '../src/domain/session.ts';
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { PasswordRecoveryService, type PasswordRecoveryStore } from '../src/application/password-recovery-service.ts';
 import { AuthInputError, normalizeLoginIdentifier } from '../src/domain/authentication.ts';
 import { RecoveryEmailSender } from '../src/adapters/infrastructure/mail/recovery-email-sender.ts';
@@ -17,7 +17,7 @@ test('recovery tokens are random and cannot cross session or email-verification 
   assert.notEqual(hash, token);
   assert.equal(await hashPasswordRecoveryToken('a'.repeat(64)), 'b47a42dc5c34f3505f02776f6ec9f8ba05960b810bbeedbe10b4b9104f15de8c');
   assert.notEqual(hash, await hashEmailVerificationToken(token));
-  assert.notEqual(hash, await hashSessionToken(token));
+  assert.notEqual(hash, await new WebCryptoSessionTokenSecurity().hash(token));
   await assert.rejects(hashPasswordRecoveryToken('invalid'), RangeError);
 });
 

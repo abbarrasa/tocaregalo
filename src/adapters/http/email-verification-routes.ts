@@ -28,7 +28,7 @@ export async function handleEmailVerificationRequest(request: Request, dependenc
   const origin = applicationOrigin(dependencies.applicationOrigin);
   if (!origin) return json({ error: 'Verification unavailable' }, 503);
   if (!hasTrustedOrigin(request, dependencies.applicationOrigin)) return json({ error: 'Forbidden' }, 403);
-  if (isRequest && token && !await hasValidSessionCsrf(request, token)) {
+  if (isRequest && token && !await hasValidSessionCsrf(request, token, dependencies.sessions)) {
     return json({ error: 'Forbidden' }, 403);
   }
   try {

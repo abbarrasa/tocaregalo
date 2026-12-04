@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -57,7 +58,7 @@ test('email verification uses the bundled Worker, atomic D1 consumption and simu
     }
   }
   const accounts = new AccountsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const repository = new EmailVerificationsRepository(db);
   assert.equal((await accounts.findSelf('legacy'))?.emailVerifiedAtMs, null);
   for (const id of ['alice', 'bob', 'failure', 'limited', 'expiry', 'changed', 'rollback', 'send-race']) {

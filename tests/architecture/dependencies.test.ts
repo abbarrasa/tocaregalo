@@ -11,8 +11,8 @@ function files(directory: string): string[] {
 }
 
 function imports(path: string): string[] {
-  return [...readFileSync(path, 'utf8').matchAll(/\bfrom\s+['"]([^'"]+)['"]|\bimport\s*\(['"]([^'"]+)['"]\s*\)/g)]
-    .map(match => match[1] ?? match[2]);
+  return [...readFileSync(path, 'utf8').matchAll(/\bfrom\s+['"]([^'"]+)['"]|\bimport\s*(?:type\s*)?['"]([^'"]+)['"]|\bimport\s*\(['"]([^'"]+)['"]\s*\)/g)]
+    .map(match => match[1] ?? match[2] ?? match[3]);
 }
 
 test('domain and application do not import concrete adapter layers', () => {
@@ -26,6 +26,21 @@ test('domain and application do not import concrete adapter layers', () => {
 test('domain and application do not expose Web Crypto key types', () => {
   const core = [...files('src/domain'), ...files('src/application')];
   const violations = core.filter(path => /\bCryptoKey\b/.test(readFileSync(path, 'utf8')));
+  assert.deepEqual(violations, []);
+});
+
+test('domain and application typecheck without platform globals or external package imports', () => {
+  const config = JSON.parse(readFileSync('tsconfig.core.json', 'utf8')) as {
+    compilerOptions: { lib: string[]; types: string[] };
+    include: string[];
+  };
+  assert.deepEqual(config.compilerOptions.lib, ['ES2023']);
+  assert.deepEqual(config.compilerOptions.types, []);
+  assert.deepEqual(config.include, ['src/domain/**/*.ts', 'src/application/**/*.ts']);
+
+  const core = [...files('src/domain'), ...files('src/application')];
+  const violations = core.flatMap(path => imports(path).filter(specifier => !specifier.startsWith('.'))
+    .map(specifier => `${path}: ${specifier}`));
   assert.deepEqual(violations, []);
 });
 

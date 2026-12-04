@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { invitationLifetimeMs, invitationStatus } from '../src/domain/invitations.ts';
 import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
-import { hashSessionToken } from '../src/domain/session.ts';
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { InvitationEmailSender } from '../src/adapters/infrastructure/mail/invitation-email-sender.ts';
@@ -18,7 +18,8 @@ test('invitation tokens are random, purpose-separated and addressed with normali
   assert.notEqual(hash, token);
   assert.equal(await hashInvitationToken('a'.repeat(64)), '376dc388eeb63c48f1b33cc6859cf947780b71ece29d29f9d443c4ff99cd4617');
   await assert.rejects(hashInvitationToken('invalid'), RangeError);
-  for (const other of [hashSessionToken, hashEmailVerificationToken, hashPasswordRecoveryToken]) assert.notEqual(hash, await other(token));
+  const sessionSecurity = new WebCryptoSessionTokenSecurity();
+  for (const other of [sessionSecurity.hash.bind(sessionSecurity), hashEmailVerificationToken, hashPasswordRecoveryToken]) assert.notEqual(hash, await other(token));
   assert.equal(invitationLifetimeMs, 604800000);
 });
 

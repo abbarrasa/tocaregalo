@@ -20,14 +20,15 @@ Antes de ejecutar la suite completa, instalar las herramientas locales con
 npm test                  # Dominio, SQLite y D1 local (Miniflare)
 npm run test:unit         # Dominio y SQLite, sin iniciar workerd
 npm run test:integration  # Binding D1 local con Miniflare
-npm run typecheck         # Tipos de Node y Workers por separado
+npm run typecheck         # Core aislado, Node, Workers y frontend
 npm run test:frontend     # Cliente HTTP y formularios Vue en jsdom
 npm run build:frontend    # Assets estáticos en dist/frontend
 npm run build:site        # Frontend y dry run del Worker con assets; no despliega
 ```
 
 `npm test` incluye también las pruebas del frontend. `npm run typecheck` comprueba
-Node, Worker y componentes Vue con configuraciones independientes.
+dominio y aplicación sin globals de Node, DOM ni Cloudflare, y comprueba Node,
+Worker y componentes Vue con configuraciones independientes.
 
 ## Frontend: acceso, cuenta, grupos, invitaciones y eventos
 

@@ -23,7 +23,7 @@ export async function handleProfileRequest(request: Request, dependencies: Profi
   const session = await dependencies.sessions.authenticate(token);
   if (!session || !token) return json({ error: 'Unauthorized' }, 401);
   if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
-    || !await hasValidSessionCsrf(request, token)) {
+    || !await hasValidSessionCsrf(request, token, dependencies.sessions)) {
     return json({ error: 'Forbidden' }, 403);
   }
   try {

@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -50,7 +51,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql']) await applyMigration(db, name);
   const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
-  const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
+  const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const headers = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'a', 'b', 'c', 'outsider']) {
     await accounts.create({ id, email: id + '@example.test', displayName: 'Name ' + id, createdAtMs: 0 });
@@ -194,7 +195,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
     const before = await db.prepare('SELECT count(*) AS n FROM draws').first<{ n: number }>();
     assert.equal((await read(legacy, 'owner', '', { Cookie: '' })).status, 401);
     assert.equal((await read(legacy, 'owner', '', { Cookie: '__Host-tocaregalo_session=invalid' })).status, 401);
-    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await read(legacy, 'owner', '', { Cookie: '__Host-tocaregalo_session=' + expired.token })).status, 401);
     assert.equal((await read('%E0%A4%A')).status, 400); assert.equal((await read('%20')).status, 400);
     for (const method of ['POST', 'PUT', 'DELETE', 'HEAD']) {

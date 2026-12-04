@@ -1,4 +1,4 @@
-import { base64Url, sha256Base64Url, SocialAuthError, type SocialIdentity } from '../../../domain/social-auth.ts';
+import { SocialAuthError, type SocialIdentity } from '../../../domain/social-auth.ts';
 import type { SocialProvider } from '../../../application/ports/outgoing/social-provider.ts';
 
 export interface GoogleSettings {

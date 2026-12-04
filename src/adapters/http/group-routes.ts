@@ -33,7 +33,7 @@ export async function handleGroupRequest(request: Request, dependencies: GroupDe
       const origin = applicationOrigin(dependencies.applicationOrigin);
       if (!origin) return json({ error: 'Group creation unavailable' }, 503);
       if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
-        || !await hasValidSessionCsrf(request, token)) {
+        || !await hasValidSessionCsrf(request, token, dependencies.sessions)) {
         return json({ error: 'Forbidden' }, 403);
       }
       const name = groupNameInput(await readAuthBody(request));
