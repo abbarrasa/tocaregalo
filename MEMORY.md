@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved registration/login dependency assembly into `src/bootstrap/authentication-http.ts`; the Worker keeps its shared session instance and delegates that route. Existing auth behavior/integration contracts are unchanged. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved `/api/me` and `/api/logout` route composition into `src/bootstrap/session-http.ts`; the Worker passes its existing session service and preserves verified identity, CSRF, and revocation behavior. Never deploy or run persistent/remote migrations for this refactor.

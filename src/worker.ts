@@ -1,9 +1,7 @@
 import type { D1Database, ExportedHandler } from '@cloudflare/workers-types';
 import { SessionService } from './application/session-service.ts';
-import { CurrentAccountService } from './application/current-account-service.ts';
 import { AccountsRepository } from './adapters/persistence/d1/accounts-repository.ts';
 import { SessionsRepository } from './adapters/persistence/d1/sessions-repository.ts';
-import { handleSessionRequest } from './adapters/http/session-routes.ts';
 import { AuthRateLimiter } from './application/auth-rate-limiter.ts';
 import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
@@ -57,6 +55,7 @@ import { resolveHttpRoute } from './adapters/http/router.ts';
 import { createMailDelivery, createRecipientProtection, type MailSettings } from './bootstrap/configuration.ts';
 import { runScheduledApplication } from './bootstrap/create-scheduled-application.ts';
 import { handleAuthenticationHttp } from './bootstrap/authentication-http.ts';
+import { handleSessionHttp } from './bootstrap/session-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -162,11 +161,7 @@ export default {
           applicationOrigin: env.APP_ORIGIN,
         });
       }
-      return await handleSessionRequest(request, {
-        sessions,
-        accounts: new CurrentAccountService(new AccountsRepository(env.DB)),
-        applicationOrigin: env.APP_ORIGIN,
-      });
+      return await handleSessionHttp(request, env, sessions);
     } catch (error) {
       // Fail closed without including database details or credentials in the response.
       console.error('Unhandled Worker request failure', JSON.stringify({
