@@ -51,6 +51,7 @@ import { ResendTransport } from './adapters/infrastructure/mail/resend-transport
 import { GoogleSocialAuth } from './adapters/infrastructure/social-auth/google-social-auth.ts';
 import { SocialAuthService } from './application/social-auth-service.ts';
 import { StartSocialAuthService } from './application/start-social-auth-service.ts';
+import { CompleteSocialAuthService } from './application/complete-social-auth-service.ts';
 import { SocialAccountsRepository } from './adapters/persistence/d1/social-accounts-repository.ts';
 import { OAuthStatesRepository } from './adapters/persistence/d1/oauth-states-repository.ts';
 import { handleSocialAuthRequest } from './adapters/http/social-auth-routes.ts';
@@ -143,13 +144,11 @@ export default {
           GOOGLE_REDIRECT_URI: env.GOOGLE_REDIRECT_URI,
         });
         const oauthStates = new OAuthStatesRepository(env.DB);
+        const oauthStateSecurity = new WebCryptoOAuthStateSecurity();
+        const socialAuth = new SocialAuthService(new SocialAccountsRepository(env.DB), sessions, new SystemClock());
         return await handleSocialAuthRequest(request, {
-          google,
-          oauthStates,
-          socialAuth: new SocialAuthService(
-            new SocialAccountsRepository(env.DB), sessions, new SystemClock(),
-          ),
-          startSocialAuth: new StartSocialAuthService(oauthStates, google, new WebCryptoOAuthStateSecurity(), new SystemClock()),
+          startSocialAuth: new StartSocialAuthService(oauthStates, google, oauthStateSecurity, new SystemClock()),
+          completeSocialAuth: new CompleteSocialAuthService(oauthStates, google, oauthStateSecurity, socialAuth, new SystemClock()),
           applicationOrigin: env.APP_ORIGIN,
           sessionTtlSeconds: env.SESSION_TTL_SECONDS,
         });

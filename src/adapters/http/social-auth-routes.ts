@@ -1,20 +1,14 @@
-import { sha256Base64Url, SocialAuthError } from '../../domain/social-auth.ts';
-import { SocialAuthService } from '../../application/social-auth-service.ts';
+import { CompleteSocialAuthService } from '../../application/complete-social-auth-service.ts';
 import { StartSocialAuthService } from '../../application/start-social-auth-service.ts';
-import type { OAuthStateStore } from '../../application/ports/outgoing/oauth-state-store.ts';
-import type { SocialProvider } from '../../application/ports/outgoing/social-provider.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { sessionCookie } from './session-cookie.ts';
-import { SocialAccountAdoptionError } from '../../application/social-auth-service.ts';
+import { SocialAccountAdoptionError } from '../../application/errors/social-auth-errors.ts';
 
 interface SocialAuthDependencies {
-  google: SocialProvider;
-  oauthStates: OAuthStateStore;
-  socialAuth: SocialAuthService;
   startSocialAuth: StartSocialAuthService;
+  completeSocialAuth: CompleteSocialAuthService;
   applicationOrigin: string;
   sessionTtlSeconds: string;
-  now?: () => number;
 }
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
@@ -68,40 +62,12 @@ export async function handleSocialAuthRequest(request: Request, dependencies: So
     const code = url.searchParams.get('code');
     if (!state || !code) return json({ error: 'Invalid social authentication request' }, 400,
       { 'Set-Cookie': expiredOAuthStateCookie() });
-    const stateHash = await sha256Base64Url(state);
     const browserBinding = readOAuthStateCookie(request.headers.get('Cookie'));
-    if (!browserBinding || browserBinding !== stateHash) return json(
-      { error: 'Invalid social authentication request' }, 400,
-      { 'Set-Cookie': expiredOAuthStateCookie() },
-    );
-    const stateExists = await dependencies.oauthStates.find(stateHash, 'google', (dependencies.now ?? Date.now)());
-    if (!stateExists) return json({ error: 'Invalid social authentication request' }, 400,
-      { 'Set-Cookie': expiredOAuthStateCookie() });
-    let identity;
+    let result;
     try {
-      identity = await dependencies.google.exchange(code);
-    } catch (error) {
-      if (error instanceof SocialAuthError) {
-        console.error('Google social token exchange failed', JSON.stringify({ status: error.status, stage: error.stage }));
-        return json({ error: 'Social authentication unavailable' }, error.status,
-          { 'Set-Cookie': expiredOAuthStateCookie() });
-      }
-      console.error('Google social token exchange failed', JSON.stringify({ error: 'unexpected' }));
-      throw error;
-    }
-    const consumed = await dependencies.oauthStates.consume(stateHash, 'google', (dependencies.now ?? Date.now)());
-    if (!consumed) return json({ error: 'Invalid social authentication request' }, 400,
-      { 'Set-Cookie': expiredOAuthStateCookie() });
-    const seconds = Number(dependencies.sessionTtlSeconds);
-    if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(seconds * 1000)) {
-      return json({ error: 'Authentication unavailable' }, 503,
-        { 'Set-Cookie': expiredOAuthStateCookie() });
-    }
-    let issued;
-    try {
-      issued = await dependencies.socialAuth.login(
-        identity.provider, identity.subject, identity.email, identity.displayName, seconds * 1000,
-      );
+      result = await dependencies.completeSocialAuth.execute({
+        state, browserBinding, code, sessionTtlSeconds: dependencies.sessionTtlSeconds,
+      });
     } catch (error) {
       if (error instanceof SocialAccountAdoptionError) return new Response(null, {
         status: 302,
@@ -113,14 +79,24 @@ export async function handleSocialAuthRequest(request: Request, dependencies: So
       });
       throw error;
     }
-    if (!issued) return json({ error: 'Authentication unavailable' }, 503,
+    if (result.kind === 'invalid') return json({ error: 'Invalid social authentication request' }, 400,
       { 'Set-Cookie': expiredOAuthStateCookie() });
-    const remainingMs = issued.expiresAtMs - (dependencies.now ?? Date.now)();
-    if (remainingMs <= 0) return json({ error: 'Authentication unavailable' }, 503,
-      { 'Set-Cookie': expiredOAuthStateCookie() });
+    if (result.kind === 'unavailable') {
+      return json({ error: 'Authentication unavailable' }, 503,
+        { 'Set-Cookie': expiredOAuthStateCookie() });
+    }
+    if (result.kind === 'provider-error') {
+      console.error('Google social token exchange failed', JSON.stringify({ status: result.status, stage: result.stage }));
+      return json({ error: 'Social authentication unavailable' }, result.status,
+        { 'Set-Cookie': expiredOAuthStateCookie() });
+    }
+    if (result.kind === 'provider-failure') {
+      console.error('Google social token exchange failed', JSON.stringify({ error: 'unexpected' }));
+      throw result.cause;
+    }
     const headers = new Headers({ Location: origin + '/#groups', 'Cache-Control': 'no-store' });
     headers.append('Set-Cookie', expiredOAuthStateCookie());
-    headers.append('Set-Cookie', sessionCookie(issued.token, Math.max(1, Math.floor(remainingMs / 1000))));
+    headers.append('Set-Cookie', sessionCookie(result.token, Math.max(1, Math.floor(result.remainingMs / 1000))));
     return new Response(null, { status: 302, headers });
   }
   return json({ error: 'Not found' }, 404);

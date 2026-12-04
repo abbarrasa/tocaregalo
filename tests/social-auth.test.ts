@@ -12,6 +12,7 @@ import { SocialAuthService } from '../src/application/social-auth-service.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import { StartSocialAuthService } from '../src/application/start-social-auth-service.ts';
+import { CompleteSocialAuthService } from '../src/application/complete-social-auth-service.ts';
 import { WebCryptoOAuthStateSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts';
 import { DatabaseSync } from 'node:sqlite';
 import type { D1Statement, D1Value } from '../src/adapters/persistence/d1/d1.ts';
@@ -169,15 +170,18 @@ test('social auth start route returns the provider redirect and the state bindin
     configured() { return true; }, async authorizationUrl(state: string) { return 'https://accounts.example.test/auth?state=' + state; },
     async exchange() { assert.fail('Start does not exchange an identity'); },
   };
-  const startSocialAuth = new StartSocialAuthService(stateStore, provider, {
-    create: () => 'opaque-state', async hash(state) { assert.equal(state, 'opaque-state'); return 's'.repeat(43); },
-  }, { now: () => 1234 });
+  const stateSecurity = {
+    create: () => 'opaque-state', async hash(state: string) { assert.equal(state, 'opaque-state'); return 's'.repeat(43); },
+  };
+  const clock = { now: () => 1234 };
+  const startSocialAuth = new StartSocialAuthService(stateStore, provider, stateSecurity, clock);
   const socialAuth = new SocialAuthService({ async resolve() { throw new Error('Callback is not used'); } },
     new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, { now: () => 1234 }),
     { now: () => 1234 });
+  const completeSocialAuth = new CompleteSocialAuthService(stateStore, provider, stateSecurity, socialAuth, clock);
 
   const response = await handleSocialAuthRequest(new Request('https://localhost:5173/api/auth/google/start'), {
-    google: provider, oauthStates: stateStore, socialAuth, startSocialAuth,
+    startSocialAuth, completeSocialAuth,
     applicationOrigin: 'https://localhost:5173', sessionTtlSeconds: '86400',
   });
 
@@ -185,6 +189,43 @@ test('social auth start route returns the provider redirect and the state bindin
   assert.equal(response.headers.get('Location'), 'https://accounts.example.test/auth?state=opaque-state');
   assert.match(response.headers.get('Set-Cookie') ?? '', new RegExp(`${oauthStateCookieName}=${'s'.repeat(43)}`));
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
+});
+
+test('social auth callback route redirects after issuing a session and clears the OAuth state cookie', async () => {
+  const stateHash = 'h'.repeat(43);
+  const stateStore = {
+    async insert() {}, async find(hash: string) { return hash === stateHash; },
+    async consume(hash: string) { return hash === stateHash ? 'consumed' : null; },
+  };
+  const provider = {
+    configured() { return true; }, async authorizationUrl() { return 'unused'; },
+    async exchange() {
+      return { provider: 'google' as const, subject: 'subject-1', email: 'person@example.test', displayName: 'Person', emailVerified: true as const };
+    },
+  };
+  const stateSecurity = { create: () => 'unused', async hash(state: string) { assert.equal(state, 'oauth-state'); return stateHash; } };
+  const clock = { now: () => 1_000 };
+  const socialAuth = new SocialAuthService({
+    async resolve(input) {
+      return { id: 'account-1', email: input.email, displayName: input.displayName, lastName: null, phone: null, createdAtMs: 1, emailVerifiedAtMs: 1 };
+    },
+  }, new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, clock), clock);
+  const security = stateSecurity;
+  const startSocialAuth = new StartSocialAuthService(stateStore, provider, security, clock);
+  const completeSocialAuth = new CompleteSocialAuthService(stateStore, provider, security, socialAuth, clock);
+  const response = await handleSocialAuthRequest(new Request('https://localhost:5173/api/auth/google/callback?state=oauth-state&code=authorization-code', {
+    headers: { Cookie: `${oauthStateCookieName}=${stateHash}`, Origin: 'https://localhost:5173' },
+  }), {
+    startSocialAuth, completeSocialAuth, applicationOrigin: 'https://localhost:5173', sessionTtlSeconds: '60',
+  });
+
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('Location'), 'https://localhost:5173/#groups');
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  const cookies = response.headers.get('Set-Cookie') ?? '';
+  assert.match(cookies, new RegExp(`${oauthStateCookieName}=;`));
+  assert.match(cookies, /__Host-tocaregalo_session=/);
+  assert.match(cookies, /Max-Age=60/);
 });
 
 test('verified account adoption rejects an account whose email changes between lookup and batch', async () => {
@@ -351,19 +392,18 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
     new SessionService({ insert: async () => {}, insertForCredential: async () => false,
       findActive: async () => null, remove: async () => {} }, { now: () => 100 }), new SystemClock(),
   );
-  const startSocialAuth = new StartSocialAuthService(oauthStates, google, new WebCryptoOAuthStateSecurity(), new SystemClock());
+  const stateSecurity = new WebCryptoOAuthStateSecurity();
+  const startSocialAuth = new StartSocialAuthService(oauthStates, google, stateSecurity, new SystemClock());
+  const completeSocialAuth = new CompleteSocialAuthService(oauthStates, google, stateSecurity, socialAuth, new SystemClock());
   assert.equal(await oauthStates.find(stateHash, 'google', 100), true);
   const response = await handleSocialAuthRequest(new Request(
     `https://localhost:5173/api/auth/google/callback?state=${state}&code=synthetic`,
     { headers: { Cookie: `${oauthStateCookieName}=${anotherStateHash}`, Origin: 'https://localhost:5173' } },
   ), {
-    google,
-    oauthStates,
-    socialAuth,
     startSocialAuth,
+    completeSocialAuth,
     applicationOrigin: 'https://localhost:5173',
     sessionTtlSeconds: '86400',
-    now: () => 100,
   });
   assert.equal(response.status, 400);
   assert.equal(exchangeCalls, 0);

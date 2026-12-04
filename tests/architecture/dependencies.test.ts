@@ -32,10 +32,18 @@ test('domain and application do not expose Web Crypto key types', () => {
 test('social HTTP adapter depends on application ports instead of concrete infrastructure or persistence', () => {
   const source = readFileSync('src/adapters/http/social-auth-routes.ts', 'utf8');
   assert.doesNotMatch(source, /(?:infrastructure|persistence)/);
-  assert.match(source, /OAuthStateStore/);
-  assert.match(source, /SocialProvider/);
   assert.match(source, /StartSocialAuthService/);
-  assert.doesNotMatch(source, /getRandomValues|oauthStates\.insert/);
+  assert.match(source, /CompleteSocialAuthService/);
+  assert.doesNotMatch(source, /getRandomValues|oauthStates\.(?:insert|find|consume)|google\.exchange|socialAuth\.login/);
+});
+
+test('social callback use case uses injected state, provider and clock contracts', () => {
+  const source = readFileSync('src/application/complete-social-auth-service.ts', 'utf8');
+  assert.doesNotMatch(source, /Date\.now|fetch\(|crypto\./);
+  assert.match(source, /OAuthStateStore/);
+  assert.match(source, /OAuthStateSecurity/);
+  assert.match(source, /SocialProvider/);
+  assert.match(source, /Clock/);
 });
 
 test('email verification domain policy does not use platform cryptography', () => {
