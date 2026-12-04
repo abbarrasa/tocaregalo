@@ -63,6 +63,7 @@ import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/cryp
 import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.ts';
 import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
 import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
+import { resolveHttpRoute } from './adapters/http/router.ts';
 
 export interface Env extends RecipientKeySettings {
   DB: D1Database;
@@ -109,27 +110,27 @@ export default {
     console.info('Draw notification processing', JSON.stringify(notifications));
   },
   async fetch(request, env, context) {
-    const url = new URL(request.url);
-    if (request.method === 'GET' && url.pathname === '/health') {
+    const route = resolveHttpRoute(request);
+    if (route === 'health') {
       return Response.json({ status: 'ok' });
     }
     try {
       const sessions = new SessionService(new SessionsRepository(env.DB), new SystemClock());
-      if (/^\/api\/events\/[^/]+\/recipient$/.test(url.pathname)) {
+      if (route === 'recipient') {
         return await handleRecipientRequest(request, { sessions,
           recipients: new RecipientService(new RecipientsRepository(env.DB), createRecipientProtection(env)),
         });
       }
       const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator(), new SystemClock());
-      if (/^\/api\/events\/[^/]+\/(draw|close)$/.test(url.pathname)) {
+      if (route === 'event-lifecycle') {
         return await handleEventLifecycleRequest(request, { lifecycle, sessions, applicationOrigin: env.APP_ORIGIN });
       }
-      if (/^\/api\/groups\/[^/]+\/members(?:\/[^/]+)?$/.test(url.pathname)) {
+      if (route === 'members') {
         return await handleMemberRequest(request, {
           members: new MemberService(new MembersRepository(env.DB), lifecycle, new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
         });
       }
-      if (/^\/api\/groups\/[^/]+\/invitations$/.test(url.pathname) || url.pathname === '/api/invitations/accept') {
+      if (route === 'invitations') {
         return await handleInvitationRequest(request, {
           sessions, applicationOrigin: env.APP_ORIGIN,
           management: new InvitationManagementService(new InvitationsRepository(env.DB), new SystemClock()),
@@ -139,7 +140,7 @@ export default {
             new WebCryptoInvitationTokenSecurity(), new SystemClock()),
         });
       }
-      if (url.pathname === '/api/auth/google/start' || url.pathname === '/api/auth/google/callback') {
+      if (route === 'social-auth') {
         const google = new GoogleSocialAuth({
           GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
           GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
@@ -155,17 +156,17 @@ export default {
           sessionTtlSeconds: env.SESSION_TTL_SECONDS,
         });
       }
-      if (/^\/api\/groups\/[^/]+\/events$/.test(url.pathname) || url.pathname.startsWith('/api/events/')) {
+      if (route === 'events') {
         return await handleEventRequest(request, {
           events: new EventService(new EventsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
         });
       }
-      if (url.pathname === '/api/groups' || url.pathname.startsWith('/api/groups/')) {
+      if (route === 'groups') {
         return await handleGroupRequest(request, {
           groups: new GroupService(new GroupsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
         });
       }
-      if (url.pathname === '/api/password-recovery/request' || url.pathname === '/api/password-recovery/confirm') {
+      if (route === 'password-recovery') {
         return await handlePasswordRecoveryRequest(request, {
           recovery: new PasswordRecoveryService(new PasswordRecoveriesRepository(env.DB), new Argon2PasswordHasher(),
             new RecoveryEmailSender(createMailDelivery(env)), new WebCryptoRecoveryTokenSecurity(), new SystemClock()),
@@ -175,7 +176,7 @@ export default {
           schedule: work => context.waitUntil(work),
         });
       }
-      if (url.pathname === '/api/email-verification/request' || url.pathname === '/api/email-verification/confirm') {
+      if (route === 'email-verification') {
         return await handleEmailVerificationRequest(request, {
           sessions,
           verification: new EmailVerificationService(new EmailVerificationsRepository(env.DB),
@@ -185,7 +186,7 @@ export default {
           tokenTtlSeconds: env.EMAIL_VERIFICATION_TTL_SECONDS,
         });
       }
-      if (url.pathname === '/api/register' || url.pathname === '/api/login') {
+      if (route === 'authentication') {
         return await handleAuthRequest(request, {
           authentication: new AuthenticationService(new CredentialsRepository(env.DB), new Argon2PasswordHasher(),
             sessions, new UuidGenerator(), new SystemClock()),
@@ -195,7 +196,7 @@ export default {
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,
         });
       }
-      if (url.pathname === '/api/me/profile') {
+      if (route === 'profile') {
         const accounts = new AccountsRepository(env.DB);
         return await handleProfileRequest(request, {
           sessions,

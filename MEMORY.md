@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit centralized repeated `limit`/`cursor` query detection and URL path-segment decoding in `src/adapters/http/validation/`, preserving route-specific HTTP errors and empty-ID behavior. Path-segment decoder tests and full validation passed for this unit. Await explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit extracted HTTP path resolution to `src/adapters/http/router.ts`; route precedence, health method handling, endpoint mapping and session fallback are tested. `worker.ts` retains Cloudflare integration and lazy dependency creation. Never deploy or run persistent/remote migrations for this refactor.
