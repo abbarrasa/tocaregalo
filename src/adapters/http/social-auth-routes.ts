@@ -1,5 +1,6 @@
 import { sha256Base64Url, SocialAuthError } from '../../domain/social-auth.ts';
 import { SocialAuthService } from '../../application/social-auth-service.ts';
+import { StartSocialAuthService } from '../../application/start-social-auth-service.ts';
 import type { OAuthStateStore } from '../../application/ports/outgoing/oauth-state-store.ts';
 import type { SocialProvider } from '../../application/ports/outgoing/social-provider.ts';
 import { applicationOrigin } from './application-origin.ts';
@@ -10,6 +11,7 @@ interface SocialAuthDependencies {
   google: SocialProvider;
   oauthStates: OAuthStateStore;
   socialAuth: SocialAuthService;
+  startSocialAuth: StartSocialAuthService;
   applicationOrigin: string;
   sessionTtlSeconds: string;
   now?: () => number;
@@ -17,13 +19,6 @@ interface SocialAuthDependencies {
 
 function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
   return Response.json(body, { status, headers: { ...headers, 'Cache-Control': 'no-store' } });
-}
-
-function randomUrlPart(bytes: number): string {
-  const value = crypto.getRandomValues(new Uint8Array(bytes));
-  let binary = '';
-  for (const byte of value) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 export const oauthStateCookieName = '__Host-tocaregalo_oauth_state';
@@ -52,17 +47,13 @@ export async function handleSocialAuthRequest(request: Request, dependencies: So
   if (!origin) return json({ error: 'Authentication unavailable' }, 503);
   if (url.pathname === '/api/auth/google/start') {
     if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-    if (!dependencies.google.configured()) return json({ error: 'Authentication unavailable' }, 503);
-    const state = randomUrlPart(32);
-    const stateHash = await sha256Base64Url(state);
-    const now = (dependencies.now ?? Date.now)();
-    await dependencies.oauthStates.insert(stateHash, 'google', now, 10 * 60 * 1000);
-    const redirect = await dependencies.google.authorizationUrl(state);
+    const started = await dependencies.startSocialAuth.execute();
+    if (!started) return json({ error: 'Authentication unavailable' }, 503);
     return new Response(null, {
       status: 302,
       headers: {
-        Location: redirect,
-        'Set-Cookie': oauthStateCookie(stateHash),
+        Location: started.authorizationUrl,
+        'Set-Cookie': oauthStateCookie(started.stateHash),
         'Cache-Control': 'no-store',
       },
     });

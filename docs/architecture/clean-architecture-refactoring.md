@@ -271,9 +271,9 @@ The protection port receives the `{ drawId, giverId }` scope and data or envelop
 
 ### Social authentication
 
-Create `src/application/start-social-auth-service.ts` and `src/application/complete-social-auth-service.ts`. Define `OAuthStateStore` in `ports/outgoing/oauth-state-store.ts` and the provider contract in `ports/outgoing/social-provider.ts`.
+`src/application/start-social-auth-service.ts` now orchestrates OAuth provider configuration, random state creation and hashing through `OAuthStateSecurity`, persistence through `OAuthStateStore`, and provider authorization URL creation through `SocialProvider`. Its infrastructure security adapter preserves the existing 32-byte URL-safe state and SHA-256 URL-safe state hash. Create `src/application/complete-social-auth-service.ts` for callback orchestration.
 
-The initiation use case orchestrates state creation and storage and obtains the external authorization URL. The callback orchestrates browser-binding validation, active-state validation, provider exchange, single-use consumption, identity resolution, and session issuance. The HTTP adapter now depends on `OAuthStateStore` and `SocialProvider` ports rather than concrete D1 and Google adapters; moving the OAuth orchestration itself into application use cases remains pending. Preserve the existing ordering, expiration rules, redirects, and use of `SessionService`.
+The initiation use case orchestrates state creation and storage and obtains the external authorization URL. The callback orchestrates browser-binding validation, active-state validation, provider exchange, single-use consumption, identity resolution, and session issuance. The HTTP adapter delegates initiation to the application use case and depends on `OAuthStateStore` and `SocialProvider` ports rather than concrete D1 and Google adapters; callback orchestration remains pending. Preserve the existing ordering, expiration rules, redirects, and use of `SessionService`.
 
 HTTP parses parameters and cookies and constructs responses. Google validates provider credentials and the verified email claim. Express linking policy in domain/application while retaining the observed account, email, and verification conditions in the SQL write. Do not replace them with a preliminary read without concurrency control.
 

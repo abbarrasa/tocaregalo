@@ -10,6 +10,7 @@ import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { WebCryptoRecoveryTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
+import { WebCryptoOAuthStateSecurity } from './adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts';
 import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
 import { WebCryptoRecipientProtection } from './adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { handleAuthRequest } from './adapters/http/auth-routes.ts';
@@ -49,6 +50,7 @@ import { DrawNotificationEmailSender } from './adapters/infrastructure/mail/draw
 import { ResendTransport } from './adapters/infrastructure/mail/resend-transport.ts';
 import { GoogleSocialAuth } from './adapters/infrastructure/social-auth/google-social-auth.ts';
 import { SocialAuthService } from './application/social-auth-service.ts';
+import { StartSocialAuthService } from './application/start-social-auth-service.ts';
 import { SocialAccountsRepository } from './adapters/persistence/d1/social-accounts-repository.ts';
 import { OAuthStatesRepository } from './adapters/persistence/d1/oauth-states-repository.ts';
 import { handleSocialAuthRequest } from './adapters/http/social-auth-routes.ts';
@@ -135,16 +137,19 @@ export default {
         });
       }
       if (url.pathname === '/api/auth/google/start' || url.pathname === '/api/auth/google/callback') {
+        const google = new GoogleSocialAuth({
+          GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
+          GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
+          GOOGLE_REDIRECT_URI: env.GOOGLE_REDIRECT_URI,
+        });
+        const oauthStates = new OAuthStatesRepository(env.DB);
         return await handleSocialAuthRequest(request, {
-          google: new GoogleSocialAuth({
-            GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
-            GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
-            GOOGLE_REDIRECT_URI: env.GOOGLE_REDIRECT_URI,
-          }),
-          oauthStates: new OAuthStatesRepository(env.DB),
+          google,
+          oauthStates,
           socialAuth: new SocialAuthService(
             new SocialAccountsRepository(env.DB), sessions, new SystemClock(),
           ),
+          startSocialAuth: new StartSocialAuthService(oauthStates, google, new WebCryptoOAuthStateSecurity(), new SystemClock()),
           applicationOrigin: env.APP_ORIGIN,
           sessionTtlSeconds: env.SESSION_TTL_SECONDS,
         });

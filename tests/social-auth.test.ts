@@ -11,6 +11,8 @@ import { sha256Base64Url } from '../src/domain/social-auth.ts';
 import { SocialAuthService } from '../src/application/social-auth-service.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
+import { StartSocialAuthService } from '../src/application/start-social-auth-service.ts';
+import { WebCryptoOAuthStateSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts';
 import { DatabaseSync } from 'node:sqlite';
 import type { D1Statement, D1Value } from '../src/adapters/persistence/d1/d1.ts';
 
@@ -126,6 +128,63 @@ test('social authentication timestamps identity linking with its injected clock'
 
   assert.equal(linkedAtMs, 200);
   assert.equal(session.expiresAtMs, 60_400);
+});
+
+test('social auth start persists a hashed state before requesting the provider URL', async () => {
+  const sequence: string[] = [];
+  let inserted: { hash: string; now: number; ttl: number } | null = null;
+  const service = new StartSocialAuthService({
+    async insert(hash, provider, now, ttl) {
+      assert.equal(provider, 'google'); sequence.push('insert'); inserted = { hash, now, ttl };
+    },
+    async consume() { return null; }, async find() { return false; },
+  }, {
+    configured() { sequence.push('configured'); return true; },
+    async authorizationUrl(state) { sequence.push('authorization-url'); assert.equal(state, 'opaque-state'); return 'https://accounts.example.test/auth'; },
+    async exchange() { assert.fail('Start does not exchange an identity'); },
+  }, {
+    create() { sequence.push('create'); return 'opaque-state'; },
+    async hash(state) { sequence.push('hash'); assert.equal(state, 'opaque-state'); return 'state-hash'; },
+  }, { now: () => 1234 });
+
+  const result = await service.execute();
+
+  assert.deepEqual(result, { state: 'opaque-state', stateHash: 'state-hash', authorizationUrl: 'https://accounts.example.test/auth' });
+  assert.deepEqual(sequence, ['configured', 'create', 'hash', 'insert', 'authorization-url']);
+  assert.deepEqual(inserted, { hash: 'state-hash', now: 1234, ttl: 600_000 });
+});
+
+test('OAuth state infrastructure retains the existing random state and SHA-256 URL-safe encoding', async () => {
+  const security = new WebCryptoOAuthStateSecurity();
+  const state = security.create();
+  assert.match(state, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(await security.hash(state), await sha256Base64Url(state));
+});
+
+test('social auth start route returns the provider redirect and the state binding cookie', async () => {
+  const stateStore = {
+    async insert() {}, async consume() { return null; }, async find() { return false; },
+  };
+  const provider = {
+    configured() { return true; }, async authorizationUrl(state: string) { return 'https://accounts.example.test/auth?state=' + state; },
+    async exchange() { assert.fail('Start does not exchange an identity'); },
+  };
+  const startSocialAuth = new StartSocialAuthService(stateStore, provider, {
+    create: () => 'opaque-state', async hash(state) { assert.equal(state, 'opaque-state'); return 's'.repeat(43); },
+  }, { now: () => 1234 });
+  const socialAuth = new SocialAuthService({ async resolve() { throw new Error('Callback is not used'); } },
+    new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, { now: () => 1234 }),
+    { now: () => 1234 });
+
+  const response = await handleSocialAuthRequest(new Request('https://localhost:5173/api/auth/google/start'), {
+    google: provider, oauthStates: stateStore, socialAuth, startSocialAuth,
+    applicationOrigin: 'https://localhost:5173', sessionTtlSeconds: '86400',
+  });
+
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('Location'), 'https://accounts.example.test/auth?state=opaque-state');
+  assert.match(response.headers.get('Set-Cookie') ?? '', new RegExp(`${oauthStateCookieName}=${'s'.repeat(43)}`));
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
 });
 
 test('verified account adoption rejects an account whose email changes between lookup and batch', async () => {
@@ -292,6 +351,7 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
     new SessionService({ insert: async () => {}, insertForCredential: async () => false,
       findActive: async () => null, remove: async () => {} }, { now: () => 100 }), new SystemClock(),
   );
+  const startSocialAuth = new StartSocialAuthService(oauthStates, google, new WebCryptoOAuthStateSecurity(), new SystemClock());
   assert.equal(await oauthStates.find(stateHash, 'google', 100), true);
   const response = await handleSocialAuthRequest(new Request(
     `https://localhost:5173/api/auth/google/callback?state=${state}&code=synthetic`,
@@ -300,6 +360,7 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
     google,
     oauthStates,
     socialAuth,
+    startSocialAuth,
     applicationOrigin: 'https://localhost:5173',
     sessionTtlSeconds: '86400',
     now: () => 100,

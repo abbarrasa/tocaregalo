@@ -34,6 +34,8 @@ test('social HTTP adapter depends on application ports instead of concrete infra
   assert.doesNotMatch(source, /(?:infrastructure|persistence)/);
   assert.match(source, /OAuthStateStore/);
   assert.match(source, /SocialProvider/);
+  assert.match(source, /StartSocialAuthService/);
+  assert.doesNotMatch(source, /getRandomValues|oauthStates\.insert/);
 });
 
 test('email verification domain policy does not use platform cryptography', () => {
