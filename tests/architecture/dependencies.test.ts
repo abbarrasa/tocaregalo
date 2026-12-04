@@ -164,6 +164,22 @@ test('HTTP adapters do not import concrete persistence or infrastructure adapter
   assert.deepEqual(violations, []);
 });
 
+test('authentication and profile HTTP handlers depend on incoming application ports', () => {
+  for (const path of ['src/adapters/http/auth-routes.ts', 'src/adapters/http/profile-routes.ts']) {
+    const source = readFileSync(path, 'utf8');
+    assert.doesNotMatch(source, /application\/(?:authentication-service|profile-service|auth-rate-limiter|session-service)\.ts/);
+  }
+  for (const path of ['src/adapters/http/email-verification-routes.ts', 'src/adapters/http/password-recovery-routes.ts']) {
+    assert.doesNotMatch(readFileSync(path, 'utf8'), /application\/auth-rate-limiter\.ts/);
+  }
+  const authentication = readFileSync('src/adapters/http/auth-routes.ts', 'utf8');
+  assert.match(authentication, /AuthenticationActions/);
+  assert.match(authentication, /AuthenticationRateLimit/);
+  const profile = readFileSync('src/adapters/http/profile-routes.ts', 'utf8');
+  assert.match(profile, /ProfileActions/);
+  assert.match(profile, /SessionActions/);
+});
+
 test('email verification domain policy does not use platform cryptography', () => {
   const source = readFileSync('src/domain/email-verification.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);

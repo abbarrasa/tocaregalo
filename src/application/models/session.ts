@@ -4,3 +4,9 @@ export type Session = Readonly<{
   createdAtMs: number;
   expiresAtMs: number;
 }>;
+
+export type IssuedSession = Readonly<{
+  token: string;
+  csrfToken: string;
+  expiresAtMs: number;
+}>;

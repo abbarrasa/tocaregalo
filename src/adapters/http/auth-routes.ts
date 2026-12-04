@@ -1,6 +1,6 @@
 import { AuthInputError } from '../../domain/authentication.ts';
-import { RegistrationConflictError, type AuthenticationService } from '../../application/authentication-service.ts';
-import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
+import { RegistrationConflictError } from '../../application/errors/authentication-errors.ts';
+import type { AuthenticationActions, AuthenticationRateLimit } from '../../application/ports/incoming/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { sessionCookie } from './session-cookie.ts';
@@ -8,8 +8,8 @@ import { noStoreJson as json } from './presenters/json-response.ts';
 import { loginBodyInput, registrationBodyInput } from './validation/authentication.ts';
 
 interface AuthRouteDependencies {
-  authentication: AuthenticationService;
-  limiter: AuthRateLimiter;
+  authentication: AuthenticationActions;
+  limiter: AuthenticationRateLimit;
   applicationOrigin: string;
   sessionTtlSeconds: string;
   localCountryPhonePrefix?: string;

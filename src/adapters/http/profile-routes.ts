@@ -1,6 +1,7 @@
 import { AuthInputError } from '../../domain/authentication.ts';
-import { ProfilePasswordError, ProfileConflictError, type ProfileService } from '../../application/profile-service.ts';
-import type { SessionService } from '../../application/session-service.ts';
+import { ProfilePasswordError, ProfileConflictError } from '../../application/errors/authentication-errors.ts';
+import type { ProfileActions } from '../../application/ports/incoming/authentication.ts';
+import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
@@ -9,8 +10,8 @@ import { noStoreJson as json } from './presenters/json-response.ts';
 import { profileBodyInput } from './validation/profile.ts';
 
 export interface ProfileRouteDependencies {
-  sessions: SessionService;
-  profiles: ProfileService;
+  sessions: SessionActions;
+  profiles: ProfileActions;
   applicationOrigin: string;
 }
 

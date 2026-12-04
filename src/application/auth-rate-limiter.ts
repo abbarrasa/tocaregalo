@@ -1,11 +1,12 @@
 import type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
 import type { AuthRateKeyHasher } from './ports/outgoing/auth-rate-key-hasher.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { AuthenticationRateLimit } from './ports/incoming/authentication.ts';
 
 export const authWindowMs = 15 * 60_000;
 export type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
 
-export class AuthRateLimiter {
+export class AuthRateLimiter implements AuthenticationRateLimit {
   private readonly store: AuthCounterStore;
   private readonly keyHasher: AuthRateKeyHasher;
   private readonly clock: Clock;

@@ -1,5 +1,5 @@
 import type { PasswordRecoveryService } from '../../application/password-recovery-service.ts';
-import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
+import type { AuthenticationRateLimit } from '../../application/ports/incoming/authentication.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { AuthBodyError, readAuthObject } from './validation/auth-body.ts';
@@ -8,7 +8,7 @@ import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface RecoveryDependencies {
   recovery: PasswordRecoveryService;
-  limiter: AuthRateLimiter;
+  limiter: AuthenticationRateLimit;
   applicationOrigin: string;
   tokenTtlSeconds: string;
   localCountryPhonePrefix?: string;

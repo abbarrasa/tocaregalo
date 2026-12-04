@@ -3,13 +3,14 @@ import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
 import type { ProfileStore } from './ports/outgoing/profile-store.ts';
 import type { ProfileAccount } from './models/account.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { ProfileActions } from './ports/incoming/authentication.ts';
 import { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
 
 export { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
 export type { ProfileAccount } from './models/account.ts';
 export type { ProfileStore } from './ports/outgoing/profile-store.ts';
 
-export class ProfileService {
+export class ProfileService implements ProfileActions {
   private readonly store: ProfileStore;
   private readonly passwords: PasswordHasher;
   private readonly clock: Clock;

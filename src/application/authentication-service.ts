@@ -5,12 +5,13 @@ import type { CredentialStore } from './ports/outgoing/credential-store.ts';
 import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import type { AuthenticationActions } from './ports/incoming/authentication.ts';
 import { RegistrationConflictError } from './errors/authentication-errors.ts';
 
 export { RegistrationConflictError } from './errors/authentication-errors.ts';
 export type { RegisteredAccount } from './models/account.ts';
 
-export class AuthenticationService {
+export class AuthenticationService implements AuthenticationActions {
   private readonly credentials: CredentialStore;
   private readonly passwords: PasswordHasher;
   private readonly sessions: SessionService;
