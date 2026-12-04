@@ -34,9 +34,6 @@ import { EventLifecycleService } from './application/event-lifecycle-service.ts'
 import { EventLifecycleRepository } from './adapters/persistence/d1/event-lifecycle-repository.ts';
 import type { RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
 import { handleEventLifecycleRequest } from './adapters/http/event-lifecycle-routes.ts';
-import { RecipientService } from './application/recipient-service.ts';
-import { RecipientsRepository } from './adapters/persistence/d1/recipients-repository.ts';
-import { handleRecipientRequest } from './adapters/http/recipient-routes.ts';
 import { ProfileService } from './application/profile-service.ts';
 import { handleProfileRequest } from './adapters/http/profile-routes.ts';
 import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
@@ -49,6 +46,7 @@ import { runScheduledApplication } from './bootstrap/create-scheduled-applicatio
 import { handleAuthenticationHttp } from './bootstrap/authentication-http.ts';
 import { handleSessionHttp } from './bootstrap/session-http.ts';
 import { handleSocialAuthHttp } from './bootstrap/social-auth-http.ts';
+import { handleRecipientHttp } from './bootstrap/recipient-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -74,9 +72,7 @@ export default {
     try {
       const sessions = new SessionService(new SessionsRepository(env.DB), new SystemClock());
       if (route === 'recipient') {
-        return await handleRecipientRequest(request, { sessions,
-          recipients: new RecipientService(new RecipientsRepository(env.DB), createRecipientProtection(env)),
-        });
+        return await handleRecipientHttp(request, env, sessions);
       }
       const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator(), new SystemClock());
       if (route === 'event-lifecycle') {
