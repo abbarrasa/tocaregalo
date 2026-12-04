@@ -184,7 +184,7 @@ test('email verification uses the bundled Worker, atomic D1 consumption and simu
     const service = new EmailVerificationService(repository, { async send(message) {
       tokens.push(message.token);
       if (tokens.length === 1) { entered(); await pending; }
-    } }, new WebCryptoVerificationTokenSecurity(), () => 1000);
+    } }, new WebCryptoVerificationTokenSecurity(), { now: () => 1000 });
     const firstResult = service.request('send-race', 1000).then(() => null, error => error);
     await firstEntered;
     assert.equal(await service.request('send-race', 1000), true);

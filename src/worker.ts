@@ -172,7 +172,7 @@ export default {
         return await handleEmailVerificationRequest(request, {
           sessions,
           verification: new EmailVerificationService(new EmailVerificationsRepository(env.DB),
-            new VerificationEmailSender(createMailDelivery(env)), new WebCryptoVerificationTokenSecurity()),
+            new VerificationEmailSender(createMailDelivery(env)), new WebCryptoVerificationTokenSecurity(), new SystemClock()),
           limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
           applicationOrigin: env.APP_ORIGIN,
           tokenTtlSeconds: env.EMAIL_VERIFICATION_TTL_SECONDS,

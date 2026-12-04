@@ -3,6 +3,7 @@ import { requireId, requireTimestamp } from '../domain/validation.ts';
 import type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
 import type { VerificationSender } from './ports/outgoing/verification-sender.ts';
 import type { VerificationTokenSecurity } from './ports/outgoing/verification-token-security.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
 
 export { VerificationDeliveryError } from './errors/verification-errors.ts';
 export type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
@@ -12,14 +13,14 @@ export class EmailVerificationService {
   private readonly store: EmailVerificationStore;
   private readonly sender: VerificationSender;
   private readonly tokens: VerificationTokenSecurity;
-  private readonly now: () => number;
-  constructor(store: EmailVerificationStore, sender: VerificationSender, tokens: VerificationTokenSecurity, now = Date.now) {
-    this.store = store; this.sender = sender; this.tokens = tokens; this.now = now;
+  private readonly clock: Clock;
+  constructor(store: EmailVerificationStore, sender: VerificationSender, tokens: VerificationTokenSecurity, clock: Clock) {
+    this.store = store; this.sender = sender; this.tokens = tokens; this.clock = clock;
   }
 
   async request(accountId: string, lifetimeMs: number): Promise<boolean> {
     requireId(accountId);
-    const createdAtMs = this.now();
+    const createdAtMs = this.clock.now();
     requireTimestamp(createdAtMs);
     if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs < 1000) throw new RangeError('Invalid verification lifetime.');
     const expiresAtMs = createdAtMs + lifetimeMs;
@@ -40,7 +41,7 @@ export class EmailVerificationService {
 
   async confirm(token: string): Promise<boolean> {
     if (!isEmailVerificationToken(token)) return false;
-    const nowMs = this.now();
+    const nowMs = this.clock.now();
     requireTimestamp(nowMs);
     return this.store.consume(await this.tokens.hash(token), nowMs);
   }
