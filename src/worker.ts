@@ -7,7 +7,6 @@ import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { WebCryptoRecoveryTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
-import { WebCryptoOAuthStateSecurity } from './adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts';
 import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
 import { EmailVerificationService } from './application/email-verification-service.ts';
 import { EmailVerificationsRepository } from './adapters/persistence/d1/email-verifications-repository.ts';
@@ -38,13 +37,6 @@ import { handleEventLifecycleRequest } from './adapters/http/event-lifecycle-rou
 import { RecipientService } from './application/recipient-service.ts';
 import { RecipientsRepository } from './adapters/persistence/d1/recipients-repository.ts';
 import { handleRecipientRequest } from './adapters/http/recipient-routes.ts';
-import { GoogleSocialAuth } from './adapters/infrastructure/social-auth/google-social-auth.ts';
-import { SocialAuthService } from './application/social-auth-service.ts';
-import { StartSocialAuthService } from './application/start-social-auth-service.ts';
-import { CompleteSocialAuthService } from './application/complete-social-auth-service.ts';
-import { SocialAccountsRepository } from './adapters/persistence/d1/social-accounts-repository.ts';
-import { OAuthStatesRepository } from './adapters/persistence/d1/oauth-states-repository.ts';
-import { handleSocialAuthRequest } from './adapters/http/social-auth-routes.ts';
 import { ProfileService } from './application/profile-service.ts';
 import { handleProfileRequest } from './adapters/http/profile-routes.ts';
 import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
@@ -56,6 +48,7 @@ import { createMailDelivery, createRecipientProtection, type MailSettings } from
 import { runScheduledApplication } from './bootstrap/create-scheduled-application.ts';
 import { handleAuthenticationHttp } from './bootstrap/authentication-http.ts';
 import { handleSessionHttp } from './bootstrap/session-http.ts';
+import { handleSocialAuthHttp } from './bootstrap/social-auth-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -105,20 +98,7 @@ export default {
         });
       }
       if (route === 'social-auth') {
-        const google = new GoogleSocialAuth({
-          GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID,
-          GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
-          GOOGLE_REDIRECT_URI: env.GOOGLE_REDIRECT_URI,
-        });
-        const oauthStates = new OAuthStatesRepository(env.DB);
-        const oauthStateSecurity = new WebCryptoOAuthStateSecurity();
-        const socialAuth = new SocialAuthService(new SocialAccountsRepository(env.DB), sessions, new SystemClock());
-        return await handleSocialAuthRequest(request, {
-          startSocialAuth: new StartSocialAuthService(oauthStates, google, oauthStateSecurity, new SystemClock()),
-          completeSocialAuth: new CompleteSocialAuthService(oauthStates, google, oauthStateSecurity, socialAuth, new SystemClock()),
-          applicationOrigin: env.APP_ORIGIN,
-          sessionTtlSeconds: env.SESSION_TTL_SECONDS,
-        });
+        return await handleSocialAuthHttp(request, env, sessions);
       }
       if (route === 'events') {
         return await handleEventRequest(request, {

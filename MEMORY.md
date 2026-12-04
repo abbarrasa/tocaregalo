@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved `/api/me` and `/api/logout` route composition into `src/bootstrap/session-http.ts`; the Worker passes its existing session service and preserves verified identity, CSRF, and revocation behavior. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved Google OAuth provider, state store/security, and start/callback use-case assembly into `src/bootstrap/social-auth-http.ts`; Worker still supplies the shared session service and keeps secrets deferred until that route. Never deploy or run persistent/remote migrations for this refactor.
