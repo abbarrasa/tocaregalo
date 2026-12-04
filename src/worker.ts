@@ -162,7 +162,7 @@ export default {
       if (url.pathname === '/api/password-recovery/request' || url.pathname === '/api/password-recovery/confirm') {
         return await handlePasswordRecoveryRequest(request, {
           recovery: new PasswordRecoveryService(new PasswordRecoveriesRepository(env.DB), new Argon2PasswordHasher(),
-            new RecoveryEmailSender(createMailDelivery(env)), new WebCryptoRecoveryTokenSecurity()),
+            new RecoveryEmailSender(createMailDelivery(env)), new WebCryptoRecoveryTokenSecurity(), new SystemClock()),
           limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
           applicationOrigin: env.APP_ORIGIN, tokenTtlSeconds: env.PASSWORD_RECOVERY_TTL_SECONDS,
           localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,

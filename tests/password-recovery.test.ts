@@ -47,7 +47,7 @@ test('recovery rechecks expiry after hashing and cleans up only the failed deliv
     async hash(password) { assert.equal(password, '      '); now = 1800000; return 'new-hash'; },
     async verify() { assert.fail('Recovery does not verify an old password'); },
   }, { async send(message) { assert.equal(message.email, 'stored@example.test'); throw new MailDeliveryError(); } },
-  new WebCryptoRecoveryTokenSecurity(), () => now);
+  new WebCryptoRecoveryTokenSecurity(), { now: () => now });
   await assert.rejects(service.request('lookup@example.test', 1800000), MailDeliveryError);
   assert.equal(invalidated, issuedHash);
   assert.equal(await service.confirm(createPasswordRecoveryToken(), '      '), false);

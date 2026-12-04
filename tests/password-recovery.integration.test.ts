@@ -203,7 +203,7 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     const service = new PasswordRecoveryService(repository, {
       async hash() { return 'unused'; }, async verify() { return false; },
     }, { async send() { replacement = await issue('send-race'); throw new Error('synthetic send failure'); } },
-      new WebCryptoRecoveryTokenSecurity(), () => 1000);
+      new WebCryptoRecoveryTokenSecurity(), { now: () => 1000 });
     await assert.rejects(service.request('send-race@example.test', 1000), /synthetic send failure/);
     assert.equal(await repository.isActive(await hashPasswordRecoveryToken(replacement), 1500), true);
   });

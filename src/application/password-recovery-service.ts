@@ -5,6 +5,7 @@ import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
 import type { PasswordRecoveryStore } from './ports/outgoing/recovery-store.ts';
 import type { RecoverySender } from './ports/outgoing/message-senders.ts';
 import type { RecoveryTokenSecurity } from './ports/outgoing/recovery-token-security.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
 
 export type { PasswordRecoveryStore } from './ports/outgoing/recovery-store.ts';
 export type { RecoverySender } from './ports/outgoing/message-senders.ts';
@@ -14,14 +15,14 @@ export class PasswordRecoveryService {
   private readonly passwords: PasswordHasher;
   private readonly sender: RecoverySender;
   private readonly tokens: RecoveryTokenSecurity;
-  private readonly now: () => number;
+  private readonly clock: Clock;
   constructor(store: PasswordRecoveryStore, passwords: PasswordHasher, sender: RecoverySender,
-    tokens: RecoveryTokenSecurity, now = Date.now) {
-    this.store = store; this.passwords = passwords; this.sender = sender; this.tokens = tokens; this.now = now;
+    tokens: RecoveryTokenSecurity, clock: Clock) {
+    this.store = store; this.passwords = passwords; this.sender = sender; this.tokens = tokens; this.clock = clock;
   }
 
   async request(identifier: string, lifetimeMs: number): Promise<void> {
-    const createdAtMs = this.now();
+    const createdAtMs = this.clock.now();
     requireTimestamp(createdAtMs);
     if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs < 1000) throw new RangeError('Invalid recovery lifetime.');
     const expiresAtMs = createdAtMs + lifetimeMs;
@@ -39,7 +40,7 @@ export class PasswordRecoveryService {
     if (!isPasswordRecoveryToken(token)) return false;
     const hash = await this.tokens.hash(token);
     // Avoid spending a KDF on invalid tokens; consumption rechecks after hashing.
-    if (!await this.store.isActive(hash, this.now())) return false;
-    return this.store.consume(hash, await this.passwords.hash(password), this.now());
+    if (!await this.store.isActive(hash, this.clock.now())) return false;
+    return this.store.consume(hash, await this.passwords.hash(password), this.clock.now());
   }
 }
