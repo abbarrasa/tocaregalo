@@ -4,9 +4,8 @@ import { VerificationDeliveryError, type EmailVerificationService } from '../../
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
-import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
+import { AuthBodyError, readAuthObject } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
-import { authObject } from './validation/json-object.ts';
 import { emailVerificationConfirmationToken } from './validation/email-verification.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
 
@@ -33,7 +32,7 @@ export async function handleEmailVerificationRequest(request: Request, dependenc
     return json({ error: 'Forbidden' }, 403);
   }
   try {
-    const body = authObject(await readAuthBody(request));
+    const body = await readAuthObject(request);
     const operation = isRequest ? 'verification-request' : 'verification-confirm';
     if (!await dependencies.limiter.allow(operation, request.headers.get('CF-Connecting-IP') ?? 'unknown', session?.accountId)) {
       return json({ error: 'Too many attempts' }, 429, { 'Retry-After': '900' });

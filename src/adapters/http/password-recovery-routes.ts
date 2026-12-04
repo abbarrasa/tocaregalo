@@ -2,8 +2,7 @@ import type { PasswordRecoveryService } from '../../application/password-recover
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
-import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
-import { authObject } from './validation/json-object.ts';
+import { AuthBodyError, readAuthObject } from './validation/auth-body.ts';
 import { recoveryConfirmationInput, recoveryIdentifierInput } from './validation/password-recovery.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
 
@@ -25,7 +24,7 @@ export async function handlePasswordRecoveryRequest(request: Request, dependenci
   if (!origin) return json({ error: 'Recovery unavailable' }, 503);
   if (!hasTrustedOrigin(request, dependencies.applicationOrigin)) return json({ error: 'Forbidden' }, 403);
   try {
-    const body = authObject(await readAuthBody(request));
+    const body = await readAuthObject(request);
     let identifier: string | undefined;
     if (isRequest) {
       identifier = recoveryIdentifierInput(body.identifier, dependencies.localCountryPhonePrefix);

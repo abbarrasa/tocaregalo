@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit extracted Google OAuth callback query classification into `src/adapters/http/validation/social-auth.ts`, preserving provider-error precedence and first-value behavior for repeated state/code parameters. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit added `readAuthObject` in HTTP body validation and used it for email verification/recovery, preserving transport errors separately from non-object JSON errors. Never deploy or run persistent/remote migrations for this refactor.

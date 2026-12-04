@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AuthBodyError, maxAuthBodyBytes, readAuthBody } from '../src/adapters/http/validation/auth-body.ts';
+import { AuthBodyError, maxAuthBodyBytes, readAuthBody, readAuthObject } from '../src/adapters/http/validation/auth-body.ts';
+import { AuthInputError } from '../src/domain/authentication.ts';
 
 const request = (body: BodyInit | null, headers: HeadersInit = { 'Content-Type': 'application/json' }) =>
   new Request('https://example.test/api', { method: 'POST', headers, body });
@@ -39,5 +40,12 @@ test('rejects malformed JSON and invalid UTF-8 with 400', async () => {
   await assert.rejects(readAuthBody(request('{')), (error: unknown) =>
     error instanceof AuthBodyError && error.status === 400);
   await assert.rejects(readAuthBody(request(Uint8Array.of(0xff))), (error: unknown) =>
+    error instanceof AuthBodyError && error.status === 400);
+});
+
+test('reads an object body and preserves transport versus JSON-shape errors', async () => {
+  assert.deepEqual(await readAuthObject(request('{"token":"abc"}')), { token: 'abc' });
+  await assert.rejects(readAuthObject(request('[]')), AuthInputError);
+  await assert.rejects(readAuthObject(request('{')), (error: unknown) =>
     error instanceof AuthBodyError && error.status === 400);
 });

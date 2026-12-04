@@ -1,3 +1,5 @@
+import { authObject } from './json-object.ts';
+
 export const maxAuthBodyBytes = 16 * 1024;
 
 export class AuthBodyError extends Error {
@@ -32,4 +34,8 @@ export async function readAuthBody(request: Request): Promise<unknown> {
     if (error instanceof SyntaxError || error instanceof TypeError) throw new AuthBodyError(400);
     throw error;
   }
+}
+
+export async function readAuthObject(request: Request): Promise<Record<string, unknown>> {
+  return authObject(await readAuthBody(request));
 }
