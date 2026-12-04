@@ -1,9 +1,10 @@
 import { MemberRedrawPending, type MemberService } from '../../application/member-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
-import { MemberInputError, memberPageInput } from '../../domain/members.ts';
+import { MemberInputError } from '../../domain/members.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { readSessionCookie } from './session-cookie.ts';
+import { memberPageInput } from './validation/members.ts';
 
 interface MemberDependencies {
   members: MemberService;

@@ -1,9 +1,10 @@
 import type { GroupService } from '../../application/group-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
-import { GroupInputError, groupNameInput, groupPageInput } from '../../domain/groups.ts';
+import { GroupInputError, groupNameInput } from '../../domain/groups.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
+import { groupPageInput } from './validation/groups.ts';
 import { readSessionCookie } from './session-cookie.ts';
 
 interface GroupDependencies {

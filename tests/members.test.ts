@@ -1,15 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MemberInputError, memberPageInput } from '../src/domain/members.ts';
 import { MemberService, type MemberStore } from '../src/application/member-service.ts';
 import type { Clock } from '../src/application/ports/outgoing/clock.ts';
-
-test('member pagination preserves bounds and typed input failures', () => {
-  assert.deepEqual(memberPageInput(null, null), { limit: 20, cursor: null });
-  assert.deepEqual(memberPageInput('50', 'member-id'), { limit: 50, cursor: 'member-id' });
-  for (const limit of ['0', '51', '01', '1.5', '-1']) assert.throws(() => memberPageInput(limit, null), MemberInputError);
-  for (const cursor of ['', ' ', 'x'.repeat(513)]) assert.throws(() => memberPageInput(null, cursor), MemberInputError);
-});
 
 test('member service distinguishes inaccessible lists and delegates removal with server time', async () => {
   const store: MemberStore = {

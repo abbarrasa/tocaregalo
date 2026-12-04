@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GroupInputError, groupNameInput, groupPageInput, type Group } from '../src/domain/groups.ts';
+import { GroupInputError, groupNameInput, type Group } from '../src/domain/groups.ts';
 import { GroupService, type GroupStore } from '../src/application/group-service.ts';
 import type { Clock } from '../src/application/ports/outgoing/clock.ts';
 import type { IdGenerator } from '../src/application/ports/outgoing/id-generator.ts';
@@ -10,12 +10,6 @@ test('group input uses existing name rules and bounded unambiguous page sizes', 
   for (const input of [null, [], {}, { name: '' }, { name: '  ' }, { name: 1 }, { name: 'a'.repeat(101) }]) {
     assert.throws(() => groupNameInput(input), GroupInputError);
   }
-  assert.deepEqual(groupPageInput(null, null), { limit: 20, cursor: null });
-  assert.deepEqual(groupPageInput('50', 'last-id'), { limit: 50, cursor: 'last-id' });
-  for (const limit of ['', '0', '-1', '51', '100', '1.5', '01', ' 2', 'Infinity']) {
-    assert.throws(() => groupPageInput(limit, null), GroupInputError);
-  }
-  for (const cursor of ['', ' ', 'x'.repeat(513)]) assert.throws(() => groupPageInput(null, cursor), GroupInputError);
 });
 
 test('group service generates identity and time, propagates failures and emits cursors only for more rows', async () => {

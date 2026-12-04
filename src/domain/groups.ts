@@ -1,5 +1,5 @@
 import { normalizedName } from './validation.ts';
-import { pageInput, PaginationInputError, type PageInput } from './pagination.ts';
+import type { PageInput } from './pagination.ts';
 
 export type Group = Readonly<{
   id: string; name: string; ownerAccountId: string; createdAtMs: number;
@@ -24,11 +24,3 @@ export function groupNameInput(value: unknown): string {
 }
 
 export type GroupPageInput = PageInput;
-
-export function groupPageInput(limit: string | null, cursor: string | null): GroupPageInput {
-  try { return pageInput(limit, cursor); }
-  catch (error) {
-    if (error instanceof PaginationInputError) throw new GroupInputError();
-    throw error;
-  }
-}
