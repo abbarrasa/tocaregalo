@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Core dependency isolation is enforced by `tsconfig.core.json` and architecture tests; `npm run typecheck` runs it before Node, Worker, and frontend checks. Session token cryptography now uses `SessionTokenSecurity` / `WebCryptoSessionTokenSecurity`; domain modules retain pure token validation and policy. Latest HTTP composition is in `src/bootstrap/http-application.ts`. Never deploy or run persistent/remote migrations for this refactor.
+- Core dependency isolation is enforced by `tsconfig.core.json`; architecture tests validate all source-layer import directions (including type-only imports) and reject cross-layer cycles. `npm run typecheck` runs the core check before Node, Worker, and frontend checks. Session token cryptography uses `SessionTokenSecurity` / `WebCryptoSessionTokenSecurity`; domain modules retain pure token validation and policy. Latest HTTP composition is in `src/bootstrap/http-application.ts`. Never deploy or run persistent/remote migrations for this refactor.

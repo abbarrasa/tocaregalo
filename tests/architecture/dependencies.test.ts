@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import test from 'node:test';
 
 function files(directory: string): string[] {
@@ -15,12 +15,107 @@ function imports(path: string): string[] {
     .map(match => match[1] ?? match[2] ?? match[3]);
 }
 
+type SourceLayer = 'domain' | 'application' | 'bootstrap' | 'worker' | `adapter:${string}`;
+
+function layer(path: string): SourceLayer {
+  const sourcePath = relative('src', path).split(sep);
+  if (sourcePath[0] === 'domain' || sourcePath[0] === 'application' || sourcePath[0] === 'bootstrap') {
+    return sourcePath[0];
+  }
+  if (sourcePath[0] === 'adapters' && sourcePath[1]) return `adapter:${sourcePath[1]}`;
+  if (sourcePath.length === 1 && sourcePath[0] === 'worker.ts') return 'worker';
+  throw new Error(`Unclassified source file: ${path}`);
+}
+
+function internalImport(path: string, specifier: string, sourceFiles: ReadonlySet<string>): string | null {
+  if (!specifier.startsWith('.')) return null;
+  const target = resolve(dirname(path), specifier);
+  return sourceFiles.has(target) ? target : null;
+}
+
+function allowedDependency(source: SourceLayer, target: SourceLayer): boolean {
+  if (source === 'domain') return target === 'domain';
+  if (source === 'application') return target === 'application' || target === 'domain';
+  if (source.startsWith('adapter:')) {
+    return target === 'application' || target === 'domain' || target === source;
+  }
+  if (source === 'bootstrap') return target !== 'worker';
+  return source === 'worker' && target === 'bootstrap';
+}
+
+function crossLayerCycles(graph: ReadonlyMap<string, readonly string[]>): string[][] {
+  let nextIndex = 0;
+  const indices = new Map<string, number>();
+  const lowLinks = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const cycles: string[][] = [];
+
+  function visit(path: string): void {
+    const index = nextIndex++;
+    indices.set(path, index);
+    lowLinks.set(path, index);
+    stack.push(path);
+    onStack.add(path);
+
+    for (const target of graph.get(path) ?? []) {
+      if (!indices.has(target)) {
+        visit(target);
+        lowLinks.set(path, Math.min(lowLinks.get(path)!, lowLinks.get(target)!));
+      } else if (onStack.has(target)) {
+        lowLinks.set(path, Math.min(lowLinks.get(path)!, indices.get(target)!));
+      }
+    }
+
+    if (lowLinks.get(path) !== indices.get(path)) return;
+    const component: string[] = [];
+    let member: string;
+    do {
+      member = stack.pop()!;
+      onStack.delete(member);
+      component.push(member);
+    } while (member !== path);
+
+    const layers = new Set(component.map(layer));
+    const selfCycle = component.length === 1 && (graph.get(component[0]) ?? []).includes(component[0]);
+    if ((component.length > 1 || selfCycle) && layers.size > 1) cycles.push(component);
+  }
+
+  for (const path of graph.keys()) if (!indices.has(path)) visit(path);
+  return cycles;
+}
+
+function sourceDependencyGraph(sourceFiles: readonly string[]): Map<string, string[]> {
+  const sourceSet = new Set(sourceFiles.map(path => resolve(path)));
+  return new Map(sourceFiles.map(path => [resolve(path), imports(path)
+    .map(specifier => internalImport(resolve(path), specifier, sourceSet))
+    .filter((target): target is string => target !== null)]));
+}
+
 test('domain and application do not import concrete adapter layers', () => {
   const core = [...files('src/domain'), ...files('src/application')];
   const violations = core.flatMap(path => imports(path).filter(specifier =>
     /(?:^|\/)(?:adapters|http|persistence|infrastructure)(?:\/|$)/.test(specifier))
     .map(specifier => `${path}: ${specifier}`));
   assert.deepEqual(violations, []);
+});
+
+test('all source imports follow the approved layer dependency direction', () => {
+  const sourceFiles = files('src');
+  const sourceSet = new Set(sourceFiles.map(path => resolve(path)));
+  const violations = sourceFiles.flatMap(path => imports(path).flatMap(specifier => {
+    const target = internalImport(resolve(path), specifier, sourceSet);
+    return target && !allowedDependency(layer(path), layer(target))
+      ? [`${path} (${layer(path)}) -> ${target} (${layer(target)})`]
+      : [];
+  }));
+  assert.deepEqual(violations, []);
+});
+
+test('source dependency graph has no cycles that cross architectural layers', () => {
+  const graph = sourceDependencyGraph(files('src'));
+  const cycles = crossLayerCycles(graph).map(component => component.sort().join(' -> '));
+  assert.deepEqual(cycles, []);
 });
 
 test('domain and application do not expose Web Crypto key types', () => {
