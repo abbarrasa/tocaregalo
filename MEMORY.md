@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved email verification route composition to `src/bootstrap/email-verification-http.ts`; Worker supplies its existing shared session service and challenge dependencies remain lazy to the matching route. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved HTTP route dispatch, shared session creation, and the fail-closed request boundary into `src/bootstrap/http-application.ts`; Worker remains the fetch/scheduled entry point. The environment contract lives in `src/bootstrap/environment.ts`. Never deploy or run persistent/remote migrations for this refactor.
