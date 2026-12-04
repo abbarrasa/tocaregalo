@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved password recovery route composition to `src/bootstrap/password-recovery-http.ts`; Worker supplies the existing `waitUntil` callback so request delivery remains deferred. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved email verification route composition to `src/bootstrap/email-verification-http.ts`; Worker supplies its existing shared session service and challenge dependencies remain lazy to the matching route. Never deploy or run persistent/remote migrations for this refactor.

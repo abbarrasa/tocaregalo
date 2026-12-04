@@ -1,20 +1,11 @@
 import type { D1Database, ExportedHandler } from '@cloudflare/workers-types';
 import { SessionService } from './application/session-service.ts';
 import { SessionsRepository } from './adapters/persistence/d1/sessions-repository.ts';
-import { AuthRateLimiter } from './application/auth-rate-limiter.ts';
-import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
-import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
-import { EmailVerificationService } from './application/email-verification-service.ts';
-import { EmailVerificationsRepository } from './adapters/persistence/d1/email-verifications-repository.ts';
-import { VerificationEmailSender } from './adapters/infrastructure/mail/verification-email-sender.ts';
-import { handleEmailVerificationRequest } from './adapters/http/email-verification-routes.ts';
 import { handleInvitationHttp } from './bootstrap/invitation-http.ts';
 import type { RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
-import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.ts';
 import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
-import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 import { resolveHttpRoute } from './adapters/http/router.ts';
-import { createMailDelivery, type MailSettings } from './bootstrap/configuration.ts';
+import type { MailSettings } from './bootstrap/configuration.ts';
 import { runScheduledApplication } from './bootstrap/create-scheduled-application.ts';
 import { handleAuthenticationHttp } from './bootstrap/authentication-http.ts';
 import { handleSessionHttp } from './bootstrap/session-http.ts';
@@ -24,6 +15,7 @@ import { handleEventLifecycleHttp, handleMemberHttp } from './bootstrap/event-li
 import { handleEventHttp, handleGroupHttp } from './bootstrap/group-event-http.ts';
 import { handleProfileHttp } from './bootstrap/profile-http.ts';
 import { handlePasswordRecoveryHttp } from './bootstrap/password-recovery-http.ts';
+import { handleEmailVerificationHttp } from './bootstrap/email-verification-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -73,14 +65,7 @@ export default {
         return await handlePasswordRecoveryHttp(request, env, work => context.waitUntil(work));
       }
       if (route === 'email-verification') {
-        return await handleEmailVerificationRequest(request, {
-          sessions,
-          verification: new EmailVerificationService(new EmailVerificationsRepository(env.DB),
-            new VerificationEmailSender(createMailDelivery(env)), new WebCryptoVerificationTokenSecurity(), new SystemClock()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
-          applicationOrigin: env.APP_ORIGIN,
-          tokenTtlSeconds: env.EMAIL_VERIFICATION_TTL_SECONDS,
-        });
+        return await handleEmailVerificationHttp(request, env, sessions);
       }
       if (route === 'authentication') {
         return await handleAuthenticationHttp(request, env, sessions);
