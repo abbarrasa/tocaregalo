@@ -125,6 +125,12 @@ test('draw notification use case delegates time to its application clock port', 
   assert.match(source, /Clock/);
 });
 
+test('event lifecycle use case delegates time to its application clock port', () => {
+  const source = readFileSync('src/application/event-lifecycle-service.ts', 'utf8');
+  assert.doesNotMatch(source, /Date\.now/);
+  assert.match(source, /Clock/);
+});
+
 test('password recovery use case delegates time to its application clock port', () => {
   const source = readFileSync('src/application/password-recovery-service.ts', 'utf8');
   assert.doesNotMatch(source, /Date\.now/);

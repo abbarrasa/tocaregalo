@@ -48,7 +48,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
   const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const store = new DrawNotificationsRepository(db);
   let now = 1000;
   const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
-    recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), () => now);
+    recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), { now: () => now });
   for (const id of ['owner', 'a', 'b']) await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
   const create = async (id: string) => {
     await groups.create('owner', { id, name: id, createdAtMs: 0 });

@@ -5,6 +5,7 @@ import type { EventRedraws, ScheduledEventLifecycle } from './ports/incoming/eve
 import type { EventLifecycleStore, ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 import type { RecipientProtection } from './ports/outgoing/recipient-protection.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
 
 export type { ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store.ts';
@@ -14,9 +15,9 @@ export class EventLifecycleService implements EventRedraws, ScheduledEventLifecy
   private readonly protection: RecipientProtection;
   private readonly randomIndex: RandomIndex;
   private readonly ids: IdGenerator;
-  private readonly now: () => number;
-  constructor(store: EventLifecycleStore, protection: RecipientProtection, randomIndex: RandomIndex, ids: IdGenerator, now = Date.now) {
-    this.store = store; this.protection = protection; this.randomIndex = randomIndex; this.ids = ids; this.now = now;
+  private readonly clock: Clock;
+  constructor(store: EventLifecycleStore, protection: RecipientProtection, randomIndex: RandomIndex, ids: IdGenerator, clock: Clock) {
+    this.store = store; this.protection = protection; this.randomIndex = randomIndex; this.ids = ids; this.clock = clock;
   }
 
   async state(actorAccountId: string, eventId: string): Promise<EventDrawState | null> {
@@ -42,7 +43,7 @@ export class EventLifecycleService implements EventRedraws, ScheduledEventLifecy
       if (!snapshot) return { kind: 'not-found' };
       if (snapshot.closedAtMs !== null) return { kind: 'closed' };
       if (snapshot.memberIds.length < 3) return { kind: 'insufficient-members' };
-      const nowMs = this.now(); requireTimestamp(nowMs);
+      const nowMs = this.clock.now(); requireTimestamp(nowMs);
       const cutoff = dueAtMs === null ? null : Math.min(nowMs, dueAtMs);
       if (cutoff !== null && (snapshot.closureAtMs === null || snapshot.closureAtMs > cutoff)) return { kind: 'not-due' };
       if (drawState(snapshot).status === 'ready') {

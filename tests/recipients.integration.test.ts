@@ -71,7 +71,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
   await applyMigration(db, '0010_event_draw_lifecycle.sql');
   const repository = new RecipientsRepository(db);
   const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
-    recipientProtection(() => loadRecipientKey(active), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator());
+    recipientProtection(() => loadRecipientKey(active), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), { now: () => 1000 });
   const read = (event: string, actor = 'owner', query = '', extra: Record<string, string> = {}) => mf.dispatchFetch(
     origin + '/api/events/' + event + '/recipient' + query, { headers: { ...headers.get(actor), ...extra } });
   const body = async (event: string, actor = 'owner', query = '') => {

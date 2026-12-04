@@ -44,7 +44,7 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   const keySettings = { DRAW_KEY_ID: 'synthetic', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
   const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
     recipientProtection(() => loadRecipientKey(keySettings), id => loadRecipientDecryptionKey(keySettings, id)),
-    secureRandomIndex, new UuidGenerator(), () => 1000);
+    secureRandomIndex, new UuidGenerator(), { now: () => 1000 });
   assert.equal((await lifecycle.execute('a0', 'closed', true)).kind, 'ok');
   await db.batch([
     db.prepare("UPDATE draw_notifications SET available_at_ms = ? WHERE account_id = 'a1'").bind(future),

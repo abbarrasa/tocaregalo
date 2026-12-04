@@ -45,7 +45,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
   const processing = new EventProcessingRepository(db);
   let nowMs = 1000;
   const lifecycle = new EventLifecycleService(lifecycleStore,
-    recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), () => nowMs);
+    recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), { now: () => nowMs });
   const run = () => new ScheduledEventService(new EventProcessingRepository(db), lifecycle, { now: () => nowMs }).run();
   for (const id of ['owner', 'a', 'b', 'c']) await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
   const group = async (id: string, size = 3) => {
@@ -116,7 +116,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
       };
       const result = await new EventLifecycleService(racing,
         recipientProtection(() => loadRecipientKey(keys), keyId => loadRecipientDecryptionKey(keys, keyId)),
-        secureRandomIndex, new UuidGenerator(), () => 1000).closeScheduled('owner', id, 1000);
+        secureRandomIndex, new UuidGenerator(), { now: () => 1000 }).closeScheduled('owner', id, 1000);
       assert.equal(result.kind, 'not-due'); assert.equal((await state(id))?.closedAtMs, null);
       assert.equal(await count(id), mode === 'close' ? 1 : 0); assert.equal((await job(id))?.nextAt, 2000);
       // The authenticated owner's manual close still permits early closure.

@@ -95,7 +95,7 @@ function createRecipientProtection(env: Env): WebCryptoRecipientProtection {
 
 export default {
   async scheduled(_controller, env) {
-    const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator());
+    const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator(), new SystemClock());
     const report = await new ScheduledEventService(new EventProcessingRepository(env.DB), lifecycle, new SystemClock()).run();
     // Aggregate counts only: never log recipients, tokens, keys or raw database errors.
     console.info('Scheduled event processing', JSON.stringify(report));
@@ -115,7 +115,7 @@ export default {
           recipients: new RecipientService(new RecipientsRepository(env.DB), createRecipientProtection(env)),
         });
       }
-      const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator());
+      const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator(), new SystemClock());
       if (/^\/api\/events\/[^/]+\/(draw|close)$/.test(url.pathname)) {
         return await handleEventLifecycleRequest(request, { lifecycle, sessions, applicationOrigin: env.APP_ORIGIN });
       }
