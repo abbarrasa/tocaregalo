@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved registration/login body parsing behind `src/adapters/http/validation/authentication.ts`, delegating to domain rules and preserving configured phone-prefix normalization and field errors. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit extracted email-verification and password-recovery confirmation parsing into HTTP validation modules, retaining malformed-body mapping and token-before-password validation order. Never deploy or run persistent/remote migrations for this refactor.

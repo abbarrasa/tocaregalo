@@ -2,12 +2,12 @@ import type { SessionService } from '../../application/session-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { VerificationDeliveryError, type EmailVerificationService } from '../../application/email-verification-service.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
-import { isEmailVerificationToken } from '../../domain/email-verification.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { authObject } from './validation/json-object.ts';
+import { emailVerificationConfirmationToken } from './validation/email-verification.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface VerificationRouteDependencies {
@@ -48,7 +48,8 @@ export async function handleEmailVerificationRequest(request: Request, dependenc
       return sent ? json({ status: 'verification_requested' }, 202)
         : new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
     }
-    if (!isEmailVerificationToken(body.token) || !await dependencies.verification.confirm(body.token)) {
+    const confirmationToken = emailVerificationConfirmationToken(body);
+    if (!confirmationToken || !await dependencies.verification.confirm(confirmationToken)) {
       return json({ error: 'Invalid or expired verification token' }, 400);
     }
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });

@@ -1,11 +1,10 @@
 import type { PasswordRecoveryService } from '../../application/password-recovery-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
-import { AuthInputError, passwordInput } from '../../domain/authentication.ts';
-import { isPasswordRecoveryToken } from '../../domain/password-recovery.ts';
+import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { authObject } from './validation/json-object.ts';
-import { recoveryIdentifierInput } from './validation/password-recovery.ts';
+import { recoveryConfirmationInput, recoveryIdentifierInput } from './validation/password-recovery.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface RecoveryDependencies {
@@ -48,8 +47,8 @@ export async function handlePasswordRecoveryRequest(request: Request, dependenci
       }));
       return json({ status: 'recovery_requested' }, 202);
     }
-    const password = passwordInput(body.newPassword);
-    if (!isPasswordRecoveryToken(body.token) || !await dependencies.recovery.confirm(body.token, password)) {
+    const input = recoveryConfirmationInput(body);
+    if (!input || !await dependencies.recovery.confirm(input.token, input.password)) {
       return json({ error: 'Invalid or expired recovery token' }, 400);
     }
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
