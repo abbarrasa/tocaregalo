@@ -40,7 +40,7 @@ test('scheduled processing isolates failures, persists retries and continues to 
       return { kind: 'ok', state: { eventId: id, status: 'closed', drawId: 'draw', closedAtMs: 1000 } };
     },
     async execute(owner, id) { assert.equal(owner, 'owner'); return { kind: 'ok', state: { eventId: id, status: 'ready', drawId: 'draw', closedAtMs: null } }; },
-  }, () => 1000);
+  }, { now: () => 1000 });
   assert.deepEqual(await service.run(), { closed: 1, redrawn: 1, deferred: 2, failed: 1 });
   assert.deepEqual(deferred, [{ eventId: 'failed', stage: 1, at: 61000 }, { eventId: 'conflict', stage: 1, at: 61000 }]);
   assert.deepEqual(completed, ['closed', 'redrawn']);
@@ -50,7 +50,7 @@ test('scheduler does not hide a failure to persist retry state', async () => {
   const service = new ScheduledEventService({
     async due() { return [{ eventId: 'event', kind: 'close', ownerAccountId: 'owner', revision: 1, version: 0, retryStage: 0 }]; },
     async defer() { throw new Error('Persistence unavailable'); }, async complete() { assert.fail(); },
-  }, { async closeScheduled() { throw new Error('Encryption unavailable'); }, async execute() { assert.fail(); } }, () => 0);
+  }, { async closeScheduled() { throw new Error('Encryption unavailable'); }, async execute() { assert.fail(); } }, { now: () => 0 });
   await assert.rejects(service.run(), /Persistence unavailable/);
 });
 

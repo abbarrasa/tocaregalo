@@ -46,7 +46,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
   let nowMs = 1000;
   const lifecycle = new EventLifecycleService(lifecycleStore,
     recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), () => nowMs);
-  const run = () => new ScheduledEventService(new EventProcessingRepository(db), lifecycle, () => nowMs).run();
+  const run = () => new ScheduledEventService(new EventProcessingRepository(db), lifecycle, { now: () => nowMs }).run();
   for (const id of ['owner', 'a', 'b', 'c']) await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
   const group = async (id: string, size = 3) => {
     await groups.create('owner', { id, name: id, createdAtMs: 0 });
