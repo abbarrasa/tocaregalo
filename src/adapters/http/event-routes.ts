@@ -1,10 +1,11 @@
 import type { EventService } from '../../application/event-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
-import { EventInputError, eventCreationInput, eventPageInput } from '../../domain/events.ts';
+import { EventInputError, eventCreationInput } from '../../domain/events.ts';
 import { GroupAccessError } from '../../domain/groups.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
+import { eventPageInput } from './validation/events.ts';
 import { readSessionCookie } from './session-cookie.ts';
 
 interface EventDependencies {

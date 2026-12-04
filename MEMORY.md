@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved JSON request-body reading and transport validation into `src/adapters/http/validation/auth-body.ts`, preserving the 16 KiB limit and existing HTTP errors. Validation passed: `npm test`, `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved event URL and versioned-cursor parsing into `src/adapters/http/validation/events.ts`, preserving page bounds and cursor format. Validation passed: `npm test` (235 backend/architecture and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wrangler emitted a read-only log-path warning; the dry-run build succeeded. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
