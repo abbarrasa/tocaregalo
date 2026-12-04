@@ -1,10 +1,11 @@
-import { AuthInputError, loginInput, registrationInput } from '../../domain/authentication.ts';
+import { AuthInputError } from '../../domain/authentication.ts';
 import { RegistrationConflictError, type AuthenticationService } from '../../application/authentication-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { sessionCookie } from './session-cookie.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
+import { loginBodyInput, registrationBodyInput } from './validation/authentication.ts';
 
 interface AuthRouteDependencies {
   authentication: AuthenticationService;
@@ -26,8 +27,8 @@ export async function handleAuthRequest(request: Request, dependencies: AuthRout
     const body = await readAuthBody(request);
     const operation = path === '/api/register' ? 'register' : 'login';
     const input = operation === 'register'
-      ? registrationInput(body)
-      : loginInput(body, dependencies.localCountryPhonePrefix);
+      ? registrationBodyInput(body)
+      : loginBodyInput(body, dependencies.localCountryPhonePrefix);
     // Cloudflare sets/overwrites this header on inbound requests. Missing IPs share a fail-closed bucket.
     const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
     const identifier = 'identifier' in input ? input.identifier : undefined;
