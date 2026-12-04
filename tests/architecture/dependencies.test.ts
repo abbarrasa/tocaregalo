@@ -119,6 +119,12 @@ test('draw notification use case delegates lease ID generation to an application
   assert.match(source, /IdGenerator/);
 });
 
+test('draw notification use case delegates time to its application clock port', () => {
+  const source = readFileSync('src/application/draw-notification-service.ts', 'utf8');
+  assert.doesNotMatch(source, /Date\.now/);
+  assert.match(source, /Clock/);
+});
+
 test('event lifecycle use case delegates draw ID generation to an application port', () => {
   const source = readFileSync('src/application/event-lifecycle-service.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\.|randomUUID/);

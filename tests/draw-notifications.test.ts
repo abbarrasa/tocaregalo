@@ -32,7 +32,7 @@ test('failed sends use the existing six-failure policy and do not stop later not
     async fail(_lease, count, next) { failures.push({ count, next }); },
     async accept() { accepted++; },
   };
-  const result = await new DrawNotificationService(store, { async send(message) { if (message.eventId !== 'good') throw new Error('Private failure'); } }, ids, () => 1000).run();
+  const result = await new DrawNotificationService(store, { async send(message) { if (message.eventId !== 'good') throw new Error('Private failure'); } }, ids, { now: () => 1000 }).run();
   assert.deepEqual(result, { accepted: 1, failed: 2, skipped: 0 }); assert.equal(accepted, 1);
   assert.deepEqual(leaseTokens, ['lease-token-1', 'lease-token-2', 'lease-token-3']);
   assert.equal(new Set(leaseTokens).size, leaseTokens.length);
@@ -45,7 +45,7 @@ test('lease and membership rechecks skip unavailable notifications without attem
     async claim(id, token) { return id.accountId === 'a' ? null : { ...id, token, failedAttempts: 0 }; },
     async message() { return null; }, async accept() { assert.fail(); }, async fail() { assert.fail(); },
   };
-  assert.deepEqual(await new DrawNotificationService(store, { async send() { assert.fail(); } }, { generate: () => 'lease' }, () => 0).run(), { accepted: 0, failed: 0, skipped: 2 });
+  assert.deepEqual(await new DrawNotificationService(store, { async send() { assert.fail(); } }, { generate: () => 'lease' }, { now: () => 0 }).run(), { accepted: 0, failed: 0, skipped: 2 });
 });
 
 test('a provider acceptance followed by persistence failure is not reclassified as a failed send', async () => {
@@ -55,5 +55,5 @@ test('a provider acceptance followed by persistence failure is not reclassified 
     async message() { return { eventId: 'event', email: 'a@example.test' }; },
     async accept() { throw new Error('Acknowledgement unavailable'); }, async fail() { assert.fail('Do not count an accepted send as failed'); },
   };
-  await assert.rejects(new DrawNotificationService(store, { async send() {} }, { generate: () => 'lease' }, () => 0).run(), /Acknowledgement unavailable/);
+  await assert.rejects(new DrawNotificationService(store, { async send() {} }, { generate: () => 'lease' }, { now: () => 0 }).run(), /Acknowledgement unavailable/);
 });

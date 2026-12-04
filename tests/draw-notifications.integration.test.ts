@@ -61,7 +61,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
     .bind(event, account).first<{ status: string; attempts: number; token: string | null; availableAt: number }>();
   const count = (event: string) => db.prepare('SELECT count(*) AS n FROM draw_notifications WHERE event_id = ?').bind(event).first<{ n: number }>();
   const delivered: string[] = [];
-  const deliver = () => new DrawNotificationService(store, { async send(message) { delivered.push(message.eventId + ':' + message.email); } }, new UuidGenerator(), () => now).run();
+  const deliver = () => new DrawNotificationService(store, { async send(message) { delivered.push(message.eventId + ':' + message.email); } }, new UuidGenerator(), { now: () => now }).run();
   await create('historical'); await close('historical');
   await create('existing-open'); assert.equal((await lifecycle.execute('owner', 'existing-open')).kind, 'ok');
   await applyMigration(db, '0012_draw_notifications.sql');
@@ -127,7 +127,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
   await t.test('known failures retry after 1, 2, 4, 8, 16 minutes then stop at six, across fresh services', async () => {
     await create('failures'); await close('failures');
     for (let attempt = 1; attempt <= 6; attempt++) {
-      const report = await new DrawNotificationService(store, { async send() { throw new Error('Private provider error'); } }, new UuidGenerator(), () => now).run();
+      const report = await new DrawNotificationService(store, { async send() { throw new Error('Private provider error'); } }, new UuidGenerator(), { now: () => now }).run();
       assert.equal(report.failed, 3); assert.equal((await row('failures'))?.attempts, attempt);
       if (attempt < 6) {
         const next = now + 60000 * 2 ** (attempt - 1); assert.equal((await row('failures'))?.availableAt, next);
@@ -143,12 +143,12 @@ test('durable closure notifications enqueue atomically and recover fenced leases
       due: (...args) => store.due(...args), claim: (...args) => store.claim(...args), message: (...args) => store.message(...args),
       fail: (...args) => store.fail(...args), async accept() { throw new Error('Database acknowledgement lost'); },
     };
-    await assert.rejects(new DrawNotificationService(failing, { async send() { sends++; } }, new UuidGenerator(), () => now).run());
+    await assert.rejects(new DrawNotificationService(failing, { async send() { sends++; } }, new UuidGenerator(), { now: () => now }).run());
     assert.equal(sends, 1); const pending = await db.prepare(`SELECT account_id AS accountId FROM draw_notifications
       WHERE event_id = 'ambiguous' AND status = 'sending'`).first<{ accountId: string }>(); assert.ok(pending);
     assert.equal((await row('ambiguous', pending.accountId))?.attempts, 0);
     now += notificationLeaseMs;
-    await new DrawNotificationService(store, { async send() { sends++; } }, new UuidGenerator(), () => now).run();
+    await new DrawNotificationService(store, { async send() { sends++; } }, new UuidGenerator(), { now: () => now }).run();
     assert.equal(sends, 4); assert.equal((await row('ambiguous', pending.accountId))?.status, 'accepted');
   });
 
