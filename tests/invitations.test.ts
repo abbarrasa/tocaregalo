@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { invitationEmailInput, invitationLifetimeMs, invitationStatus } from '../src/domain/invitations.ts';
+import { invitationLifetimeMs, invitationStatus } from '../src/domain/invitations.ts';
 import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { hashSessionToken } from '../src/domain/session.ts';
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
-import { AuthInputError } from '../src/domain/authentication.ts';
 import { InvitationEmailSender } from '../src/adapters/infrastructure/mail/invitation-email-sender.ts';
 import { InvitationService, InvitationDeliveryError, type InvitationStore } from '../src/application/invitation-service.ts';
 import { InvitationManagementService, type InvitationManagementStore } from '../src/application/invitation-management-service.ts';
@@ -21,8 +20,6 @@ test('invitation tokens are random, purpose-separated and addressed with normali
   await assert.rejects(hashInvitationToken('invalid'), RangeError);
   for (const other of [hashSessionToken, hashEmailVerificationToken, hashPasswordRecoveryToken]) assert.notEqual(hash, await other(token));
   assert.equal(invitationLifetimeMs, 604800000);
-  assert.equal(invitationEmailInput({ email: ' Alice@EXAMPLE.TEST ' }), 'alice@example.test');
-  for (const value of [null, [], {}, { email: 1 }, { email: 'invalid' }]) assert.throws(() => invitationEmailInput(value), AuthInputError);
 });
 
 test('invitation use case authorizes before quotas and invalidates only the failed token', async () => {

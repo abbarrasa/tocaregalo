@@ -2,12 +2,12 @@ import { InvitationDeliveryError, type InvitationService } from '../../applicati
 import type { InvitationManagementService } from '../../application/invitation-management-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { AuthInputError, authObject } from '../../domain/authentication.ts';
-import { invitationEmailInput, isInvitationToken } from '../../domain/invitations.ts';
+import { isInvitationToken } from '../../domain/invitations.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
-import { invitationPageInput } from './validation/invitations.ts';
+import { invitationEmailInput, invitationPageInput } from './validation/invitations.ts';
 
 interface InvitationDependencies {
   invitations: InvitationService;

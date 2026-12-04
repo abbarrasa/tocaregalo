@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuthInputError } from '../src/domain/authentication.ts';
-import { invitationPageInput } from '../src/adapters/http/validation/invitations.ts';
+import { invitationEmailInput, invitationPageInput } from '../src/adapters/http/validation/invitations.ts';
+
+test('invitation email parser checks the JSON field and delegates normalization to the domain', () => {
+  assert.equal(invitationEmailInput({ email: ' Alice@EXAMPLE.TEST ' }), 'alice@example.test');
+  for (const value of [null, [], {}, { email: 1 }, { email: 'invalid' }]) {
+    assert.throws(() => invitationEmailInput(value), AuthInputError);
+  }
+});
 
 test('invitation page parser preserves defaults, maximum size and normalized email cursors', () => {
   assert.deepEqual(invitationPageInput(null, null), { limit: 20, cursor: null });
