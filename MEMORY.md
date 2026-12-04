@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit centralized configured HTTPS origin validation and exact Origin/session-CSRF checks under `src/adapters/http/security/`; endpoint-specific response mapping and check ordering remain in the routes. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit centralized JSON private response headers in `src/adapters/http/presenters/json-response.ts`, preserving per-route caller header precedence and OAuth's strict `no-store`. Never deploy or run persistent/remote migrations for this refactor.

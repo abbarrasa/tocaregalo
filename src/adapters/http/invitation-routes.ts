@@ -11,16 +11,13 @@ import { invitationEmailInput, invitationPageInput } from './validation/invitati
 import { decodePathSegment } from './validation/path-segment.ts';
 import { authObject } from './validation/json-object.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface InvitationDependencies {
   invitations: InvitationService;
   management: InvitationManagementService;
   sessions: SessionService;
   applicationOrigin: string;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 export async function handleInvitationRequest(request: Request, dependencies: InvitationDependencies): Promise<Response> {

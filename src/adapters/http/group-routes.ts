@@ -8,15 +8,12 @@ import { groupNameInput, groupPageInput } from './validation/groups.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface GroupDependencies {
   groups: GroupService;
   sessions: SessionService;
   applicationOrigin: string;
-}
-
-function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 export async function handleGroupRequest(request: Request, dependencies: GroupDependencies): Promise<Response> {

@@ -5,15 +5,12 @@ import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { readSessionCookie, expiredSessionCookie } from './session-cookie.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 export interface ProfileRouteDependencies {
   sessions: SessionService;
   profiles: ProfileService;
   applicationOrigin: string;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 export async function handleProfileRequest(request: Request, dependencies: ProfileRouteDependencies): Promise<Response> {

@@ -9,15 +9,12 @@ import { eventCreationInput, eventPageInput } from './validation/events.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface EventDependencies {
   events: EventService;
   sessions: SessionService;
   applicationOrigin: string;
-}
-
-function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 function decodedId(value: string): string {

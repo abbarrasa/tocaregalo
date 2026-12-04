@@ -8,6 +8,7 @@ import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { authObject } from './validation/json-object.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface VerificationRouteDependencies {
   sessions: SessionService;
@@ -15,10 +16,6 @@ interface VerificationRouteDependencies {
   limiter: AuthRateLimiter;
   applicationOrigin: string;
   tokenTtlSeconds: string;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 export async function handleEmailVerificationRequest(request: Request, dependencies: VerificationRouteDependencies): Promise<Response> {

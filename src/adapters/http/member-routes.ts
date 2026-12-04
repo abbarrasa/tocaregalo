@@ -6,16 +6,13 @@ import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { memberPageInput } from './validation/members.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
 interface MemberDependencies {
   members: MemberService;
   sessions: SessionService;
   applicationOrigin: string;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 function decodedId(value: string): string {

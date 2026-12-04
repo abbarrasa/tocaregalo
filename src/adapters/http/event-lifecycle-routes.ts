@@ -5,15 +5,12 @@ import { applicationOrigin, hasTrustedOrigin } from './security/application-orig
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface Dependencies {
   lifecycle: EventLifecycleService;
   sessions: SessionService;
   applicationOrigin: string;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 export async function handleEventLifecycleRequest(request: Request, dependencies: Dependencies): Promise<Response> {

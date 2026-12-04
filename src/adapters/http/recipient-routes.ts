@@ -3,12 +3,9 @@ import type { SessionService } from '../../application/session-service.ts';
 import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface Dependencies { recipients: RecipientService; sessions: SessionService }
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
-}
 
 export async function handleRecipientRequest(request: Request, dependencies: Dependencies): Promise<Response> {
   const route = /^\/api\/events\/([^/]+)\/recipient$/.exec(new URL(request.url).pathname);

@@ -4,6 +4,7 @@ import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { sessionCookie } from './session-cookie.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface AuthRouteDependencies {
   authentication: AuthenticationService;
@@ -12,10 +13,6 @@ interface AuthRouteDependencies {
   sessionTtlSeconds: string;
   localCountryPhonePrefix?: string;
   now?: () => number;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 export async function handleAuthRequest(request: Request, dependencies: AuthRouteDependencies): Promise<Response> {

@@ -6,6 +6,7 @@ import { applicationOrigin, hasTrustedOrigin } from './security/application-orig
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { authObject } from './validation/json-object.ts';
 import { recoveryIdentifierInput } from './validation/password-recovery.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface RecoveryDependencies {
   recovery: PasswordRecoveryService;
@@ -14,10 +15,6 @@ interface RecoveryDependencies {
   tokenTtlSeconds: string;
   localCountryPhonePrefix?: string;
   schedule: (work: Promise<void>) => void;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
 }
 
 export async function handlePasswordRecoveryRequest(request: Request, dependencies: RecoveryDependencies): Promise<Response> {

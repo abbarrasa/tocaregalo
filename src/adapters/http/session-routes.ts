@@ -4,15 +4,12 @@ import { sessionCsrfToken } from '../../domain/session.ts';
 import { expiredSessionCookie, readSessionCookie } from './session-cookie.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface SessionRouteDependencies {
   sessions: SessionActions;
   accounts: CurrentAccountReader;
   applicationOrigin: string;
-}
-
-function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function handleSessionRequest(request: Request, dependencies: SessionRouteDependencies): Promise<Response> {

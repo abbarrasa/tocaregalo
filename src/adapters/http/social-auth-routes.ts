@@ -3,16 +3,13 @@ import { StartSocialAuthService } from '../../application/start-social-auth-serv
 import { applicationOrigin } from './security/application-origin.ts';
 import { sessionCookie } from './session-cookie.ts';
 import { SocialAccountAdoptionError } from '../../application/errors/social-auth-errors.ts';
+import { strictNoStoreJson as json } from './presenters/json-response.ts';
 
 interface SocialAuthDependencies {
   startSocialAuth: StartSocialAuthService;
   completeSocialAuth: CompleteSocialAuthService;
   applicationOrigin: string;
   sessionTtlSeconds: string;
-}
-
-function json(body: unknown, status: number, headers: Record<string, string> = {}): Response {
-  return Response.json(body, { status, headers: { ...headers, 'Cache-Control': 'no-store' } });
 }
 
 export const oauthStateCookieName = '__Host-tocaregalo_oauth_state';
