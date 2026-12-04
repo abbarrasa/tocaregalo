@@ -193,7 +193,7 @@ export default {
         const accounts = new AccountsRepository(env.DB);
         return await handleProfileRequest(request, {
           sessions,
-          profiles: new ProfileService(accounts, new Argon2PasswordHasher()),
+          profiles: new ProfileService(accounts, new Argon2PasswordHasher(), new SystemClock()),
           applicationOrigin: env.APP_ORIGIN,
         });
       }

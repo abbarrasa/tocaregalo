@@ -34,7 +34,7 @@ test('profile password update passes the verified credential snapshot to atomic 
         createdAtMs: 0, emailVerifiedAtMs: null };
     },
   };
-  const service = new ProfileService(store, passwordHasher, () => 100);
+  const service = new ProfileService(store, passwordHasher, { now: () => 100 });
   const result = await service.update('a', {
     name: 'A', email: 'a@example.test', lastName: null, phone: null,
     currentPassword: 'old-password', newPassword: 'new-password',

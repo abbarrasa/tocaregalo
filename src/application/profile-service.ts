@@ -2,6 +2,7 @@ import type { ProfileUpdate } from '../domain/authentication.ts';
 import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
 import type { ProfileStore } from './ports/outgoing/profile-store.ts';
 import type { ProfileAccount } from './models/account.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
 import { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
 
 export { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
@@ -11,11 +12,11 @@ export type { ProfileStore } from './ports/outgoing/profile-store.ts';
 export class ProfileService {
   private readonly store: ProfileStore;
   private readonly passwords: PasswordHasher;
-  private readonly now: () => number;
-  constructor(store: ProfileStore, passwords: PasswordHasher, now: () => number = Date.now) {
+  private readonly clock: Clock;
+  constructor(store: ProfileStore, passwords: PasswordHasher, clock: Clock) {
     this.store = store;
     this.passwords = passwords;
-    this.now = now;
+    this.clock = clock;
   }
 
   async update(accountId: string, input: ProfileUpdate): Promise<{ account: ProfileAccount; passwordChanged: boolean }> {
@@ -33,7 +34,7 @@ export class ProfileService {
       passwordHash = await this.passwords.hash(input.newPassword);
     }
     const account = await this.store.update(accountId, input, passwordHash, credentialSnapshot,
-      profileSnapshot.email, this.now());
+      profileSnapshot.email, this.clock.now());
     return { account, passwordChanged: input.newPassword !== null };
   }
 }
