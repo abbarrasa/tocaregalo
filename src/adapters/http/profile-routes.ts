@@ -2,7 +2,7 @@ import { AuthInputError, profileUpdateInput } from '../../domain/authentication.
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { ProfilePasswordError, ProfileConflictError, type ProfileService } from '../../application/profile-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
-import { AuthBodyError, readAuthBody } from './auth-body.ts';
+import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { readSessionCookie, expiredSessionCookie } from './session-cookie.ts';
 

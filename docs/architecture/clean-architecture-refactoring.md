@@ -177,7 +177,7 @@ session-cookie.ts              session-routes.ts
 social-auth-routes.ts
 ```
 
-The planned extraction of input parsing into `src/adapters/http/validation/`, error presentation into `src/adapters/http/presenters/`, and transport-security helpers into `src/adapters/http/security/` remains for later backend tasks. The router also remains to be extracted from `src/worker.ts`.
+JSON body reading and transport-level validation now live in `src/adapters/http/validation/auth-body.ts`; route-specific input parsing into `src/adapters/http/validation/`, error presentation into `src/adapters/http/presenters/`, and transport-security helpers into `src/adapters/http/security/` remain for later backend tasks. The router also remains to be extracted from `src/worker.ts`.
 
 ### D1 persistence
 

@@ -2,7 +2,7 @@ import { AuthInputError, loginInput, registrationInput } from '../../domain/auth
 import { RegistrationConflictError, type AuthenticationService } from '../../application/authentication-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { applicationOrigin } from './application-origin.ts';
-import { AuthBodyError, readAuthBody } from './auth-body.ts';
+import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { sessionCookie } from './session-cookie.ts';
 
 interface AuthRouteDependencies {

@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved D1 event operations into `EventsRepository`, preserving SQL authorization and pagination while separating it from `GroupsRepository`. Validation passed: `npm test` (228 backend/architecture tests and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved JSON request-body reading and transport validation into `src/adapters/http/validation/auth-body.ts`, preserving the 16 KiB limit and existing HTTP errors. Validation passed: `npm test`, `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.

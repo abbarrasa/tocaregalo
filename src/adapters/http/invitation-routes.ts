@@ -5,7 +5,7 @@ import { AuthInputError, authObject } from '../../domain/authentication.ts';
 import { invitationEmailInput, invitationPageInput, isInvitationToken } from '../../domain/invitations.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
-import { AuthBodyError, readAuthBody } from './auth-body.ts';
+import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 
 interface InvitationDependencies {

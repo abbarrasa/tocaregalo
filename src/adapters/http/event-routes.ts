@@ -4,7 +4,7 @@ import { EventInputError, eventCreationInput, eventPageInput } from '../../domai
 import { GroupAccessError } from '../../domain/groups.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
-import { AuthBodyError, readAuthBody } from './auth-body.ts';
+import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 
 interface EventDependencies {

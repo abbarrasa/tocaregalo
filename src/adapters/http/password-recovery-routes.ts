@@ -3,7 +3,7 @@ import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { AuthInputError, authObject, normalizeLoginIdentifier, passwordInput } from '../../domain/authentication.ts';
 import { isPasswordRecoveryToken } from '../../domain/password-recovery.ts';
 import { applicationOrigin } from './application-origin.ts';
-import { AuthBodyError, readAuthBody } from './auth-body.ts';
+import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 
 interface RecoveryDependencies {
   recovery: PasswordRecoveryService;
