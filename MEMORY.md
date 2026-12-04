@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved event lifecycle and member route composition into `src/bootstrap/event-lifecycle-http.ts`; both use the same lifecycle dependencies, and draw key loading remains deferred until use. `src/worker.ts` dispatches these routes to bootstrap modules. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved group and event composition to `src/bootstrap/group-event-http.ts`; lifecycle and member composition remain in `event-lifecycle-http.ts`. `src/worker.ts` dispatches these routes to focused bootstrap modules. Never deploy or run persistent/remote migrations for this refactor.

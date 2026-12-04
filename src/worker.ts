@@ -15,12 +15,6 @@ import { PasswordRecoveryService } from './application/password-recovery-service
 import { PasswordRecoveriesRepository } from './adapters/persistence/d1/password-recoveries-repository.ts';
 import { RecoveryEmailSender } from './adapters/infrastructure/mail/recovery-email-sender.ts';
 import { handlePasswordRecoveryRequest } from './adapters/http/password-recovery-routes.ts';
-import { GroupsRepository } from './adapters/persistence/d1/groups-repository.ts';
-import { EventsRepository } from './adapters/persistence/d1/events-repository.ts';
-import { GroupService } from './application/group-service.ts';
-import { handleGroupRequest } from './adapters/http/group-routes.ts';
-import { EventService } from './application/event-service.ts';
-import { handleEventRequest } from './adapters/http/event-routes.ts';
 import { InvitationService } from './application/invitation-service.ts';
 import { InvitationsRepository } from './adapters/persistence/d1/invitations-repository.ts';
 import { InvitationEmailSender } from './adapters/infrastructure/mail/invitation-email-sender.ts';
@@ -41,6 +35,7 @@ import { handleSessionHttp } from './bootstrap/session-http.ts';
 import { handleSocialAuthHttp } from './bootstrap/social-auth-http.ts';
 import { handleRecipientHttp } from './bootstrap/recipient-http.ts';
 import { handleEventLifecycleHttp, handleMemberHttp } from './bootstrap/event-lifecycle-http.ts';
+import { handleEventHttp, handleGroupHttp } from './bootstrap/group-event-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -88,14 +83,10 @@ export default {
         return await handleSocialAuthHttp(request, env, sessions);
       }
       if (route === 'events') {
-        return await handleEventRequest(request, {
-          events: new EventService(new EventsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
-        });
+        return await handleEventHttp(request, env, sessions);
       }
       if (route === 'groups') {
-        return await handleGroupRequest(request, {
-          groups: new GroupService(new GroupsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
-        });
+        return await handleGroupHttp(request, env, sessions);
       }
       if (route === 'password-recovery') {
         return await handlePasswordRecoveryRequest(request, {
