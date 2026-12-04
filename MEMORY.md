@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved group and event composition to `src/bootstrap/group-event-http.ts`; lifecycle and member composition remain in `event-lifecycle-http.ts`. `src/worker.ts` dispatches these routes to focused bootstrap modules. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved invitation route composition to `src/bootstrap/invitation-http.ts`, reusing one repository and clock for issuance and management. `src/worker.ts` dispatches invitations to focused bootstrap modules. Never deploy or run persistent/remote migrations for this refactor.

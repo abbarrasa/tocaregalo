@@ -15,15 +15,10 @@ import { PasswordRecoveryService } from './application/password-recovery-service
 import { PasswordRecoveriesRepository } from './adapters/persistence/d1/password-recoveries-repository.ts';
 import { RecoveryEmailSender } from './adapters/infrastructure/mail/recovery-email-sender.ts';
 import { handlePasswordRecoveryRequest } from './adapters/http/password-recovery-routes.ts';
-import { InvitationService } from './application/invitation-service.ts';
-import { InvitationsRepository } from './adapters/persistence/d1/invitations-repository.ts';
-import { InvitationEmailSender } from './adapters/infrastructure/mail/invitation-email-sender.ts';
-import { handleInvitationRequest } from './adapters/http/invitation-routes.ts';
-import { InvitationManagementService } from './application/invitation-management-service.ts';
+import { handleInvitationHttp } from './bootstrap/invitation-http.ts';
 import type { RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
 import { ProfileService } from './application/profile-service.ts';
 import { handleProfileRequest } from './adapters/http/profile-routes.ts';
-import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.ts';
 import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
 import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
@@ -70,14 +65,7 @@ export default {
         return await handleMemberHttp(request, env, sessions);
       }
       if (route === 'invitations') {
-        return await handleInvitationRequest(request, {
-          sessions, applicationOrigin: env.APP_ORIGIN,
-          management: new InvitationManagementService(new InvitationsRepository(env.DB), new SystemClock()),
-          invitations: new InvitationService(new InvitationsRepository(env.DB),
-            new InvitationEmailSender(createMailDelivery(env), env.APP_ORIGIN),
-            new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
-            new WebCryptoInvitationTokenSecurity(), new SystemClock()),
-        });
+        return await handleInvitationHttp(request, env, sessions);
       }
       if (route === 'social-auth') {
         return await handleSocialAuthHttp(request, env, sessions);
