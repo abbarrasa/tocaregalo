@@ -143,7 +143,7 @@ export default {
           }),
           oauthStates: new OAuthStatesRepository(env.DB),
           socialAuth: new SocialAuthService(
-            new SocialAccountsRepository(env.DB), sessions,
+            new SocialAccountsRepository(env.DB), sessions, new SystemClock(),
           ),
           applicationOrigin: env.APP_ORIGIN,
           sessionTtlSeconds: env.SESSION_TTL_SECONDS,

@@ -10,6 +10,7 @@ import { OAuthStatesRepository } from '../src/adapters/persistence/d1/oauth-stat
 import { sha256Base64Url } from '../src/domain/social-auth.ts';
 import { SocialAuthService } from '../src/application/social-auth-service.ts';
 import { SessionService } from '../src/application/session-service.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import { DatabaseSync } from 'node:sqlite';
 import type { D1Statement, D1Value } from '../src/adapters/persistence/d1/d1.ts';
 
@@ -106,6 +107,25 @@ test('social identity resolution links a verified existing account successfully'
   assert.equal(result.id, 'existing');
   assert.equal(db.prepare('SELECT count(*) AS count FROM social_accounts').get()?.count, 1);
   db.close();
+});
+
+test('social authentication timestamps identity linking with its injected clock', async () => {
+  let linkedAtMs = -1;
+  const account = {
+    id: 'existing', email: 'ines@example.test', displayName: 'Inés', lastName: null, phone: null,
+    createdAtMs: 100, emailVerifiedAtMs: 100,
+  };
+  const socialAuth = new SocialAuthService({
+    async resolve(input) { linkedAtMs = input.linkedAtMs; return account; },
+  }, new SessionService({
+    async insert() {}, async insertForCredential() { return false; },
+    async findActive() { return null; }, async remove() {},
+  }, { now: () => 400 }), { now: () => 200 });
+
+  const session = await socialAuth.login('google', 'google-123', account.email, account.displayName, 60_000);
+
+  assert.equal(linkedAtMs, 200);
+  assert.equal(session.expiresAtMs, 60_400);
 });
 
 test('verified account adoption rejects an account whose email changes between lookup and batch', async () => {
@@ -270,7 +290,7 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
   const socialAuth = new SocialAuthService(
     { async resolve() { throw new Error('must not resolve'); } },
     new SessionService({ insert: async () => {}, insertForCredential: async () => false,
-      findActive: async () => null, remove: async () => {} }, { now: () => 100 }),
+      findActive: async () => null, remove: async () => {} }, { now: () => 100 }), new SystemClock(),
   );
   assert.equal(await oauthStates.find(stateHash, 'google', 100), true);
   const response = await handleSocialAuthRequest(new Request(
