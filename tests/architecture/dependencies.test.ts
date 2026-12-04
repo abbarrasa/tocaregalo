@@ -187,3 +187,11 @@ test('D1 repositories do not import other repositories', () => {
     .map(specifier => `${path}: ${specifier}`));
   assert.deepEqual(violations, []);
 });
+
+test('group and event persistence responsibilities live in separate repositories', () => {
+  const groups = readFileSync('src/adapters/persistence/d1/groups-repository.ts', 'utf8');
+  const events = readFileSync('src/adapters/persistence/d1/events-repository.ts', 'utf8');
+  assert.match(groups, /implements GroupStore/);
+  assert.doesNotMatch(groups, /EventStore|createEvent|findEventForAccount|listEventsForAccount/);
+  assert.match(events, /implements EventStore/);
+});

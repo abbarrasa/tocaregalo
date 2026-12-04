@@ -188,14 +188,15 @@ accounts-repository.ts             auth-counters-repository.ts
 credentials-repository.ts          d1.ts
 draw-notifications-repository.ts   draw-repository.ts
 email-verifications-repository.ts  event-lifecycle-repository.ts
-event-processing-repository.ts    groups-repository.ts
+event-processing-repository.ts    events-repository.ts
+groups-repository.ts
 invitations-repository.ts         members-repository.ts
 oauth-states-repository.ts        password-recoveries-repository.ts
 recipients-repository.ts          sessions-repository.ts
 social-accounts-repository.ts
 ```
 
-Extracting event operations from `groups-repository.ts` into `events-repository.ts` remains planned. `d1.ts` is an internal SQL adapter contract, not an application port for database independence. A replacement database must implement functional ports and their transactional guarantees.
+Event operations are implemented by `events-repository.ts`; `groups-repository.ts` implements only `GroupStore`. `d1.ts` is an internal SQL adapter contract, not an application port for database independence. A replacement database must implement functional ports and their transactional guarantees.
 
 ### Infrastructure
 

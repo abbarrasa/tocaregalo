@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { MembersRepository } from '../src/adapters/persistence/d1/members-repository.ts';
 import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
 import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
@@ -38,7 +39,7 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql', '0010_event_draw_lifecycle.sql']) await applyMigration(db, name);
   const accounts = new AccountsRepository(db);
-  const groups = new GroupsRepository(db);
+  const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const members = new MembersRepository(db);
   const invitations = new InvitationsRepository(db);
   const draws = new DrawRepository(db);
@@ -53,7 +54,7 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
   await groups.create('third', { id: 'other-group', name: 'Other', createdAtMs: 0 });
   for (const id of ['member', 'third', 'rollback']) await groups.addMember('group', 'owner', id, 1234);
   await groups.addMember('other-group', 'third', 'member', 1234);
-  await groups.createEvent('owner', { id: 'event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
+  await eventStore.createEvent('owner', { id: 'event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
   const key = { id: 'test-key',
     cipher: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
     index: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),

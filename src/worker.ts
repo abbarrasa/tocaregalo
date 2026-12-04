@@ -24,6 +24,7 @@ import { PasswordRecoveriesRepository } from './adapters/persistence/d1/password
 import { RecoveryEmailSender } from './adapters/infrastructure/mail/recovery-email-sender.ts';
 import { handlePasswordRecoveryRequest } from './adapters/http/password-recovery-routes.ts';
 import { GroupsRepository } from './adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from './adapters/persistence/d1/events-repository.ts';
 import { GroupService } from './application/group-service.ts';
 import { handleGroupRequest } from './adapters/http/group-routes.ts';
 import { EventService } from './application/event-service.ts';
@@ -156,7 +157,7 @@ export default {
       }
       if (/^\/api\/groups\/[^/]+\/events$/.test(url.pathname) || url.pathname.startsWith('/api/events/')) {
         return await handleEventRequest(request, {
-          events: new EventService(new GroupsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
+          events: new EventService(new EventsRepository(env.DB), new UuidGenerator(), new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
         });
       }
       if (url.pathname === '/api/groups' || url.pathname.startsWith('/api/groups/')) {

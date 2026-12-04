@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
 import { RecipientsRepository } from '../src/adapters/persistence/d1/recipients-repository.ts';
 import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
@@ -48,7 +49,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
   for (const name of ['0001_draws.sql', '0002_accounts_groups.sql', '0003_sessions.sql', '0004_public_auth.sql',
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql']) await applyMigration(db, name);
-  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db);
+  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
   const headers = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'a', 'b', 'c', 'outsider']) {
@@ -60,7 +61,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
   const group = async (id: string) => {
     await groups.create('owner', { id, name: id, createdAtMs: 0 });
     for (const member of ['a', 'b']) await groups.addMember(id, 'owner', member, 0);
-    await groups.createEvent('owner', { id: id + '-event', groupId: id, closureAtMs: null, createdAtMs: 0 });
+    await eventStore.createEvent('owner', { id: id + '-event', groupId: id, closureAtMs: null, createdAtMs: 0 });
     return id + '-event';
   };
   const legacy = await group('legacy');
@@ -93,7 +94,7 @@ test('private recipient HTTP scopes current versions, decrypts retained keys and
       assert.deepEqual(await response.json(), { error: 'Not found' });
     }
     await groups.create('outsider', { id: 'foreign', name: 'Foreign', createdAtMs: 0 });
-    await groups.createEvent('outsider', { id: 'foreign-event', groupId: 'foreign', closureAtMs: null, createdAtMs: 0 });
+    await eventStore.createEvent('outsider', { id: 'foreign-event', groupId: 'foreign', closureAtMs: null, createdAtMs: 0 });
     assert.equal((await read('foreign-event')).status, 404);
   });
 

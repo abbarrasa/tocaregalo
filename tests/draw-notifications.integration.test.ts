@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { DrawNotificationsRepository } from '../src/adapters/persistence/d1/draw-notifications-repository.ts';
 import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
@@ -46,7 +47,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
   for (const name of ['0001_draws.sql', '0002_accounts_groups.sql', '0003_sessions.sql', '0004_public_auth.sql',
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql', '0008_event_creation_order.sql',
     '0009_group_invitations.sql', '0010_event_draw_lifecycle.sql', '0011_scheduled_event_processing.sql']) await applyMigration(db, name);
-  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const store = new DrawNotificationsRepository(db);
+  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db); const store = new DrawNotificationsRepository(db);
   let now = 1000;
   const lifecycle = new EventLifecycleService(new EventLifecycleRepository(db),
     recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), { now: () => now });
@@ -54,7 +55,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
   const create = async (id: string) => {
     await groups.create('owner', { id, name: id, createdAtMs: 0 });
     for (const account of ['a', 'b']) await groups.addMember(id, 'owner', account, 0);
-    await groups.createEvent('owner', { id, groupId: id, closureAtMs: null, createdAtMs: 0 }); return id;
+    await eventStore.createEvent('owner', { id, groupId: id, closureAtMs: null, createdAtMs: 0 }); return id;
   };
   const close = async (id: string) => { assert.equal((await lifecycle.execute('owner', id, true)).kind, 'ok'); };
   const row = (event: string, account = 'owner') => db.prepare(`SELECT status, failed_attempts AS attempts,

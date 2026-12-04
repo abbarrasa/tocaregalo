@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
 import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
 import { EventLifecycleService, type EventLifecycleStore } from '../src/application/event-lifecycle-service.ts';
@@ -40,7 +41,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
   for (const name of ['0001_draws.sql', '0002_accounts_groups.sql', '0003_sessions.sql', '0004_public_auth.sql',
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql']) await applyMigration(db, name);
-  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db);
+  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
   const headers = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'a', 'b', 'c', 'outsider']) {
@@ -50,7 +51,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
   }
   await groups.create('owner', { id: 'group', name: 'Gifts', createdAtMs: 0 });
   await groups.addMember('group', 'owner', 'a', 0); await groups.addMember('group', 'owner', 'b', 0);
-  const createEvent = (id: string, closureAtMs: number | null = null) => groups.createEvent('owner', {
+  const createEvent = (id: string, closureAtMs: number | null = null) => eventStore.createEvent('owner', {
     id, groupId: 'group', closureAtMs, createdAtMs: 0,
   });
   await createEvent('legacy');
@@ -83,7 +84,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
     assert.equal((await state('legacy')).drawId, 'legacy-draw');
     assert.equal((await state('mismatched')).drawId, null);
     assert.equal(await count('mismatched'), 1);
-    assert.equal((await groups.findEventForAccount('legacy', 'owner'))?.createdAtMs, 0);
+    assert.equal((await eventStore.findEventForAccount('legacy', 'owner'))?.createdAtMs, 0);
     assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
     await assert.rejects(db.prepare('UPDATE events SET created_at_ms = 1 WHERE id = ?').bind('legacy').run());
     await assert.rejects(draws.save(await protectDraw({ id: 'replace', eventId: 'legacy', createdAtMs: 20, assignments: legacyAssignments }, legacyKey)));

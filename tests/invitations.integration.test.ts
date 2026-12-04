@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
@@ -52,7 +53,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     await applyMigration(db, name);
   }
   const accounts = new AccountsRepository(db);
-  const groups = new GroupsRepository(db);
+  const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'recipient', 'outsider', 'rollback', 'quota-owner']) {
@@ -62,11 +63,11 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   }
   await groups.create('owner', { id: 'group', name: 'Friends', createdAtMs: 0 });
   await groups.create('quota-owner', { id: 'quota-group', name: 'Quotas', createdAtMs: 0 });
-  await groups.createEvent('owner', { id: 'existing-event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
+  await eventStore.createEvent('owner', { id: 'existing-event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
   const before = await db.prepare('SELECT * FROM group_members ORDER BY group_id, account_id').all();
   await applyMigration(db, '0009_group_invitations.sql');
   assert.deepEqual((await db.prepare('SELECT * FROM group_members ORDER BY group_id, account_id').all()).results, before.results);
-  assert.ok(await groups.findEventForAccount('existing-event', 'owner'));
+  assert.ok(await eventStore.findEventForAccount('existing-event', 'owner'));
   const repository = new InvitationsRepository(db);
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
   const post = (path: string, body: unknown, actor = 'owner', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + path, {
@@ -110,7 +111,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     for (const response of responses) assert.equal(response.headers.get('Set-Cookie'), null);
     assert.ok(await groups.findForAccount('group', 'recipient'));
     assert.equal((await invite('outsider@example.test', 'recipient')).status, 404);
-    assert.ok(await groups.findEventForAccount('existing-event', 'recipient'));
+    assert.ok(await eventStore.findEventForAccount('existing-event', 'recipient'));
     assert.equal((await accounts.findSelf('recipient'))?.emailVerifiedAtMs, null);
     assert.equal((await accept(token)).status, 400);
     assert.equal(await db.prepare('SELECT count(*) AS n FROM group_members WHERE group_id = ? AND account_id = ?').bind('group', 'recipient').first('n'), 1);

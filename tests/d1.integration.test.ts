@@ -6,6 +6,7 @@ import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.t
 import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository, GroupAccessError } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { protectDraw } from './helpers/recipient-protection.ts';
 
 test('D1 binding persists ciphertext, enforces uniqueness and rolls back failed batches', async t => {
@@ -76,7 +77,7 @@ test('accounts, groups and membership checks work against D1 after upgrading exi
   await migrate('0004_public_auth.sql');
   await migrate('0005_email_verification.sql');
   const accounts = new AccountsRepository(db);
-  const groups = new GroupsRepository(db);
+  const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const draws = new DrawRepository(db);
 
   await t.test('account provisioning normalizes emails and rejects duplicates and invalid values', async () => {
@@ -120,12 +121,12 @@ test('accounts, groups and membership checks work against D1 after upgrading exi
     assert.equal(await groups.removeMember('group', 'other', 'member'), false);
     assert.equal(await groups.removeMember('group', 'member', 'third'), false);
     const event = { id: 'event', groupId: 'group', closureAtMs: 1000, createdAtMs: 0 };
-    await assert.rejects(groups.createEvent('member', event), GroupAccessError);
-    await assert.rejects(groups.createEvent('other', event), GroupAccessError);
-    await groups.createEvent('owner', event);
-    assert.deepEqual(await groups.findEventForAccount('event', 'member'), event);
-    assert.equal(await groups.findEventForAccount('event', 'other'), null);
-    assert.equal(await groups.findEventForAccount('legacy-event', 'owner'), null);
+    await assert.rejects(eventStore.createEvent('member', event), GroupAccessError);
+    await assert.rejects(eventStore.createEvent('other', event), GroupAccessError);
+    await eventStore.createEvent('owner', event);
+    assert.deepEqual(await eventStore.findEventForAccount('event', 'member'), event);
+    assert.equal(await eventStore.findEventForAccount('event', 'other'), null);
+    assert.equal(await eventStore.findEventForAccount('legacy-event', 'owner'), null);
     assert.equal(await db.prepare('SELECT count(*) AS n FROM events WHERE id = ?').bind('legacy-event').first('n'), 1);
   });
 
@@ -148,7 +149,7 @@ test('accounts, groups and membership checks work against D1 after upgrading exi
     assert.equal(await groups.removeMember('group', 'owner', 'member'), true);
     assert.equal(await groups.removeMember('group', 'owner', 'member'), false);
     assert.equal(await groups.findForAccount('group', 'member'), null);
-    assert.equal(await groups.findEventForAccount('event', 'member'), null);
+    assert.equal(await eventStore.findEventForAccount('event', 'member'), null);
     assert.equal(await draws.findRecipientForAccount('draw', 'member'), null);
     assert.ok(await draws.findRecipientForAccount('draw', 'owner'));
     // Revoking access preserves the encrypted snapshot for domain deletion policy.

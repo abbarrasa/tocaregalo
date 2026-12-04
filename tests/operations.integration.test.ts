@@ -6,6 +6,7 @@ import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { applyMigration } from './helpers/migrations.ts';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { EventLifecycleService } from '../src/application/event-lifecycle-service.ts';
 import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
 import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
@@ -28,7 +29,7 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   const eventHealth = async () => (await db.prepare(eventsSql).all<Record<string, number | string | null>>()).results;
   const noticeHealth = async () => (await db.prepare(noticesSql).all<Record<string, number | string | null>>()).results;
   assert.deepEqual(await eventHealth(), []); assert.deepEqual(await noticeHealth(), []);
-  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db);
+  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   for (let i = 0; i < 7; i++) await accounts.create({ id: 'a' + i, email: `a${i}@example.test`, displayName: 'Synthetic', createdAtMs: 0 });
   await groups.create('a0', { id: 'full', name: 'Synthetic', createdAtMs: 0 });
   await groups.create('a0', { id: 'small', name: 'Synthetic', createdAtMs: 0 });
@@ -37,7 +38,7 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   const future = Number.MAX_SAFE_INTEGER;
   for (const [id, groupId, closureAtMs] of [
     ['due', 'full', 1], ['retry', 'full', 1], ['future', 'full', future], ['small', 'small', 1], ['closed', 'full', null],
-  ] as const) await groups.createEvent('a0', { id, groupId, closureAtMs, createdAtMs: 0 });
+  ] as const) await eventStore.createEvent('a0', { id, groupId, closureAtMs, createdAtMs: 0 });
   await db.prepare("UPDATE event_processing_jobs SET retry_stage = 2, next_attempt_at_ms = ? WHERE event_id = 'retry'").bind(future).run();
   // Even an early retry timestamp cannot make a future closure runnable.
   await db.prepare("UPDATE event_processing_jobs SET next_attempt_at_ms = 0 WHERE event_id = 'future'").run();

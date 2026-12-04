@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { authObject } from '../src/domain/authentication.ts';
@@ -35,7 +36,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     }
   }
   const accounts = new AccountsRepository(db);
-  const groups = new GroupsRepository(db);
+  const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'member', 'other']) {
@@ -66,7 +67,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     assert.equal(event.closureAtMs, null);
     assert.ok(typeof event.createdAtMs === 'number' && event.createdAtMs >= before && event.createdAtMs <= Date.now());
     assert.equal(response.headers.get('Location'), '/api/events/' + eventId);
-    assert.deepEqual(await groups.findEventForAccount(eventId, 'owner'), event);
+    assert.deepEqual(await eventStore.findEventForAccount(eventId, 'owner'), event);
     const future = Date.now() + 60000;
     const scheduled = await create({ closureAtMs: future });
     assert.equal(scheduled.status, 201);
@@ -145,7 +146,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     await groups.create('owner', { id: 'empty-group', name: 'Empty', createdAtMs: 0 });
     await groups.addMember('listing-group', 'owner', 'member', 1);
     for (let n = 55; n >= 1; n--) {
-      await groups.createEvent('owner', { id: 'list-' + String(n).padStart(2, '0'), groupId: 'listing-group',
+      await eventStore.createEvent('owner', { id: 'list-' + String(n).padStart(2, '0'), groupId: 'listing-group',
         closureAtMs: n % 2 === 0 ? null : 1000, createdAtMs: n === 2 ? 999 : 1000 - n });
     }
     const before = await db.prepare('SELECT * FROM events ORDER BY id').all();
@@ -227,9 +228,9 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     assert.equal(foreign.events.some(e => authObject(e).groupId !== 'group'), false);
     assert.equal(await groups.removeMember('listing-group', 'owner', 'member'), true);
     assert.equal((await list('listing-group', 'member', '?cursor=' + cursorQuery(999, 'list-02'))).status, 404);
-    assert.deepEqual(await groups.listEventsForAccount('empty-group', 'owner', 51, null), []);
-    assert.equal(await groups.listEventsForAccount('empty-group', 'other', 51, null), null);
-    await assert.rejects(groups.listEventsForAccount('listing-group', 'owner', 52, null), RangeError);
+    assert.deepEqual(await eventStore.listEventsForAccount('empty-group', 'owner', 51, null), []);
+    assert.equal(await eventStore.listEventsForAccount('empty-group', 'other', 51, null), null);
+    await assert.rejects(eventStore.listEventsForAccount('listing-group', 'owner', 52, null), RangeError);
   });
 
   await t.test('event list sessions and pagination inputs are enforced without exposing legacy events', async () => {
