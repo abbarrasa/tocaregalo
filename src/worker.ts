@@ -13,7 +13,6 @@ import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/cr
 import { WebCryptoRecoveryTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { WebCryptoOAuthStateSecurity } from './adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts';
 import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
-import { WebCryptoRecipientProtection } from './adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { handleAuthRequest } from './adapters/http/auth-routes.ts';
 import { EmailVerificationService } from './application/email-verification-service.ts';
 import { EmailVerificationsRepository } from './adapters/persistence/d1/email-verifications-repository.ts';
@@ -39,17 +38,11 @@ import { MembersRepository } from './adapters/persistence/d1/members-repository.
 import { handleMemberRequest } from './adapters/http/member-routes.ts';
 import { EventLifecycleService } from './application/event-lifecycle-service.ts';
 import { EventLifecycleRepository } from './adapters/persistence/d1/event-lifecycle-repository.ts';
-import { loadRecipientDecryptionKey, loadRecipientKey, type RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
+import type { RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
 import { handleEventLifecycleRequest } from './adapters/http/event-lifecycle-routes.ts';
 import { RecipientService } from './application/recipient-service.ts';
 import { RecipientsRepository } from './adapters/persistence/d1/recipients-repository.ts';
 import { handleRecipientRequest } from './adapters/http/recipient-routes.ts';
-import { ScheduledEventService } from './application/scheduled-event-service.ts';
-import { EventProcessingRepository } from './adapters/persistence/d1/event-processing-repository.ts';
-import { DrawNotificationService } from './application/draw-notification-service.ts';
-import { DrawNotificationsRepository } from './adapters/persistence/d1/draw-notifications-repository.ts';
-import { DrawNotificationEmailSender } from './adapters/infrastructure/mail/draw-notification-email-sender.ts';
-import { ResendTransport } from './adapters/infrastructure/mail/resend-transport.ts';
 import { GoogleSocialAuth } from './adapters/infrastructure/social-auth/google-social-auth.ts';
 import { SocialAuthService } from './application/social-auth-service.ts';
 import { StartSocialAuthService } from './application/start-social-auth-service.ts';
@@ -64,50 +57,24 @@ import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.
 import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
 import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 import { resolveHttpRoute } from './adapters/http/router.ts';
+import { createMailDelivery, createRecipientProtection, type MailSettings } from './bootstrap/configuration.ts';
+import { runScheduledApplication } from './bootstrap/create-scheduled-application.ts';
 
-export interface Env extends RecipientKeySettings {
+export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
   APP_ORIGIN: string;
   SESSION_TTL_SECONDS: string;
   EMAIL_VERIFICATION_TTL_SECONDS: string;
   PASSWORD_RECOVERY_TTL_SECONDS: string;
-  RESEND_API_KEY?: string;
-  RESEND_FROM_EMAIL?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REDIRECT_URI?: string;
   LOCAL_COUNTRY_PHONE_PREFIX?: string;
-  APP_ENV?: string;
-  RESEND_TEST_MODE?: string | boolean;
-  RESEND_TEST_RECIPIENT_EMAIL?: string;
-}
-
-function createMailDelivery(env: Env): ResendTransport {
-  return new ResendTransport({
-    apiKey: env.RESEND_API_KEY,
-    fromEmail: env.RESEND_FROM_EMAIL,
-    appEnvironment: env.APP_ENV,
-    testMode: env.RESEND_TEST_MODE,
-    testRecipientEmail: env.RESEND_TEST_RECIPIENT_EMAIL,
-  });
-}
-
-function createRecipientProtection(env: Env): WebCryptoRecipientProtection {
-  return new WebCryptoRecipientProtection(
-    () => loadRecipientKey(env),
-    id => loadRecipientDecryptionKey(env, id),
-  );
 }
 
 export default {
   async scheduled(_controller, env) {
-    const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator(), new SystemClock());
-    const report = await new ScheduledEventService(new EventProcessingRepository(env.DB), lifecycle, new SystemClock()).run();
-    // Aggregate counts only: never log recipients, tokens, keys or raw database errors.
-    console.info('Scheduled event processing', JSON.stringify(report));
-    const notifications = await new DrawNotificationService(new DrawNotificationsRepository(env.DB),
-      new DrawNotificationEmailSender(createMailDelivery(env)), new UuidGenerator(), new SystemClock()).run();
-    console.info('Draw notification processing', JSON.stringify(notifications));
+    await runScheduledApplication(env);
   },
   async fetch(request, env, context) {
     const route = resolveHttpRoute(request);
