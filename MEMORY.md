@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved profile body parsing behind `src/adapters/http/validation/profile.ts`, delegating to domain rules and preserving field errors and optional-field behavior. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit extracted Google OAuth callback query classification into `src/adapters/http/validation/social-auth.ts`, preserving provider-error precedence and first-value behavior for repeated state/code parameters. Never deploy or run persistent/remote migrations for this refactor.

@@ -4,6 +4,7 @@ import { applicationOrigin } from './security/application-origin.ts';
 import { sessionCookie } from './session-cookie.ts';
 import { SocialAccountAdoptionError } from '../../application/errors/social-auth-errors.ts';
 import { strictNoStoreJson as json } from './presenters/json-response.ts';
+import { socialCallbackQueryInput } from './validation/social-auth.ts';
 
 interface SocialAuthDependencies {
   startSocialAuth: StartSocialAuthService;
@@ -51,19 +52,18 @@ export async function handleSocialAuthRequest(request: Request, dependencies: So
   }
   if (url.pathname === '/api/auth/google/callback') {
     if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
-    if (url.searchParams.has('error')) return new Response(null, {
+    const callback = socialCallbackQueryInput(url.searchParams);
+    if (callback.kind === 'provider-error') return new Response(null, {
       status: 302,
       headers: { Location: origin + '/#login', 'Set-Cookie': expiredOAuthStateCookie(), 'Cache-Control': 'no-store' },
     });
-    const state = url.searchParams.get('state');
-    const code = url.searchParams.get('code');
-    if (!state || !code) return json({ error: 'Invalid social authentication request' }, 400,
+    if (callback.kind === 'invalid') return json({ error: 'Invalid social authentication request' }, 400,
       { 'Set-Cookie': expiredOAuthStateCookie() });
     const browserBinding = readOAuthStateCookie(request.headers.get('Cookie'));
     let result;
     try {
       result = await dependencies.completeSocialAuth.execute({
-        state, browserBinding, code, sessionTtlSeconds: dependencies.sessionTtlSeconds,
+        state: callback.state, browserBinding, code: callback.code, sessionTtlSeconds: dependencies.sessionTtlSeconds,
       });
     } catch (error) {
       if (error instanceof SocialAccountAdoptionError) return new Response(null, {
