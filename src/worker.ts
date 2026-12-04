@@ -4,16 +4,13 @@ import { CurrentAccountService } from './application/current-account-service.ts'
 import { AccountsRepository } from './adapters/persistence/d1/accounts-repository.ts';
 import { SessionsRepository } from './adapters/persistence/d1/sessions-repository.ts';
 import { handleSessionRequest } from './adapters/http/session-routes.ts';
-import { AuthenticationService } from './application/authentication-service.ts';
 import { AuthRateLimiter } from './application/auth-rate-limiter.ts';
-import { CredentialsRepository } from './adapters/persistence/d1/credentials-repository.ts';
 import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { WebCryptoRecoveryTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { WebCryptoOAuthStateSecurity } from './adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts';
 import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
-import { handleAuthRequest } from './adapters/http/auth-routes.ts';
 import { EmailVerificationService } from './application/email-verification-service.ts';
 import { EmailVerificationsRepository } from './adapters/persistence/d1/email-verifications-repository.ts';
 import { VerificationEmailSender } from './adapters/infrastructure/mail/verification-email-sender.ts';
@@ -59,6 +56,7 @@ import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web
 import { resolveHttpRoute } from './adapters/http/router.ts';
 import { createMailDelivery, createRecipientProtection, type MailSettings } from './bootstrap/configuration.ts';
 import { runScheduledApplication } from './bootstrap/create-scheduled-application.ts';
+import { handleAuthenticationHttp } from './bootstrap/authentication-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -154,14 +152,7 @@ export default {
         });
       }
       if (route === 'authentication') {
-        return await handleAuthRequest(request, {
-          authentication: new AuthenticationService(new CredentialsRepository(env.DB), new Argon2PasswordHasher(),
-            sessions, new UuidGenerator(), new SystemClock()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
-          applicationOrigin: env.APP_ORIGIN,
-          sessionTtlSeconds: env.SESSION_TTL_SECONDS,
-          localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,
-        });
+        return await handleAuthenticationHttp(request, env, sessions);
       }
       if (route === 'profile') {
         const accounts = new AccountsRepository(env.DB);

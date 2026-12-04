@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved scheduled event/notification composition into `src/bootstrap/create-scheduled-application.ts` and shared mail/key adapter construction into `bootstrap/configuration.ts`; Worker scheduled integration and aggregate logs remain unchanged. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved registration/login dependency assembly into `src/bootstrap/authentication-http.ts`; the Worker keeps its shared session instance and delegates that route. Existing auth behavior/integration contracts are unchanged. Never deploy or run persistent/remote migrations for this refactor.
