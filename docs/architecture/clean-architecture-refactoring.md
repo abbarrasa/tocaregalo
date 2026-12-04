@@ -255,7 +255,7 @@ Services remain in `src/application/`. Extract their contracts into `src/applica
 | `draw-notification-service.ts` | `DrawNotificationStore` → `draw-notification-store.ts`; sender → `message-senders.ts` |
 | `mail-delivery.ts` | Move contract and message to `ports/outgoing/mail-delivery.ts`; error → `errors/delivery-errors.ts` |
 
-Move `Account`, currently declared in persistence, and shared account models to `src/application/models/account.ts`. The new `account-store.ts` declares the reads required by the current-account use case. Session handlers stop depending on persistence types or direct persistence reads and invoke the incoming `incoming/sessions.ts` contract.
+`Account` and shared account models live in `src/application/models/account.ts`. `account-store.ts` defines the current-account read required by `CurrentAccountService`. Session HTTP handlers now depend on incoming session/current-account contracts and no longer import persistence types; D1 lookup remains behind `AccountsRepository`.
 
 Declare key-unavailability, account-conflict, and delivery errors in application, without HTTP status codes or provider details. The HTTP adapter maps these errors to the existing public contract, including `{ code, fields }` and Spanish messages. Unknown SQL errors propagate: do not indiscriminately convert them into uniqueness conflicts.
 

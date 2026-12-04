@@ -1,5 +1,6 @@
 import type { D1Database, ExportedHandler } from '@cloudflare/workers-types';
 import { SessionService } from './application/session-service.ts';
+import { CurrentAccountService } from './application/current-account-service.ts';
 import { AccountsRepository } from './adapters/persistence/d1/accounts-repository.ts';
 import { SessionsRepository } from './adapters/persistence/d1/sessions-repository.ts';
 import { handleSessionRequest } from './adapters/http/session-routes.ts';
@@ -203,7 +204,7 @@ export default {
       }
       return await handleSessionRequest(request, {
         sessions,
-        accounts: new AccountsRepository(env.DB),
+        accounts: new CurrentAccountService(new AccountsRepository(env.DB)),
         applicationOrigin: env.APP_ORIGIN,
       });
     } catch (error) {

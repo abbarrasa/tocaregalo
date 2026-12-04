@@ -1,12 +1,12 @@
-import type { SessionService } from '../../application/session-service.ts';
-import type { Account } from '../persistence/d1/accounts-repository.ts';
+import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
+import type { CurrentAccountReader } from '../../application/ports/incoming/current-account.ts';
 import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { expiredSessionCookie, readSessionCookie } from './session-cookie.ts';
 import { applicationOrigin } from './application-origin.ts';
 
 interface SessionRouteDependencies {
-  sessions: SessionService;
-  accounts: { findSelf(accountId: string): Promise<Account | null> };
+  sessions: SessionActions;
+  accounts: CurrentAccountReader;
   applicationOrigin: string;
 }
 

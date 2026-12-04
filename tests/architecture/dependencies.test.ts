@@ -46,6 +46,14 @@ test('social callback use case uses injected state, provider and clock contracts
   assert.match(source, /Clock/);
 });
 
+test('HTTP adapters do not import concrete persistence or infrastructure adapters', () => {
+  const http = files('src/adapters/http');
+  const violations = http.flatMap(path => imports(path).filter(specifier =>
+    /(?:^|\/)(?:persistence|infrastructure)(?:\/|$)/.test(specifier))
+    .map(specifier => `${path}: ${specifier}`));
+  assert.deepEqual(violations, []);
+});
+
 test('email verification domain policy does not use platform cryptography', () => {
   const source = readFileSync('src/domain/email-verification.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);

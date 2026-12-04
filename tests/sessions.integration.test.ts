@@ -3,6 +3,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { SessionService } from '../src/application/session-service.ts';
+import { CurrentAccountService } from '../src/application/current-account-service.ts';
 import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
 import { handleSessionRequest } from '../src/adapters/http/session-routes.ts';
@@ -34,7 +35,7 @@ test('persistent sessions enforce identity, expiration, revocation and HTTP prot
   const store = new SessionsRepository(db);
   const sessions = new SessionService(store, { now: () => now });
   const origin = 'https://app.example.test';
-  const dependencies = { sessions, accounts, applicationOrigin: origin };
+  const dependencies = { sessions, accounts: new CurrentAccountService(accounts), applicationOrigin: origin };
   const cookie = (token: string) => `${sessionCookieName}=${token}`;
   const request = (path: string, init?: RequestInit) => handleSessionRequest(new Request(origin + path, init), dependencies);
 

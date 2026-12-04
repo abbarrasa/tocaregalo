@@ -3,11 +3,12 @@ import { requireId, requireTimestamp } from '../domain/validation.ts';
 import type { Session } from './models/session.ts';
 import type { SessionStore } from './ports/outgoing/session-store.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { SessionActions } from './ports/incoming/sessions.ts';
 
 export type { Session } from './models/session.ts';
 export type { SessionStore } from './ports/outgoing/session-store.ts';
 
-export class SessionService {
+export class SessionService implements SessionActions {
   private readonly store: SessionStore;
   private readonly clock: Clock;
   constructor(store: SessionStore, clock: Clock) {

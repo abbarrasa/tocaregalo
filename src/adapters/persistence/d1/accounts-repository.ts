@@ -4,13 +4,14 @@ import { normalizeEmail, AuthInputError } from '../../../domain/authentication.t
 import type { ProfileUpdate } from '../../../domain/authentication.ts';
 import { ProfileConflictError } from '../../../application/errors/authentication-errors.ts';
 import type { ProfileStore } from '../../../application/ports/outgoing/profile-store.ts';
+import type { AccountStore } from '../../../application/ports/outgoing/account-store.ts';
 import type { ProfileAccount } from '../../../application/models/account.ts';
 
 import type { Account as AccountModel } from '../../../application/models/account.ts';
 export type { Account } from '../../../application/models/account.ts';
 
 // Provisioning only. Creating an account does not verify its email or authenticate it.
-export class AccountsRepository implements ProfileStore {
+export class AccountsRepository implements ProfileStore, AccountStore {
   private readonly db: PersistenceDatabase;
   constructor(db: PersistenceDatabase) { this.db = db; }
 
