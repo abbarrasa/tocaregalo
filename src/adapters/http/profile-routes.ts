@@ -1,9 +1,9 @@
 import { AuthInputError, profileUpdateInput } from '../../domain/authentication.ts';
-import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { ProfilePasswordError, ProfileConflictError, type ProfileService } from '../../application/profile-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { readSessionCookie, expiredSessionCookie } from './session-cookie.ts';
 
 export interface ProfileRouteDependencies {
@@ -24,8 +24,8 @@ export async function handleProfileRequest(request: Request, dependencies: Profi
   const token = readSessionCookie(request.headers.get('Cookie'));
   const session = await dependencies.sessions.authenticate(token);
   if (!session || !token) return json({ error: 'Unauthorized' }, 401);
-  if (request.headers.get('Origin') !== origin
-    || !equalCsrfTokens(request.headers.get('X-CSRF-Token') ?? '', await sessionCsrfToken(token))) {
+  if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
+    || !await hasValidSessionCsrf(request, token)) {
     return json({ error: 'Forbidden' }, 403);
   }
   try {

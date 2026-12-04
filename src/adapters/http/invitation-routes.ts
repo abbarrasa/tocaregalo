@@ -3,8 +3,8 @@ import type { InvitationManagementService } from '../../application/invitation-m
 import type { SessionService } from '../../application/session-service.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { isInvitationToken } from '../../domain/invitations.ts';
-import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { invitationEmailInput, invitationPageInput } from './validation/invitations.ts';
@@ -38,8 +38,8 @@ export async function handleInvitationRequest(request: Request, dependencies: In
   if (request.method !== 'GET') {
     const origin = applicationOrigin(dependencies.applicationOrigin);
     if (!origin) return json({ error: 'Invitations unavailable' }, 503);
-    if (request.headers.get('Origin') !== origin
-      || !equalCsrfTokens(request.headers.get('X-CSRF-Token') ?? '', await sessionCsrfToken(token))) {
+    if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
+      || !await hasValidSessionCsrf(request, token)) {
       return json({ error: 'Forbidden' }, 403);
     }
   }

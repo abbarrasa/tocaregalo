@@ -2,8 +2,8 @@ import type { EventService } from '../../application/event-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { EventInputError } from '../../domain/events.ts';
 import { GroupAccessError } from '../../domain/groups.ts';
-import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { eventCreationInput, eventPageInput } from './validation/events.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
@@ -45,8 +45,8 @@ export async function handleEventRequest(request: Request, dependencies: EventDe
     if (collection && request.method === 'POST') {
       const origin = applicationOrigin(dependencies.applicationOrigin);
       if (!origin) return json({ error: 'Event creation unavailable' }, 503);
-      if (request.headers.get('Origin') !== origin
-        || !equalCsrfTokens(request.headers.get('X-CSRF-Token') ?? '', await sessionCsrfToken(token))) {
+      if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
+        || !await hasValidSessionCsrf(request, token)) {
         return json({ error: 'Forbidden' }, 403);
       }
       const groupId = decodedId(collection[1]);

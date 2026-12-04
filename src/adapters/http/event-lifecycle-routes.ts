@@ -1,8 +1,8 @@
 import type { EventLifecycleService } from '../../application/event-lifecycle-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
-import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
 
@@ -36,8 +36,8 @@ export async function handleEventLifecycleRequest(request: Request, dependencies
   }
   const origin = applicationOrigin(dependencies.applicationOrigin);
   if (!origin) return json({ error: 'Event operation unavailable' }, 503);
-  if (request.headers.get('Origin') !== origin
-    || !equalCsrfTokens(request.headers.get('X-CSRF-Token') ?? '', await sessionCsrfToken(token))) {
+  if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
+    || !await hasValidSessionCsrf(request, token)) {
     return json({ error: 'Forbidden' }, 403);
   }
   try {

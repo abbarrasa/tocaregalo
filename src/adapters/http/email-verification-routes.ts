@@ -3,8 +3,8 @@ import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
 import { VerificationDeliveryError, type EmailVerificationService } from '../../application/email-verification-service.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { isEmailVerificationToken } from '../../domain/email-verification.ts';
-import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { authObject } from './validation/json-object.ts';
@@ -31,8 +31,8 @@ export async function handleEmailVerificationRequest(request: Request, dependenc
   if (isRequest && (!session || !token)) return json({ error: 'Unauthorized' }, 401);
   const origin = applicationOrigin(dependencies.applicationOrigin);
   if (!origin) return json({ error: 'Verification unavailable' }, 503);
-  if (request.headers.get('Origin') !== origin) return json({ error: 'Forbidden' }, 403);
-  if (isRequest && token && !equalCsrfTokens(request.headers.get('X-CSRF-Token') ?? '', await sessionCsrfToken(token))) {
+  if (!hasTrustedOrigin(request, dependencies.applicationOrigin)) return json({ error: 'Forbidden' }, 403);
+  if (isRequest && token && !await hasValidSessionCsrf(request, token)) {
     return json({ error: 'Forbidden' }, 403);
   }
   try {

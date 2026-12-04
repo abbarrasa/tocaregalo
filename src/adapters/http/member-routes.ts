@@ -1,8 +1,8 @@
 import { MemberRedrawPending, type MemberService } from '../../application/member-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { MemberInputError } from '../../domain/members.ts';
-import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { memberPageInput } from './validation/members.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
@@ -48,8 +48,8 @@ export async function handleMemberRequest(request: Request, dependencies: Member
     }
     const origin = applicationOrigin(dependencies.applicationOrigin);
     if (!origin) return json({ error: 'Member removal unavailable' }, 503);
-    if (request.headers.get('Origin') !== origin
-      || !equalCsrfTokens(request.headers.get('X-CSRF-Token') ?? '', await sessionCsrfToken(token))) {
+    if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
+      || !await hasValidSessionCsrf(request, token)) {
       return json({ error: 'Forbidden' }, 403);
     }
     const result = await dependencies.members.remove(session.accountId, groupId, decodedId(route[2]));

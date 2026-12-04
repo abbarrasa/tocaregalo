@@ -1,8 +1,9 @@
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import type { CurrentAccountReader } from '../../application/ports/incoming/current-account.ts';
-import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
+import { sessionCsrfToken } from '../../domain/session.ts';
 import { expiredSessionCookie, readSessionCookie } from './session-cookie.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
 
 interface SessionRouteDependencies {
   sessions: SessionActions;
@@ -34,8 +35,8 @@ export async function handleSessionRequest(request: Request, dependencies: Sessi
   // Explicit trusted origin plus a session-bound token: SameSite alone is insufficient.
   const allowedOrigin = applicationOrigin(dependencies.applicationOrigin);
   if (!allowedOrigin) return json({ error: 'Session origin unavailable' }, 503);
-  if (request.headers.get('Origin') !== allowedOrigin
-    || !equalCsrfTokens(request.headers.get('X-CSRF-Token') ?? '', await sessionCsrfToken(token))) {
+  if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
+    || !await hasValidSessionCsrf(request, token)) {
     return json({ error: 'Forbidden' }, 403);
   }
   await dependencies.sessions.revoke(token);

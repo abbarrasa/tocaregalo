@@ -1,7 +1,7 @@
 import { AuthInputError, loginInput, registrationInput } from '../../domain/authentication.ts';
 import { RegistrationConflictError, type AuthenticationService } from '../../application/authentication-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { sessionCookie } from './session-cookie.ts';
 
@@ -24,7 +24,7 @@ export async function handleAuthRequest(request: Request, dependencies: AuthRout
   if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
   const origin = applicationOrigin(dependencies.applicationOrigin);
   if (!origin) return json({ error: 'Authentication unavailable' }, 503);
-  if (request.headers.get('Origin') !== origin) return json({ error: 'Forbidden' }, 403);
+  if (!hasTrustedOrigin(request, dependencies.applicationOrigin)) return json({ error: 'Forbidden' }, 403);
   try {
     const body = await readAuthBody(request);
     const operation = path === '/api/register' ? 'register' : 'login';

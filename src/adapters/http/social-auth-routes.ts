@@ -1,6 +1,6 @@
 import { CompleteSocialAuthService } from '../../application/complete-social-auth-service.ts';
 import { StartSocialAuthService } from '../../application/start-social-auth-service.ts';
-import { applicationOrigin } from './application-origin.ts';
+import { applicationOrigin } from './security/application-origin.ts';
 import { sessionCookie } from './session-cookie.ts';
 import { SocialAccountAdoptionError } from '../../application/errors/social-auth-errors.ts';
 
