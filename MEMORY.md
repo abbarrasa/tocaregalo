@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved profile route composition to `src/bootstrap/profile-http.ts`; Worker passes the existing session service and profile handling retains account persistence, Argon2, and clock dependencies. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved password recovery route composition to `src/bootstrap/password-recovery-http.ts`; Worker supplies the existing `waitUntil` callback so request delivery remains deferred. Never deploy or run persistent/remote migrations for this refactor.

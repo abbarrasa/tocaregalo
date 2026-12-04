@@ -3,17 +3,11 @@ import { SessionService } from './application/session-service.ts';
 import { SessionsRepository } from './adapters/persistence/d1/sessions-repository.ts';
 import { AuthRateLimiter } from './application/auth-rate-limiter.ts';
 import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
-import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
-import { WebCryptoRecoveryTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
 import { EmailVerificationService } from './application/email-verification-service.ts';
 import { EmailVerificationsRepository } from './adapters/persistence/d1/email-verifications-repository.ts';
 import { VerificationEmailSender } from './adapters/infrastructure/mail/verification-email-sender.ts';
 import { handleEmailVerificationRequest } from './adapters/http/email-verification-routes.ts';
-import { PasswordRecoveryService } from './application/password-recovery-service.ts';
-import { PasswordRecoveriesRepository } from './adapters/persistence/d1/password-recoveries-repository.ts';
-import { RecoveryEmailSender } from './adapters/infrastructure/mail/recovery-email-sender.ts';
-import { handlePasswordRecoveryRequest } from './adapters/http/password-recovery-routes.ts';
 import { handleInvitationHttp } from './bootstrap/invitation-http.ts';
 import type { RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
 import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.ts';
@@ -29,6 +23,7 @@ import { handleRecipientHttp } from './bootstrap/recipient-http.ts';
 import { handleEventLifecycleHttp, handleMemberHttp } from './bootstrap/event-lifecycle-http.ts';
 import { handleEventHttp, handleGroupHttp } from './bootstrap/group-event-http.ts';
 import { handleProfileHttp } from './bootstrap/profile-http.ts';
+import { handlePasswordRecoveryHttp } from './bootstrap/password-recovery-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -75,14 +70,7 @@ export default {
         return await handleGroupHttp(request, env, sessions);
       }
       if (route === 'password-recovery') {
-        return await handlePasswordRecoveryRequest(request, {
-          recovery: new PasswordRecoveryService(new PasswordRecoveriesRepository(env.DB), new Argon2PasswordHasher(),
-            new RecoveryEmailSender(createMailDelivery(env)), new WebCryptoRecoveryTokenSecurity(), new SystemClock()),
-          limiter: new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher(), new SystemClock()),
-          applicationOrigin: env.APP_ORIGIN, tokenTtlSeconds: env.PASSWORD_RECOVERY_TTL_SECONDS,
-          localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX,
-          schedule: work => context.waitUntil(work),
-        });
+        return await handlePasswordRecoveryHttp(request, env, work => context.waitUntil(work));
       }
       if (route === 'email-verification') {
         return await handleEmailVerificationRequest(request, {
