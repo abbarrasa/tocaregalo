@@ -1,4 +1,5 @@
-import { MemberRedrawPending, type MemberService } from '../../application/member-service.ts';
+import { MemberRedrawPending } from '../../application/errors/member-errors.ts';
+import type { MemberActions } from '../../application/ports/incoming/members.ts';
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { MemberInputError } from '../../domain/members.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
@@ -10,7 +11,7 @@ import { noStoreJson as json } from './presenters/json-response.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
 interface MemberDependencies {
-  members: MemberService;
+  members: MemberActions;
   sessions: SessionActions;
   applicationOrigin: string;
 }

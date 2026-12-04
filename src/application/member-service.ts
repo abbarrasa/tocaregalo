@@ -3,18 +3,14 @@ import type { PageInput } from '../domain/pagination.ts';
 import { requireTimestamp } from '../domain/validation.ts';
 import type { MemberStore } from './ports/outgoing/member-store.ts';
 import type { EventRedraws } from './ports/incoming/events.ts';
+import type { MemberActions } from './ports/incoming/members.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import { MemberRedrawPending } from './errors/member-errors.ts';
 
 export type { MemberStore } from './ports/outgoing/member-store.ts';
 export type { EventRedraws as MemberRedraws } from './ports/incoming/events.ts';
 
-export class MemberRedrawPending extends Error {
-  constructor(cause: unknown) {
-    super('Membership removed; event redraw pending.', { cause }); this.name = 'MemberRedrawPending';
-  }
-}
-
-export class MemberService {
+export class MemberService implements MemberActions {
   private readonly store: MemberStore;
   private readonly clock: Clock;
   private readonly redraws: EventRedraws;
