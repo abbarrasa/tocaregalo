@@ -3,10 +3,11 @@ import { requireTimestamp } from '../domain/validation.ts';
 import type { EventStore } from './ports/outgoing/event-store.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { EventActions } from './ports/incoming/group-events.ts';
 
 export type { EventStore } from './ports/outgoing/event-store.ts';
 
-export class EventService {
+export class EventService implements EventActions {
   private readonly store: EventStore;
   private readonly ids: IdGenerator;
   private readonly clock: Clock;

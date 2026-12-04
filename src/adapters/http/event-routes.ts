@@ -1,4 +1,4 @@
-import type { EventService } from '../../application/event-service.ts';
+import type { EventActions } from '../../application/ports/incoming/group-events.ts';
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { EventInputError } from '../../domain/events.ts';
 import { GroupAccessError } from '../../domain/groups.ts';
@@ -12,7 +12,7 @@ import { hasDuplicatePaginationParameter } from './validation/query-parameters.t
 import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface EventDependencies {
-  events: EventService;
+  events: EventActions;
   sessions: SessionActions;
   applicationOrigin: string;
 }

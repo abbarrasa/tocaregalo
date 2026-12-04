@@ -189,6 +189,15 @@ test('verification and recovery HTTP handlers depend on incoming application por
   assert.match(recovery, /PasswordRecoveryActions/);
 });
 
+test('group and event HTTP handlers depend on incoming application ports', () => {
+  const groups = readFileSync('src/adapters/http/group-routes.ts', 'utf8');
+  const events = readFileSync('src/adapters/http/event-routes.ts', 'utf8');
+  assert.doesNotMatch(groups, /application\/group-service\.ts/);
+  assert.doesNotMatch(events, /application\/event-service\.ts/);
+  assert.match(groups, /GroupActions/);
+  assert.match(events, /EventActions/);
+});
+
 test('HTTP handlers use the incoming session contract instead of SessionService', () => {
   const http = files('src/adapters/http');
   const violations = http.filter(path => imports(path).some(specifier =>

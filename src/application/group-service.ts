@@ -3,10 +3,11 @@ import { normalizedName } from '../domain/validation.ts';
 import type { GroupStore } from './ports/outgoing/group-store.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import type { GroupActions } from './ports/incoming/group-events.ts';
 
 export type { GroupStore } from './ports/outgoing/group-store.ts';
 
-export class GroupService {
+export class GroupService implements GroupActions {
   private readonly store: GroupStore;
   private readonly clock: Clock;
   private readonly ids: IdGenerator;

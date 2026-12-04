@@ -1,4 +1,4 @@
-import type { GroupService } from '../../application/group-service.ts';
+import type { GroupActions } from '../../application/ports/incoming/group-events.ts';
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { GroupInputError } from '../../domain/groups.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
@@ -11,7 +11,7 @@ import { hasDuplicatePaginationParameter } from './validation/query-parameters.t
 import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface GroupDependencies {
-  groups: GroupService;
+  groups: GroupActions;
   sessions: SessionActions;
   applicationOrigin: string;
 }
