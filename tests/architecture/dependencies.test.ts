@@ -180,6 +180,15 @@ test('authentication and profile HTTP handlers depend on incoming application po
   assert.match(profile, /SessionActions/);
 });
 
+test('verification and recovery HTTP handlers depend on incoming application ports', () => {
+  const verification = readFileSync('src/adapters/http/email-verification-routes.ts', 'utf8');
+  const recovery = readFileSync('src/adapters/http/password-recovery-routes.ts', 'utf8');
+  assert.doesNotMatch(verification, /application\/email-verification-service\.ts/);
+  assert.doesNotMatch(recovery, /application\/password-recovery-service\.ts/);
+  assert.match(verification, /EmailVerificationActions/);
+  assert.match(recovery, /PasswordRecoveryActions/);
+});
+
 test('HTTP handlers use the incoming session contract instead of SessionService', () => {
   const http = files('src/adapters/http');
   const violations = http.filter(path => imports(path).some(specifier =>

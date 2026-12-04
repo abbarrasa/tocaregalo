@@ -1,6 +1,7 @@
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import type { AuthenticationRateLimit } from '../../application/ports/incoming/authentication.ts';
-import { VerificationDeliveryError, type EmailVerificationService } from '../../application/email-verification-service.ts';
+import { VerificationDeliveryError } from '../../application/errors/verification-errors.ts';
+import type { EmailVerificationActions } from '../../application/ports/incoming/email-verification.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
@@ -11,7 +12,7 @@ import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface VerificationRouteDependencies {
   sessions: SessionActions;
-  verification: EmailVerificationService;
+  verification: EmailVerificationActions;
   limiter: AuthenticationRateLimit;
   applicationOrigin: string;
   tokenTtlSeconds: string;

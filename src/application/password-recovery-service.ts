@@ -6,11 +6,12 @@ import type { PasswordRecoveryStore } from './ports/outgoing/recovery-store.ts';
 import type { RecoverySender } from './ports/outgoing/message-senders.ts';
 import type { RecoveryTokenSecurity } from './ports/outgoing/recovery-token-security.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { PasswordRecoveryActions } from './ports/incoming/password-recovery.ts';
 
 export type { PasswordRecoveryStore } from './ports/outgoing/recovery-store.ts';
 export type { RecoverySender } from './ports/outgoing/message-senders.ts';
 
-export class PasswordRecoveryService {
+export class PasswordRecoveryService implements PasswordRecoveryActions {
   private readonly store: PasswordRecoveryStore;
   private readonly passwords: PasswordHasher;
   private readonly sender: RecoverySender;

@@ -4,12 +4,13 @@ import type { EmailVerificationStore } from './ports/outgoing/email-verification
 import type { VerificationSender } from './ports/outgoing/verification-sender.ts';
 import type { VerificationTokenSecurity } from './ports/outgoing/verification-token-security.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { EmailVerificationActions } from './ports/incoming/email-verification.ts';
 
 export { VerificationDeliveryError } from './errors/verification-errors.ts';
 export type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
 export type { VerificationMessage, VerificationSender } from './ports/outgoing/verification-sender.ts';
 
-export class EmailVerificationService {
+export class EmailVerificationService implements EmailVerificationActions {
   private readonly store: EmailVerificationStore;
   private readonly sender: VerificationSender;
   private readonly tokens: VerificationTokenSecurity;
