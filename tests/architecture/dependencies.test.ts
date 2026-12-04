@@ -29,6 +29,13 @@ test('domain and application do not expose Web Crypto key types', () => {
   assert.deepEqual(violations, []);
 });
 
+test('social HTTP adapter depends on application ports instead of concrete infrastructure or persistence', () => {
+  const source = readFileSync('src/adapters/http/social-auth-routes.ts', 'utf8');
+  assert.doesNotMatch(source, /(?:infrastructure|persistence)/);
+  assert.match(source, /OAuthStateStore/);
+  assert.match(source, /SocialProvider/);
+});
+
 test('email verification domain policy does not use platform cryptography', () => {
   const source = readFileSync('src/domain/email-verification.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);

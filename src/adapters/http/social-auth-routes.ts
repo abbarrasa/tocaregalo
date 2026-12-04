@@ -1,14 +1,14 @@
-import { GoogleSocialAuth } from '../infrastructure/social-auth/google-social-auth.ts';
 import { sha256Base64Url, SocialAuthError } from '../../domain/social-auth.ts';
 import { SocialAuthService } from '../../application/social-auth-service.ts';
-import { OAuthStatesRepository } from '../persistence/d1/oauth-states-repository.ts';
+import type { OAuthStateStore } from '../../application/ports/outgoing/oauth-state-store.ts';
+import type { SocialProvider } from '../../application/ports/outgoing/social-provider.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { sessionCookie } from './session-cookie.ts';
 import { SocialAccountAdoptionError } from '../../application/social-auth-service.ts';
 
 interface SocialAuthDependencies {
-  google: GoogleSocialAuth;
-  oauthStates: OAuthStatesRepository;
+  google: SocialProvider;
+  oauthStates: OAuthStateStore;
   socialAuth: SocialAuthService;
   applicationOrigin: string;
   sessionTtlSeconds: string;

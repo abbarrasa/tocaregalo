@@ -1,4 +1,5 @@
 import { base64Url, sha256Base64Url, SocialAuthError, type SocialIdentity } from '../../../domain/social-auth.ts';
+import type { SocialProvider } from '../../../application/ports/outgoing/social-provider.ts';
 
 export interface GoogleSettings {
   GOOGLE_CLIENT_ID?: string;
@@ -23,7 +24,7 @@ function decodeJsonPart(part: string): Record<string, unknown> {
   }
 }
 
-export class GoogleSocialAuth {
+export class GoogleSocialAuth implements SocialProvider {
   private readonly issuer = 'https://accounts.google.com';
   private readonly authorizationEndpoint = 'https://accounts.google.com/o/oauth2/v2/auth';
   private readonly tokenEndpoint = 'https://oauth2.googleapis.com/token';

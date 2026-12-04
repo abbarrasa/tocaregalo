@@ -1,6 +1,7 @@
 import type { PersistenceDatabase } from './d1.ts';
+import type { OAuthStateStore } from '../../../application/ports/outgoing/oauth-state-store.ts';
 
-export class OAuthStatesRepository {
+export class OAuthStatesRepository implements OAuthStateStore {
   private readonly db: PersistenceDatabase;
   constructor(db: PersistenceDatabase) { this.db = db; }
 
