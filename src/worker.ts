@@ -7,7 +7,6 @@ import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-
 import { Argon2PasswordHasher } from './adapters/infrastructure/crypto/argon2-password-hasher.ts';
 import { WebCryptoVerificationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
 import { WebCryptoRecoveryTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
-import { secureRandomIndex } from './adapters/infrastructure/crypto/secure-random-index.ts';
 import { EmailVerificationService } from './application/email-verification-service.ts';
 import { EmailVerificationsRepository } from './adapters/persistence/d1/email-verifications-repository.ts';
 import { VerificationEmailSender } from './adapters/infrastructure/mail/verification-email-sender.ts';
@@ -27,13 +26,7 @@ import { InvitationsRepository } from './adapters/persistence/d1/invitations-rep
 import { InvitationEmailSender } from './adapters/infrastructure/mail/invitation-email-sender.ts';
 import { handleInvitationRequest } from './adapters/http/invitation-routes.ts';
 import { InvitationManagementService } from './application/invitation-management-service.ts';
-import { MemberService } from './application/member-service.ts';
-import { MembersRepository } from './adapters/persistence/d1/members-repository.ts';
-import { handleMemberRequest } from './adapters/http/member-routes.ts';
-import { EventLifecycleService } from './application/event-lifecycle-service.ts';
-import { EventLifecycleRepository } from './adapters/persistence/d1/event-lifecycle-repository.ts';
 import type { RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
-import { handleEventLifecycleRequest } from './adapters/http/event-lifecycle-routes.ts';
 import { ProfileService } from './application/profile-service.ts';
 import { handleProfileRequest } from './adapters/http/profile-routes.ts';
 import { WebCryptoInvitationTokenSecurity } from './adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
@@ -41,12 +34,13 @@ import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.
 import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
 import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 import { resolveHttpRoute } from './adapters/http/router.ts';
-import { createMailDelivery, createRecipientProtection, type MailSettings } from './bootstrap/configuration.ts';
+import { createMailDelivery, type MailSettings } from './bootstrap/configuration.ts';
 import { runScheduledApplication } from './bootstrap/create-scheduled-application.ts';
 import { handleAuthenticationHttp } from './bootstrap/authentication-http.ts';
 import { handleSessionHttp } from './bootstrap/session-http.ts';
 import { handleSocialAuthHttp } from './bootstrap/social-auth-http.ts';
 import { handleRecipientHttp } from './bootstrap/recipient-http.ts';
+import { handleEventLifecycleHttp, handleMemberHttp } from './bootstrap/event-lifecycle-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -74,14 +68,11 @@ export default {
       if (route === 'recipient') {
         return await handleRecipientHttp(request, env, sessions);
       }
-      const lifecycle = new EventLifecycleService(new EventLifecycleRepository(env.DB), createRecipientProtection(env), secureRandomIndex, new UuidGenerator(), new SystemClock());
       if (route === 'event-lifecycle') {
-        return await handleEventLifecycleRequest(request, { lifecycle, sessions, applicationOrigin: env.APP_ORIGIN });
+        return await handleEventLifecycleHttp(request, env, sessions);
       }
       if (route === 'members') {
-        return await handleMemberRequest(request, {
-          members: new MemberService(new MembersRepository(env.DB), lifecycle, new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
-        });
+        return await handleMemberHttp(request, env, sessions);
       }
       if (route === 'invitations') {
         return await handleInvitationRequest(request, {
