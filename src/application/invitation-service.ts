@@ -6,6 +6,7 @@ import type { InvitationSender } from './ports/outgoing/message-senders.ts';
 import type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
 import type { InvitationTokenSecurity } from './ports/outgoing/invitation-token-security.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { InvitationActions } from './ports/incoming/invitations.ts';
 import { InvitationDeliveryError } from './errors/invitation-errors.ts';
 
 export { InvitationDeliveryError } from './errors/invitation-errors.ts';
@@ -13,7 +14,7 @@ export type { InvitationMessage, InvitationSender } from './ports/outgoing/messa
 export type { InvitationStore } from './ports/outgoing/invitation-store.ts';
 export type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
 
-export class InvitationService {
+export class InvitationService implements InvitationActions {
   private readonly store: InvitationStore;
   private readonly sender: InvitationSender;
   private readonly limiter: InvitationLimiter;

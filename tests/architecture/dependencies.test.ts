@@ -198,6 +198,14 @@ test('group and event HTTP handlers depend on incoming application ports', () =>
   assert.match(events, /EventActions/);
 });
 
+test('invitation HTTP handler depends on incoming application ports', () => {
+  const invitations = readFileSync('src/adapters/http/invitation-routes.ts', 'utf8');
+  assert.doesNotMatch(invitations, /application\/(?:invitation-service|invitation-management-service)\.ts/);
+  assert.match(invitations, /InvitationActions/);
+  assert.match(invitations, /InvitationManagementActions/);
+  assert.match(invitations, /application\/errors\/invitation-errors\.ts/);
+});
+
 test('HTTP handlers use the incoming session contract instead of SessionService', () => {
   const http = files('src/adapters/http');
   const violations = http.filter(path => imports(path).some(specifier =>

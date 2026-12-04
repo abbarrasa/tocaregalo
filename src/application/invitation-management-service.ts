@@ -4,10 +4,11 @@ import type { PageInput } from '../domain/pagination.ts';
 import { requireTimestamp } from '../domain/validation.ts';
 import type { InvitationManagementStore } from './ports/outgoing/invitation-store.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import type { InvitationManagementActions } from './ports/incoming/invitations.ts';
 
 export type { InvitationManagementStore } from './ports/outgoing/invitation-store.ts';
 
-export class InvitationManagementService {
+export class InvitationManagementService implements InvitationManagementActions {
   private readonly store: InvitationManagementStore;
   private readonly clock: Clock;
   constructor(store: InvitationManagementStore, clock: Clock) { this.store = store; this.clock = clock; }

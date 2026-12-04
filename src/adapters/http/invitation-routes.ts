@@ -1,5 +1,5 @@
-import { InvitationDeliveryError, type InvitationService } from '../../application/invitation-service.ts';
-import type { InvitationManagementService } from '../../application/invitation-management-service.ts';
+import { InvitationDeliveryError } from '../../application/errors/invitation-errors.ts';
+import type { InvitationActions, InvitationManagementActions } from '../../application/ports/incoming/invitations.ts';
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
@@ -12,8 +12,8 @@ import { hasDuplicatePaginationParameter } from './validation/query-parameters.t
 import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface InvitationDependencies {
-  invitations: InvitationService;
-  management: InvitationManagementService;
+  invitations: InvitationActions;
+  management: InvitationManagementActions;
   sessions: SessionActions;
   applicationOrigin: string;
 }
