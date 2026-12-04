@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit extracted email-verification and password-recovery confirmation parsing into HTTP validation modules, retaining malformed-body mapping and token-before-password validation order. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved profile body parsing behind `src/adapters/http/validation/profile.ts`, delegating to domain rules and preserving field errors and optional-field behavior. Never deploy or run persistent/remote migrations for this refactor.

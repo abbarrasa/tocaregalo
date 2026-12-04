@@ -1,4 +1,4 @@
-import { AuthInputError, profileUpdateInput } from '../../domain/authentication.ts';
+import { AuthInputError } from '../../domain/authentication.ts';
 import { ProfilePasswordError, ProfileConflictError, type ProfileService } from '../../application/profile-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
@@ -6,6 +6,7 @@ import { applicationOrigin, hasTrustedOrigin } from './security/application-orig
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { readSessionCookie, expiredSessionCookie } from './session-cookie.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
+import { profileBodyInput } from './validation/profile.ts';
 
 export interface ProfileRouteDependencies {
   sessions: SessionService;
@@ -26,7 +27,7 @@ export async function handleProfileRequest(request: Request, dependencies: Profi
     return json({ error: 'Forbidden' }, 403);
   }
   try {
-    const input = profileUpdateInput(await readAuthBody(request));
+    const input = profileBodyInput(await readAuthBody(request));
     const result = await dependencies.profiles.update(session.accountId, input);
     const headers: Record<string, string> = {};
     if (result.passwordChanged) headers['Set-Cookie'] = expiredSessionCookie();
