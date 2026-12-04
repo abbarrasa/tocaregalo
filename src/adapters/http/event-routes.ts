@@ -6,6 +6,7 @@ import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { eventCreationInput, eventPageInput } from './validation/events.ts';
+import { decodePathSegment } from './validation/path-segment.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
@@ -20,7 +21,7 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 }
 
 function decodedId(value: string): string {
-  try { return decodeURIComponent(value); }
+  try { return decodePathSegment(value); }
   catch (error) {
     if (error instanceof URIError) throw new EventInputError();
     throw error;

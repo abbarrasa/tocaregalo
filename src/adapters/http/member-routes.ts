@@ -5,6 +5,7 @@ import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { memberPageInput } from './validation/members.ts';
+import { decodePathSegment } from './validation/path-segment.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
 interface MemberDependencies {
@@ -19,7 +20,7 @@ function json(body: unknown, status: number, headers: Record<string, string> = {
 
 function decodedId(value: string): string {
   try {
-    const id = decodeURIComponent(value);
+    const id = decodePathSegment(value);
     if (!id.trim()) throw new MemberInputError();
     return id;
   } catch (error) {

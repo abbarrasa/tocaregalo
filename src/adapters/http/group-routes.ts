@@ -5,6 +5,7 @@ import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { groupNameInput, groupPageInput } from './validation/groups.ts';
+import { decodePathSegment } from './validation/path-segment.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
@@ -49,7 +50,7 @@ export async function handleGroupRequest(request: Request, dependencies: GroupDe
     }
     if (!match) return json({ error: 'Not found' }, 404);
     let groupId: string;
-    try { groupId = decodeURIComponent(match[1]); }
+    try { groupId = decodePathSegment(match[1]); }
     catch (error) {
       if (error instanceof URIError) throw new GroupInputError();
       throw error;

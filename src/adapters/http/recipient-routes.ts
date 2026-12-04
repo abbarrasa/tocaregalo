@@ -2,6 +2,7 @@ import type { RecipientService } from '../../application/recipient-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
 import { readSessionCookie } from './session-cookie.ts';
+import { decodePathSegment } from './validation/path-segment.ts';
 
 interface Dependencies { recipients: RecipientService; sessions: SessionService }
 
@@ -16,7 +17,7 @@ export async function handleRecipientRequest(request: Request, dependencies: Dep
   const session = await dependencies.sessions.authenticate(readSessionCookie(request.headers.get('Cookie')));
   if (!session) return json({ error: 'Unauthorized' }, 401);
   let eventId: string;
-  try { eventId = decodeURIComponent(route[1]); }
+  try { eventId = decodePathSegment(route[1]); }
   catch (error) { if (error instanceof URIError) return json({ error: 'Invalid event ID' }, 400); throw error; }
   if (!eventId.trim()) return json({ error: 'Invalid event ID' }, 400);
   try {

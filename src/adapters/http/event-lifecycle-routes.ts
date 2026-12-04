@@ -4,6 +4,7 @@ import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { readSessionCookie } from './session-cookie.ts';
+import { decodePathSegment } from './validation/path-segment.ts';
 
 interface Dependencies {
   lifecycle: EventLifecycleService;
@@ -26,7 +27,7 @@ export async function handleEventLifecycleRequest(request: Request, dependencies
   const session = await dependencies.sessions.authenticate(token);
   if (!session || !token) return json({ error: 'Unauthorized' }, 401);
   let eventId: string;
-  try { eventId = decodeURIComponent(route[1]); }
+  try { eventId = decodePathSegment(route[1]); }
   catch (error) { if (error instanceof URIError) return json({ error: 'Invalid event ID' }, 400); throw error; }
   if (!eventId.trim()) return json({ error: 'Invalid event ID' }, 400);
   if (request.method === 'GET') {

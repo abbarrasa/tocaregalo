@@ -8,6 +8,7 @@ import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { invitationEmailInput, invitationPageInput } from './validation/invitations.ts';
+import { decodePathSegment } from './validation/path-segment.ts';
 import { authObject } from './validation/json-object.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
@@ -45,7 +46,7 @@ export async function handleInvitationRequest(request: Request, dependencies: In
   try {
     if (collection) {
       let groupId: string;
-      try { groupId = decodeURIComponent(collection[1]); }
+      try { groupId = decodePathSegment(collection[1]); }
       catch (error) { if (error instanceof URIError) throw new AuthInputError(); throw error; }
       if (request.method === 'GET') {
         if (hasDuplicatePaginationParameter(url.searchParams)) throw new AuthInputError();
