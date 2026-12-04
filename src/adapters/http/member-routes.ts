@@ -5,6 +5,7 @@ import { equalCsrfTokens, sessionCsrfToken } from '../../domain/session.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { memberPageInput } from './validation/members.ts';
+import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
 interface MemberDependencies {
   members: MemberService;
@@ -39,7 +40,7 @@ export async function handleMemberRequest(request: Request, dependencies: Member
   try {
     const groupId = decodedId(route[1]);
     if (method === 'GET') {
-      if (url.searchParams.getAll('limit').length > 1 || url.searchParams.getAll('cursor').length > 1) throw new MemberInputError();
+      if (hasDuplicatePaginationParameter(url.searchParams)) throw new MemberInputError();
       const page = memberPageInput(url.searchParams.get('limit'), url.searchParams.get('cursor'));
       const result = await dependencies.members.list(session.accountId, groupId, page);
       return result === null ? json({ error: 'Not found' }, 404) : json(result, 200);

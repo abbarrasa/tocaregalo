@@ -7,6 +7,7 @@ import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { eventCreationInput, eventPageInput } from './validation/events.ts';
 import { readSessionCookie } from './session-cookie.ts';
+import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
 interface EventDependencies {
   events: EventService;
@@ -53,7 +54,7 @@ export async function handleEventRequest(request: Request, dependencies: EventDe
       return json({ event }, 201, { Location: '/api/events/' + encodeURIComponent(event.id) });
     }
     if (collection) {
-      if (url.searchParams.getAll('limit').length > 1 || url.searchParams.getAll('cursor').length > 1) throw new EventInputError();
+      if (hasDuplicatePaginationParameter(url.searchParams)) throw new EventInputError();
       const page = eventPageInput(url.searchParams.get('limit'), url.searchParams.get('cursor'));
       const result = await dependencies.events.list(session.accountId, decodedId(collection[1]), page);
       return result === null ? json({ error: 'Not found' }, 404) : json(result);

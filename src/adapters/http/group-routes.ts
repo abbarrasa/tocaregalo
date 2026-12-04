@@ -6,6 +6,7 @@ import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { groupNameInput, groupPageInput } from './validation/groups.ts';
 import { readSessionCookie } from './session-cookie.ts';
+import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
 interface GroupDependencies {
   groups: GroupService;
@@ -42,7 +43,7 @@ export async function handleGroupRequest(request: Request, dependencies: GroupDe
       return json({ group }, 201, { Location: '/api/groups/' + encodeURIComponent(group.id) });
     }
     if (collection) {
-      if (url.searchParams.getAll('limit').length > 1 || url.searchParams.getAll('cursor').length > 1) throw new GroupInputError();
+      if (hasDuplicatePaginationParameter(url.searchParams)) throw new GroupInputError();
       const page = groupPageInput(url.searchParams.get('limit'), url.searchParams.get('cursor'));
       return json(await dependencies.groups.list(session.accountId, page));
     }

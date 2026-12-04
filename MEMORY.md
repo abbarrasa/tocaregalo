@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved password recovery identifier parsing into `src/adapters/http/validation/password-recovery.ts`, preserving normalized email/phone identifiers, local prefix behavior, and `AuthInputError`. Validation passed: `npm test` (243 backend/architecture and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wrangler emitted a read-only log-path warning; the dry-run build succeeded. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit centralized repeated `limit`/`cursor` query detection in `src/adapters/http/validation/query-parameters.ts`, preserving each route's 400 error mapping. Validation passed: `npm test` (245 backend/architecture and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wrangler emitted a read-only log-path warning; the dry-run build succeeded. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.

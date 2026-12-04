@@ -9,6 +9,7 @@ import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { invitationEmailInput, invitationPageInput } from './validation/invitations.ts';
 import { authObject } from './validation/json-object.ts';
+import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 
 interface InvitationDependencies {
   invitations: InvitationService;
@@ -47,7 +48,7 @@ export async function handleInvitationRequest(request: Request, dependencies: In
       try { groupId = decodeURIComponent(collection[1]); }
       catch (error) { if (error instanceof URIError) throw new AuthInputError(); throw error; }
       if (request.method === 'GET') {
-        if (url.searchParams.getAll('limit').length > 1 || url.searchParams.getAll('cursor').length > 1) throw new AuthInputError();
+        if (hasDuplicatePaginationParameter(url.searchParams)) throw new AuthInputError();
         const page = invitationPageInput(url.searchParams.get('limit'), url.searchParams.get('cursor'));
         const result = await dependencies.management.list(session.accountId, groupId, page);
         return result === null ? json({ error: 'Not found' }, 404) : json(result, 200);
