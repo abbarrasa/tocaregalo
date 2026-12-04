@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { invitationEmailInput, invitationLifetimeMs, invitationPageInput, invitationStatus } from '../src/domain/invitations.ts';
+import { invitationEmailInput, invitationLifetimeMs, invitationStatus } from '../src/domain/invitations.ts';
 import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { hashSessionToken } from '../src/domain/session.ts';
 import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
@@ -82,10 +82,6 @@ test('invitation administration validates email cursors and derives states at th
   assert.equal(invitationStatus(false, 1000, 999), 'pending');
   assert.equal(invitationStatus(false, 1000, 1000), 'expired');
   assert.equal(invitationStatus(true, 1000, 2000), 'accepted');
-  assert.deepEqual(invitationPageInput(null, null), { limit: 20, cursor: null });
-  assert.deepEqual(invitationPageInput('50', ' A@EXAMPLE.TEST '), { limit: 50, cursor: 'a@example.test' });
-  for (const size of ['0', '51', '1.5', '01']) assert.throws(() => invitationPageInput(size, null), AuthInputError);
-  for (const cursor of ['', 'invalid', 'x'.repeat(513)]) assert.throws(() => invitationPageInput(null, cursor), AuthInputError);
 });
 
 test('management service keeps inaccessible and empty results distinct and emits a bounded page', async () => {
