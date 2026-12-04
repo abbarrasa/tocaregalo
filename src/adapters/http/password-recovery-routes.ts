@@ -1,10 +1,11 @@
 import type { PasswordRecoveryService } from '../../application/password-recovery-service.ts';
 import type { AuthRateLimiter } from '../../application/auth-rate-limiter.ts';
-import { AuthInputError, normalizeLoginIdentifier, passwordInput } from '../../domain/authentication.ts';
+import { AuthInputError, passwordInput } from '../../domain/authentication.ts';
 import { isPasswordRecoveryToken } from '../../domain/password-recovery.ts';
 import { applicationOrigin } from './application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { authObject } from './validation/json-object.ts';
+import { recoveryIdentifierInput } from './validation/password-recovery.ts';
 
 interface RecoveryDependencies {
   recovery: PasswordRecoveryService;
@@ -31,8 +32,7 @@ export async function handlePasswordRecoveryRequest(request: Request, dependenci
     const body = authObject(await readAuthBody(request));
     let identifier: string | undefined;
     if (isRequest) {
-      if (typeof body.identifier !== 'string') throw new AuthInputError();
-      identifier = normalizeLoginIdentifier(body.identifier, dependencies.localCountryPhonePrefix);
+      identifier = recoveryIdentifierInput(body.identifier, dependencies.localCountryPhonePrefix);
     }
     if (!await dependencies.limiter.allow(isRequest ? 'recovery-request' : 'recovery-confirm',
       request.headers.get('CF-Connecting-IP') ?? 'unknown', identifier)) {
