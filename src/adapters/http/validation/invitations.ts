@@ -1,5 +1,12 @@
 import { AuthInputError, normalizeEmail } from '../../../domain/authentication.ts';
+import { isInvitationToken } from '../../../domain/invitations.ts';
 import { pageInput, PaginationInputError, type PageInput } from '../../../domain/pagination.ts';
+import { authObject } from './json-object.ts';
+
+export function invitationAcceptanceToken(value: unknown): string | null {
+  const body = authObject(value);
+  return isInvitationToken(body.token) ? body.token : null;
+}
 
 export function invitationEmailInput(value: unknown): string {
   if (typeof value !== 'object' || value === null || Array.isArray(value)

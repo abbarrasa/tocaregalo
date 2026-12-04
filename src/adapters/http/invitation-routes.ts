@@ -2,14 +2,12 @@ import { InvitationDeliveryError, type InvitationService } from '../../applicati
 import type { InvitationManagementService } from '../../application/invitation-management-service.ts';
 import type { SessionService } from '../../application/session-service.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
-import { isInvitationToken } from '../../domain/invitations.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
-import { invitationEmailInput, invitationPageInput } from './validation/invitations.ts';
+import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput } from './validation/invitations.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
-import { authObject } from './validation/json-object.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
 
@@ -62,8 +60,8 @@ export async function handleInvitationRequest(request: Request, dependencies: In
       if (result === 'limited') return json({ error: 'Too many attempts' }, 429, { 'Retry-After': '900' });
       return json({ status: 'invitation_sent' }, 202);
     }
-    const input = authObject(await readAuthBody(request));
-    if (!isInvitationToken(input.token) || !await dependencies.invitations.accept(session.accountId, input.token)) {
+    const acceptanceToken = invitationAcceptanceToken(await readAuthBody(request));
+    if (!acceptanceToken || !await dependencies.invitations.accept(session.accountId, acceptanceToken)) {
       return json({ error: 'Invalid or expired invitation' }, 400);
     }
     return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });

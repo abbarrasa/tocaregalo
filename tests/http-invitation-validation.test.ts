@@ -1,12 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuthInputError } from '../src/domain/authentication.ts';
-import { invitationEmailInput, invitationPageInput } from '../src/adapters/http/validation/invitations.ts';
+import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput } from '../src/adapters/http/validation/invitations.ts';
 
 test('invitation email parser checks the JSON field and delegates normalization to the domain', () => {
   assert.equal(invitationEmailInput({ email: ' Alice@EXAMPLE.TEST ' }), 'alice@example.test');
   for (const value of [null, [], {}, { email: 1 }, { email: 'invalid' }]) {
     assert.throws(() => invitationEmailInput(value), AuthInputError);
+  }
+});
+
+test('invitation acceptance parser preserves invalid body errors and returns only valid tokens', () => {
+  const token = 'a'.repeat(64);
+  assert.equal(invitationAcceptanceToken({ token }), token);
+  for (const value of [null, [], 'invalid body']) assert.throws(() => invitationAcceptanceToken(value), AuthInputError);
+  for (const value of [{}, { token: 1 }, { token: 'bad-token' }]) {
+    assert.equal(invitationAcceptanceToken(value), null);
   }
 });
 
