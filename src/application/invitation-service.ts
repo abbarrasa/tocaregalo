@@ -5,6 +5,7 @@ import type { InvitationStore } from './ports/outgoing/invitation-store.ts';
 import type { InvitationSender } from './ports/outgoing/message-senders.ts';
 import type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
 import type { InvitationTokenSecurity } from './ports/outgoing/invitation-token-security.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
 import { InvitationDeliveryError } from './errors/invitation-errors.ts';
 
 export { InvitationDeliveryError } from './errors/invitation-errors.ts';
@@ -17,9 +18,9 @@ export class InvitationService {
   private readonly sender: InvitationSender;
   private readonly limiter: InvitationLimiter;
   private readonly tokens: InvitationTokenSecurity;
-  private readonly now: () => number;
-  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, tokens: InvitationTokenSecurity, now = Date.now) {
-    this.store = store; this.sender = sender; this.limiter = limiter; this.tokens = tokens; this.now = now;
+  private readonly clock: Clock;
+  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, tokens: InvitationTokenSecurity, clock: Clock) {
+    this.store = store; this.sender = sender; this.limiter = limiter; this.tokens = tokens; this.clock = clock;
   }
 
   async request(actorAccountId: string, groupId: string, email: string): Promise<'sent' | 'not-found' | 'limited'> {
@@ -27,7 +28,7 @@ export class InvitationService {
     // Non-owners must not be able to exhaust a group's recipient quota.
     if (!await this.store.isOwner(groupId, actorAccountId)) return 'not-found';
     if (!await this.limiter.allowInvitation(actorAccountId, groupId, recipient)) return 'limited';
-    const createdAtMs = this.now();
+    const createdAtMs = this.clock.now();
     const expiresAtMs = createdAtMs + invitationLifetimeMs;
     requireTimestamp(createdAtMs); requireTimestamp(expiresAtMs);
     const token = this.tokens.create();
@@ -42,7 +43,7 @@ export class InvitationService {
 
   async accept(actorAccountId: string, token: string): Promise<boolean> {
     if (!isInvitationToken(token)) return false;
-    const nowMs = this.now(); requireTimestamp(nowMs);
+    const nowMs = this.clock.now(); requireTimestamp(nowMs);
     return this.store.consume(await this.tokens.hash(token), actorAccountId, nowMs);
   }
 }

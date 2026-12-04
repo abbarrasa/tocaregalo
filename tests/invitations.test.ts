@@ -43,7 +43,7 @@ test('invitation use case authorizes before quotas and invalidates only the fail
   };
   const service = new InvitationService(store, { async send() { throw new Error('provider details'); } }, {
     async allowInvitation() { quotaCalls++; return allowed; },
-  }, new WebCryptoInvitationTokenSecurity(), () => 1000);
+  }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 });
   assert.equal(await service.request('owner', 'group', 'Alice@example.test'), 'not-found');
   assert.equal(quotaCalls, 0);
   owner = true; allowed = false;

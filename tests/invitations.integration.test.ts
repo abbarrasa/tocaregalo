@@ -170,7 +170,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     let replacement = '';
     const service = new InvitationService(repository, { async send() {
       replacement = await issue('late@example.test'); throw new Error('synthetic provider failure');
-    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), () => 1000);
+    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 });
     await assert.rejects(service.request('owner', 'group', 'late@example.test'), InvitationDeliveryError);
     assert.equal(await db.prepare('SELECT token_hash FROM group_invitations WHERE email = ?').bind('late@example.test').first('token_hash'), await hashInvitationToken(replacement));
     providerStatus = 500;

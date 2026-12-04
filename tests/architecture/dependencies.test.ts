@@ -94,6 +94,12 @@ test('email verification use case delegates challenge time to the application cl
   assert.match(source, /Clock/);
 });
 
+test('invitation use case delegates challenge time to the application clock port', () => {
+  const source = readFileSync('src/application/invitation-service.ts', 'utf8');
+  assert.doesNotMatch(source, /Date\.now/);
+  assert.match(source, /Clock/);
+});
+
 test('auth rate limiter delegates key hashing to an application port', () => {
   const source = readFileSync('src/application/auth-rate-limiter.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);

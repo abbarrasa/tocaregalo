@@ -130,7 +130,8 @@ export default {
           management: new InvitationManagementService(new InvitationsRepository(env.DB), new SystemClock()),
           invitations: new InvitationService(new InvitationsRepository(env.DB),
             new InvitationEmailSender(createMailDelivery(env), env.APP_ORIGIN),
-            new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()), new WebCryptoInvitationTokenSecurity()),
+            new AuthRateLimiter(new AuthCountersRepository(env.DB), new WebCryptoAuthRateKeyHasher()),
+            new WebCryptoInvitationTokenSecurity(), new SystemClock()),
         });
       }
       if (url.pathname === '/api/auth/google/start' || url.pathname === '/api/auth/google/callback') {
