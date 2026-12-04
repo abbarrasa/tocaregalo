@@ -2,16 +2,17 @@ import { createSessionToken, hashSessionToken, isSessionToken, sessionCsrfToken 
 import { requireId, requireTimestamp } from '../domain/validation.ts';
 import type { Session } from './models/session.ts';
 import type { SessionStore } from './ports/outgoing/session-store.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
 
 export type { Session } from './models/session.ts';
 export type { SessionStore } from './ports/outgoing/session-store.ts';
 
 export class SessionService {
   private readonly store: SessionStore;
-  private readonly now: () => number;
-  constructor(store: SessionStore, now: () => number = Date.now) {
+  private readonly clock: Clock;
+  constructor(store: SessionStore, clock: Clock) {
     this.store = store;
-    this.now = now;
+    this.clock = clock;
   }
 
   // Trusted internal boundary: the caller must have verified account ownership.
@@ -20,7 +21,7 @@ export class SessionService {
   async issueForVerifiedAccount(accountId: string, lifetimeMs: number, passwordHash: string): Promise<{ token: string; csrfToken: string; expiresAtMs: number } | null>;
   async issueForVerifiedAccount(accountId: string, lifetimeMs: number, passwordHash?: string) {
     requireId(accountId);
-    const createdAtMs = this.now();
+    const createdAtMs = this.clock.now();
     requireTimestamp(createdAtMs);
     if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs < 1000) throw new RangeError('Invalid session lifetime.');
     const expiresAtMs = createdAtMs + lifetimeMs;
@@ -35,7 +36,7 @@ export class SessionService {
 
   async authenticate(token: string | null): Promise<Session | null> {
     if (!token || !isSessionToken(token)) return null;
-    const nowMs = this.now();
+    const nowMs = this.clock.now();
     requireTimestamp(nowMs);
     return this.store.findActive(await hashSessionToken(token), nowMs);
   }

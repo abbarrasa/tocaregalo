@@ -1,3 +1,4 @@
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { protectionForKey } from './helpers/recipient-protection.ts';
@@ -40,7 +41,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql']) await applyMigration(db, name);
   const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db);
-  const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db));
+  const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
   const headers = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'a', 'b', 'c', 'outsider']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });

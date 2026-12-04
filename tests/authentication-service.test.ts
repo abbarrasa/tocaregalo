@@ -27,7 +27,7 @@ test('registration uses injected identity and time and passes the normalized acc
   const service = new AuthenticationService(
     credentials,
     passwords,
-    new SessionService(sessionStore, () => 1_000),
+    new SessionService(sessionStore, { now: () => 1_000 }),
     { generate: () => '00000000-0000-4000-8000-000000000001' } satisfies IdGenerator,
     { now: () => 1_234 } satisfies Clock,
   );

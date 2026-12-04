@@ -109,7 +109,7 @@ export default {
       return Response.json({ status: 'ok' });
     }
     try {
-      const sessions = new SessionService(new SessionsRepository(env.DB));
+      const sessions = new SessionService(new SessionsRepository(env.DB), new SystemClock());
       if (/^\/api\/events\/[^/]+\/recipient$/.test(url.pathname)) {
         return await handleRecipientRequest(request, { sessions,
           recipients: new RecipientService(new RecipientsRepository(env.DB), createRecipientProtection(env)),

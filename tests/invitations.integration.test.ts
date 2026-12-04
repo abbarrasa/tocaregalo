@@ -1,3 +1,4 @@
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -52,7 +53,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   }
   const accounts = new AccountsRepository(db);
   const groups = new GroupsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db));
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'recipient', 'outsider', 'rollback', 'quota-owner']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });

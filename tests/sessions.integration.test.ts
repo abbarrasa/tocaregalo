@@ -32,7 +32,7 @@ test('persistent sessions enforce identity, expiration, revocation and HTTP prot
   }
   let now = 1000;
   const store = new SessionsRepository(db);
-  const sessions = new SessionService(store, () => now);
+  const sessions = new SessionService(store, { now: () => now });
   const origin = 'https://app.example.test';
   const dependencies = { sessions, accounts, applicationOrigin: origin };
   const cookie = (token: string) => `${sessionCookieName}=${token}`;
@@ -53,7 +53,7 @@ test('persistent sessions enforce identity, expiration, revocation and HTTP prot
     assert.equal(await sessions.authenticate('invalid'), null);
     assert.equal(await sessions.authenticate('0'.repeat(64)), null);
     // An independent service instance reads the same durable state.
-    assert.equal((await new SessionService(store, () => now).authenticate(issued.token))?.accountId, 'alice');
+    assert.equal((await new SessionService(store, { now: () => now }).authenticate(issued.token))?.accountId, 'alice');
     now = 2999;
     assert.ok(await sessions.authenticate(issued.token));
     now = 3000;

@@ -270,7 +270,7 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
   const socialAuth = new SocialAuthService(
     { async resolve() { throw new Error('must not resolve'); } },
     new SessionService({ insert: async () => {}, insertForCredential: async () => false,
-      findActive: async () => null, remove: async () => {} }),
+      findActive: async () => null, remove: async () => {} }, { now: () => 100 }),
   );
   assert.equal(await oauthStates.find(stateHash, 'google', 100), true);
   const response = await handleSocialAuthRequest(new Request(
