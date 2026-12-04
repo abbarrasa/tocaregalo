@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved invitation route composition to `src/bootstrap/invitation-http.ts`, reusing one repository and clock for issuance and management. `src/worker.ts` dispatches invitations to focused bootstrap modules. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved profile route composition to `src/bootstrap/profile-http.ts`; Worker passes the existing session service and profile handling retains account persistence, Argon2, and clock dependencies. Never deploy or run persistent/remote migrations for this refactor.

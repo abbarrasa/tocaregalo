@@ -1,6 +1,5 @@
 import type { D1Database, ExportedHandler } from '@cloudflare/workers-types';
 import { SessionService } from './application/session-service.ts';
-import { AccountsRepository } from './adapters/persistence/d1/accounts-repository.ts';
 import { SessionsRepository } from './adapters/persistence/d1/sessions-repository.ts';
 import { AuthRateLimiter } from './application/auth-rate-limiter.ts';
 import { AuthCountersRepository } from './adapters/persistence/d1/auth-counters-repository.ts';
@@ -17,8 +16,6 @@ import { RecoveryEmailSender } from './adapters/infrastructure/mail/recovery-ema
 import { handlePasswordRecoveryRequest } from './adapters/http/password-recovery-routes.ts';
 import { handleInvitationHttp } from './bootstrap/invitation-http.ts';
 import type { RecipientKeySettings } from './adapters/infrastructure/crypto/recipient-key.ts';
-import { ProfileService } from './application/profile-service.ts';
-import { handleProfileRequest } from './adapters/http/profile-routes.ts';
 import { UuidGenerator } from './adapters/infrastructure/runtime/uuid-generator.ts';
 import { SystemClock } from './adapters/infrastructure/runtime/system-clock.ts';
 import { WebCryptoAuthRateKeyHasher } from './adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
@@ -31,6 +28,7 @@ import { handleSocialAuthHttp } from './bootstrap/social-auth-http.ts';
 import { handleRecipientHttp } from './bootstrap/recipient-http.ts';
 import { handleEventLifecycleHttp, handleMemberHttp } from './bootstrap/event-lifecycle-http.ts';
 import { handleEventHttp, handleGroupHttp } from './bootstrap/group-event-http.ts';
+import { handleProfileHttp } from './bootstrap/profile-http.ts';
 
 export interface Env extends RecipientKeySettings, MailSettings {
   DB: D1Database;
@@ -100,12 +98,7 @@ export default {
         return await handleAuthenticationHttp(request, env, sessions);
       }
       if (route === 'profile') {
-        const accounts = new AccountsRepository(env.DB);
-        return await handleProfileRequest(request, {
-          sessions,
-          profiles: new ProfileService(accounts, new Argon2PasswordHasher(), new SystemClock()),
-          applicationOrigin: env.APP_ORIGIN,
-        });
+        return await handleProfileHttp(request, env, sessions);
       }
       return await handleSessionHttp(request, env, sessions);
     } catch (error) {
