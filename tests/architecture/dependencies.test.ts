@@ -76,6 +76,12 @@ test('authentication use case delegates time and ID generation to application po
   assert.match(source, /IdGenerator/);
 });
 
+test('member use case delegates removal time to the application clock port', () => {
+  const source = readFileSync('src/application/member-service.ts', 'utf8');
+  assert.doesNotMatch(source, /Date\.now/);
+  assert.match(source, /Clock/);
+});
+
 test('auth rate limiter delegates key hashing to an application port', () => {
   const source = readFileSync('src/application/auth-rate-limiter.ts', 'utf8');
   assert.doesNotMatch(source, /\bcrypto\b|TextEncoder|TextDecoder/);

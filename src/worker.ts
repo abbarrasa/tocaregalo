@@ -121,7 +121,7 @@ export default {
       }
       if (/^\/api\/groups\/[^/]+\/members(?:\/[^/]+)?$/.test(url.pathname)) {
         return await handleMemberRequest(request, {
-          members: new MemberService(new MembersRepository(env.DB), lifecycle), sessions, applicationOrigin: env.APP_ORIGIN,
+          members: new MemberService(new MembersRepository(env.DB), lifecycle, new SystemClock()), sessions, applicationOrigin: env.APP_ORIGIN,
         });
       }
       if (/^\/api\/groups\/[^/]+\/invitations$/.test(url.pathname) || url.pathname === '/api/invitations/accept') {
