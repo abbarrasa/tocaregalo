@@ -21,4 +21,4 @@ Last updated: 2026-12-04. Dated handoff — verify current `git status` and file
 
 ## Current task handoff
 
-- Latest unit moved invitation URL pagination parsing into `src/adapters/http/validation/invitations.ts`, preserving bounds, normalized email cursors and existing errors. Validation passed: `npm test` (238 backend/architecture and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wrangler emitted a read-only log-path warning; the dry-run build succeeded. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.
+- Latest unit moved group-name request parsing into `src/adapters/http/validation/groups.ts`, keeping name normalization rules in the domain and preserving existing errors. Validation passed: `npm test` (238 backend/architecture and 119 frontend tests), `npm run typecheck`, `npm run build:site`, and `git diff --check`. Wrangler emitted a read-only log-path warning; the dry-run build succeeded. Wait for explicit approval before the next unit. Never deploy or run persistent/remote migrations for this refactor.

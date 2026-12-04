@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GroupInputError } from '../src/domain/groups.ts';
 import { MemberInputError } from '../src/domain/members.ts';
-import { groupPageInput } from '../src/adapters/http/validation/groups.ts';
+import { groupNameInput, groupPageInput } from '../src/adapters/http/validation/groups.ts';
 import { memberPageInput } from '../src/adapters/http/validation/members.ts';
 
 test('group page parser preserves defaults, maximum page size and domain error mapping', () => {
@@ -13,6 +13,13 @@ test('group page parser preserves defaults, maximum page size and domain error m
   }
   for (const cursor of ['', ' ', 'x'.repeat(513)]) {
     assert.throws(() => groupPageInput(null, cursor), GroupInputError);
+  }
+});
+
+test('group name parser preserves JSON shape checks and delegates name policy to the domain', () => {
+  assert.equal(groupNameInput({ name: ' Gifts ', ownerAccountId: 'ignored' }), 'Gifts');
+  for (const input of [null, [], {}, { name: '' }, { name: '  ' }, { name: 1 }, { name: 'a'.repeat(101) }]) {
+    assert.throws(() => groupNameInput(input), GroupInputError);
   }
 });
 

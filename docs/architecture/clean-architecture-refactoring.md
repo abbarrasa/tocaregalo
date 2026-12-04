@@ -177,7 +177,7 @@ session-cookie.ts              session-routes.ts
 social-auth-routes.ts
 ```
 
-JSON body reading and transport-level validation live in `src/adapters/http/validation/auth-body.ts`; event list query and versioned-cursor parsing lives in `src/adapters/http/validation/events.ts`; group, member, and invitation pagination query parsing lives in `src/adapters/http/validation/groups.ts`, `members.ts`, and `invitations.ts`. Other route-specific input parsing into `src/adapters/http/validation/`, error presentation into `src/adapters/http/presenters/`, and transport-security helpers into `src/adapters/http/security/` remain for later backend tasks. The router also remains to be extracted from `src/worker.ts`.
+JSON body reading and transport-level validation live in `src/adapters/http/validation/auth-body.ts`; event list query and versioned-cursor parsing lives in `src/adapters/http/validation/events.ts`; group name and pagination parsing lives in `src/adapters/http/validation/groups.ts`; member and invitation pagination parsing lives in `members.ts` and `invitations.ts`. Other route-specific input parsing into `src/adapters/http/validation/`, error presentation into `src/adapters/http/presenters/`, and transport-security helpers into `src/adapters/http/security/` remain for later backend tasks. The router also remains to be extracted from `src/worker.ts`.
 
 ### D1 persistence
 
