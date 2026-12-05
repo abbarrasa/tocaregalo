@@ -352,8 +352,10 @@ necesitará un programador externo que invoque un endpoint autenticado e idempot
 
 Los adaptadores HTTP, D1 e infraestructura están en `src/adapters/`; los servicios
 de aplicación y las reglas de dominio permanecen en `src/application/` y
-`src/domain/`. La composición sigue temporalmente en `src/worker.ts`. Las
-dependencias y desviaciones pendientes de esta migración se registran en
+`src/domain/`. La composición de dependencias está en `src/bootstrap/` y
+`src/worker.ts` conserva los puntos de entrada `fetch` y `scheduled` de Cloudflare.
+El informe de arquitectura registra el alcance completado del backend y la fase
+pendiente de extracción del frontend en
 [el informe de arquitectura](docs/architecture/clean-architecture-refactoring.md).
 
 ## Persistencia D1
@@ -364,9 +366,12 @@ Los tiempos se guardan como milisegundos UTC. La migración
 [0002_accounts_groups.sql](migrations/0002_accounts_groups.sql) añade cuentas,
 grupos, membresías y la relación opcional de eventos con grupos.
 
-[DrawRepository](src/adapters/persistence/d1/draw-repository.ts) recibe el binding D1 del
-Worker. `save` valida la permutación completa, cifra todos los destinatarios y
-guarda el sorteo mediante un único `DB.batch`, que D1 ejecuta atómicamente.
+[EventLifecycleService](src/application/event-lifecycle-service.ts) genera la
+permutación y cifra los destinatarios mediante el puerto `RecipientProtection`
+antes de solicitar su publicación. El adaptador D1 de ciclo de vida persiste los
+sobres protegidos mediante un único `DB.batch`, que D1 ejecuta atómicamente;
+[DrawRepository](src/adapters/persistence/d1/draw-repository.ts) conserva las
+operaciones internas de persistencia histórica y no cifra asignaciones.
 La migración inicial permite un solo sorteo por evento. Desde la migración
 [0010_event_draw_lifecycle.sql](migrations/0010_event_draw_lifecycle.sql), se conservan
 versiones por revisión de membresía. El método interno `save` sigue rechazando
