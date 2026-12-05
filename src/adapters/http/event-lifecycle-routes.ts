@@ -1,4 +1,4 @@
-import type { EventLifecycleService } from '../../application/event-lifecycle-service.ts';
+import type { EventLifecycleActions } from '../../application/ports/incoming/events.ts';
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
@@ -8,7 +8,7 @@ import { decodePathSegment } from './validation/path-segment.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
 
 interface Dependencies {
-  lifecycle: EventLifecycleService;
+  lifecycle: EventLifecycleActions;
   sessions: SessionActions;
   applicationOrigin: string;
 }

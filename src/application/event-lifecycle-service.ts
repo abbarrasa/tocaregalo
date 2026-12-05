@@ -1,7 +1,7 @@
 import { drawRecipients, type RandomIndex } from '../domain/draw.ts';
 import { drawState, type EventSnapshot, type EventDrawState, type LifecycleResult } from '../domain/event-lifecycle.ts';
 import { requireTimestamp } from '../domain/validation.ts';
-import type { EventRedraws, ScheduledEventLifecycle } from './ports/incoming/events.ts';
+import type { EventLifecycleActions, EventRedraws, ScheduledEventLifecycle } from './ports/incoming/events.ts';
 import type { EventLifecycleStore, ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 import type { RecipientProtection } from './ports/outgoing/recipient-protection.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
@@ -10,7 +10,7 @@ import type { Clock } from './ports/outgoing/clock.ts';
 export type { ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store.ts';
 
-export class EventLifecycleService implements EventRedraws, ScheduledEventLifecycle {
+export class EventLifecycleService implements EventLifecycleActions, EventRedraws, ScheduledEventLifecycle {
   private readonly store: EventLifecycleStore;
   private readonly protection: RecipientProtection;
   private readonly randomIndex: RandomIndex;

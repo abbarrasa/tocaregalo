@@ -219,6 +219,12 @@ test('recipient HTTP handler depends on its incoming application port', () => {
   assert.match(recipient, /RecipientActions/);
 });
 
+test('event lifecycle HTTP handler depends on its incoming application port', () => {
+  const lifecycle = readFileSync('src/adapters/http/event-lifecycle-routes.ts', 'utf8');
+  assert.doesNotMatch(lifecycle, /application\/event-lifecycle-service\.ts/);
+  assert.match(lifecycle, /EventLifecycleActions/);
+});
+
 test('HTTP handlers use the incoming session contract instead of SessionService', () => {
   const http = files('src/adapters/http');
   const violations = http.filter(path => imports(path).some(specifier =>

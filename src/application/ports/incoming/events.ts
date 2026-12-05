@@ -1,4 +1,9 @@
-import type { LifecycleResult } from '../../../domain/event-lifecycle.ts';
+import type { EventDrawState, LifecycleResult } from '../../../domain/event-lifecycle.ts';
+
+export interface EventLifecycleActions {
+  state(actorAccountId: string, eventId: string): Promise<EventDrawState | null>;
+  execute(actorAccountId: string, eventId: string, close?: boolean): Promise<LifecycleResult>;
+}
 
 export interface EventRedraws {
   redrawAfterRemoval(actorAccountId: string, groupId: string): Promise<void>;
