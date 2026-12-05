@@ -1,16 +1,19 @@
+import { apiError, testClientSet } from './helpers/client-set.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
-import App from '../src/App.vue';
+import App from '../src/presentation/vue/App.vue';
 import { createTestNavigation } from './helpers/navigation.ts';
-import AccountPanel from '../src/AccountPanel.vue';
-import type { GroupClient } from '../src/group-client.ts';
-import { ApiError, type Account, type AuthClient } from '../src/api.ts';
+import AccountPanel from '../src/presentation/vue/AccountPanel.vue';
+import type { GroupClient } from '../src/application/ports/outgoing/group-client.ts';
+import { ApplicationError } from '../src/application/errors/application-error.ts';
+import type { Account } from '../src/application/models/account.ts';
+import type { AuthClient } from '../src/application/ports/outgoing/auth-client.ts';
 
 const account: Account = { id: 'self', displayName: 'Inés', email: 'ines@example.test', lastName: null, phone: null, emailVerifiedAtMs: null };
 let app: VueApp | undefined;
 function clientStub() {
   return {
-    me: vi.fn<AuthClient['me']>().mockRejectedValue(new ApiError(401)),
+    me: vi.fn<AuthClient['me']>().mockRejectedValue(apiError(401)),
     startSocialLogin: vi.fn<AuthClient['startSocialLogin']>(),
     login: vi.fn<AuthClient['login']>().mockResolvedValue(undefined),
     register: vi.fn<AuthClient['register']>().mockResolvedValue(undefined),
@@ -29,7 +32,7 @@ function element<T extends HTMLElement>(selector: string, constructor: { new(): 
 }
 async function mount(client: AuthClient, groupClient?: GroupClient) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { navigation: createTestNavigation(), client, groupClient }); app.mount(host);
+  app = createApp(App, { navigation: createTestNavigation(), clients: testClientSet({ auth: client, ...(groupClient ? { groups: groupClient } : {}) }) }); app.mount(host);
   await vi.waitFor(() => expect(document.querySelector('.loading-state')).toBeNull()); await nextTick();
 }
 async function input(id: string, value: string) {
@@ -110,7 +113,7 @@ describe('authentication screens', () => {
   });
   it('shows server field errors next to registration inputs', async () => {
     const client = clientStub();
-    client.register.mockRejectedValue(new ApiError(400, 'validation_error', {
+    client.register.mockRejectedValue(apiError(400, 'validation_error', {
       email: 'Introduce un correo electrónico válido.',
       password: 'La contraseña debe tener al menos seis caracteres.',
     }));
@@ -159,7 +162,7 @@ describe('authentication screens', () => {
     expect(document.querySelector('#password')).toBeNull(); expect(document.body.textContent).toContain(account.email);
   });
   it('shows rate limiting and network failure messages and permits retry', async () => {
-    const client = clientStub(); client.login.mockRejectedValueOnce(new ApiError(429)).mockRejectedValueOnce(new ApiError(0));
+    const client = clientStub(); client.login.mockRejectedValueOnce(apiError(429)).mockRejectedValueOnce(apiError(0));
     await mount(client); await submit();
     await vi.waitFor(() => expect(document.body.textContent).toContain('quince minutos'));
     await submit(); await vi.waitFor(() => expect(document.body.textContent).toContain('conexión'));
@@ -177,7 +180,7 @@ describe('authentication screens', () => {
     expect(location.href).not.toContain('recovery-code');
   });
   it('retains an expired-code error until corrected', async () => {
-    const client = clientStub(); client.reset.mockRejectedValue(new ApiError(400));
+    const client = clientStub(); client.reset.mockRejectedValue(apiError(400));
     await mount(client); await page('#reset'); await input('token', 'bad');
     await input('password', '123456'); await input('confirm', '123456'); await submit();
     await vi.waitFor(() => expect(document.body.textContent).toContain('ha caducado'));
@@ -225,12 +228,12 @@ describe('authentication screens', () => {
     await nextTick(); expect(onBusy.mock.calls).toEqual([[true]]);
     app.unmount(); app = undefined;
     expect(onBusy.mock.calls).toEqual([[true], [false]]);
-    fail?.(new ApiError(401)); await new Promise(resolve => setTimeout(resolve, 0));
+    fail?.(apiError(401)); await new Promise(resolve => setTimeout(resolve, 0));
     expect(onExpired).not.toHaveBeenCalled();
     expect(onBusy.mock.calls).toEqual([[true], [false]]);
   });
   it('clears private account content on session expiry and on successful logout', async () => {
-    const client = clientStub(); client.me.mockResolvedValue(account); client.requestVerification.mockRejectedValue(new ApiError(401));
+    const client = clientStub(); client.me.mockResolvedValue(account); client.requestVerification.mockRejectedValue(apiError(401));
     await mount(client);
     [...document.querySelectorAll('button')].find(item => item.textContent === 'Solicitar código')?.click();
     await vi.waitFor(() => expect(document.body.textContent).toContain('Tu sesión ha caducado'));
@@ -241,7 +244,7 @@ describe('authentication screens', () => {
     expect(document.body.textContent).not.toContain(account.email);
   });
   it('does not treat an unavailable session endpoint as a valid session', async () => {
-    const client = clientStub(); client.me.mockRejectedValue(new ApiError(503)); await mount(client);
+    const client = clientStub(); client.me.mockRejectedValue(apiError(503)); await mount(client);
     expect(document.body.textContent).toContain('servicio no está disponible');
     expect(document.body.textContent).not.toContain(account.email);
     client.me.mockResolvedValue(account); element('.alert button', HTMLButtonElement).click();

@@ -1,11 +1,14 @@
+import { apiError, testClientSet } from './helpers/client-set.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
-import App from '../src/App.vue';
+import App from '../src/presentation/vue/App.vue';
 import { createTestNavigation } from './helpers/navigation.ts';
-import { ApiError, type AuthClient } from '../src/api.ts';
-import type { EventClient, GroupEvent } from '../src/event-client.ts';
-import type { GroupClient } from '../src/group-client.ts';
-import type { Page } from '../src/pagination.ts';
+import { ApplicationError } from '../src/application/errors/application-error.ts';
+import type { AuthClient } from '../src/application/ports/outgoing/auth-client.ts';
+import type { GroupEvent } from '../src/application/models/event.ts';
+import type { EventClient } from '../src/application/ports/outgoing/event-client.ts';
+import type { GroupClient } from '../src/application/ports/outgoing/group-client.ts';
+import type { Page } from '../src/application/models/pagination.ts';
 const group = { id: 'g', name: 'Friends', ownerAccountId: 'self', createdAtMs: 1 };
 const event: GroupEvent = { id: 'latest', groupId: 'g', createdAtMs: 2000, closureAtMs: null };
 const auth: AuthClient = {
@@ -26,11 +29,11 @@ function stubs() {
 let app: VueApp | undefined;
 async function mount(clients: ReturnType<typeof stubs>) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { navigation: createTestNavigation(), client: auth, groupClient: clients.groups, eventClient: clients.events, lifecycleClient: {
+  app = createApp(App, { navigation: createTestNavigation(), clients: testClientSet({ auth, groups: clients.groups, events: clients.events, lifecycle: {
     async state(eventId: string) { return { eventId, status: 'pending', drawId: null, closedAtMs: null }; },
     async draw(eventId: string) { return { eventId, status: 'ready', drawId: 'draw', closedAtMs: null }; },
     async close(eventId: string) { return { eventId, status: 'closed', drawId: 'draw', closedAtMs: 1000 }; },
-  } }); app.mount(host);
+  } }) }); app.mount(host);
   await vi.waitFor(() => expect(document.querySelector('.loading-state')).toBeNull()); await nextTick();
 }
 function text() { return document.body.textContent ?? ''; }
@@ -83,7 +86,7 @@ describe('event screens', () => {
     expect(document.querySelector('[name="createdAtMs"]')).toBeNull();
   });
   it('explains ambiguous creation, never repeats it and allows a safe list refresh', async () => {
-    const clients = stubs(); clients.events.create.mockRejectedValue(new ApiError(0)); await mount(clients);
+    const clients = stubs(); clients.events.create.mockRejectedValue(apiError(0)); await mount(clients);
     await vi.waitFor(() => expect(text()).toContain('latest')); await submit();
     await vi.waitFor(() => expect(text()).toContain('puede haberse procesado')); expect(clients.events.create).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(button('Actualizar eventos').disabled).toBe(false));
@@ -91,7 +94,7 @@ describe('event screens', () => {
     await vi.waitFor(() => expect(text()).toContain('latest'));
   });
   it.each([401, 404, 400])('handles creation session/owner/date failures without retry (%s)', async status => {
-    const clients = stubs(); clients.events.create.mockRejectedValue(new ApiError(status)); await mount(clients);
+    const clients = stubs(); clients.events.create.mockRejectedValue(apiError(status)); await mount(clients);
     await vi.waitFor(() => expect(document.querySelector('form')).not.toBeNull()); await submit();
     await vi.waitFor(() => expect(text()).toContain(status === 401 ? 'Tu sesión ha caducado' : status === 404 ? 'El grupo no existe o ya no tienes acceso' : 'debe seguir siendo futura'));
     expect(clients.events.create).toHaveBeenCalledTimes(1);
@@ -100,18 +103,18 @@ describe('event screens', () => {
   it('fences the previous list read while a creation is pending', async () => {
     const clients = stubs(); const old = deferred<Page<GroupEvent>>(); const pending = deferred<GroupEvent>();
     clients.events.list.mockReturnValueOnce(old.promise); clients.events.create.mockReturnValueOnce(pending.promise); await mount(clients);
-    await vi.waitFor(() => expect(document.querySelector('form')).not.toBeNull()); await submit(); old.reject(new ApiError(401));
+    await vi.waitFor(() => expect(document.querySelector('form')).not.toBeNull()); await submit(); old.reject(apiError(401));
     await nextTick(); await nextTick(); expect(text()).not.toContain('Tu sesión ha caducado');
     pending.resolve(event); await vi.waitFor(() => expect(text()).toContain('Detalle del evento'));
   });
   it('clears owner content when a current list read loses group access', async () => {
     const clients = stubs(); await mount(clients); await vi.waitFor(() => expect(text()).toContain('latest'));
-    clients.events.list.mockRejectedValue(new ApiError(404)); button('Actualizar eventos').click();
+    clients.events.list.mockRejectedValue(apiError(404)); button('Actualizar eventos').click();
     await vi.waitFor(() => expect(text()).toContain('El grupo no existe o ya no tienes acceso'));
     expect(document.querySelector('form')).toBeNull(); expect(text()).not.toContain('Friends'); expect(text()).not.toContain('latest');
   });
   it('distinguishes an authorized empty page from a failed read', async () => {
-    const clients = stubs(); clients.events.list.mockRejectedValueOnce(new ApiError(503)).mockResolvedValue({ items: [], nextCursor: null });
+    const clients = stubs(); clients.events.list.mockRejectedValueOnce(apiError(503)).mockResolvedValue({ items: [], nextCursor: null });
     await mount(clients); await vi.waitFor(() => expect(text()).toContain('servicio no está disponible'));
     expect(text()).not.toContain('Todavía no hay eventos'); button('Reintentar').click(); await vi.waitFor(() => expect(text()).toContain('Todavía no hay eventos'));
   });
@@ -122,13 +125,13 @@ describe('event screens', () => {
     expect(document.querySelector('a[href="#groups/g/events"]')).not.toBeNull(); expect(clients.events.list).not.toHaveBeenCalled();
   });
   it.each([401, 404])('handles current event-detail access failure (%s)', async status => {
-    history.replaceState(null, '', '/#events/latest'); const clients = stubs(); clients.events.find.mockRejectedValue(new ApiError(status)); await mount(clients);
+    history.replaceState(null, '', '/#events/latest'); const clients = stubs(); clients.events.find.mockRejectedValue(apiError(status)); await mount(clients);
     await vi.waitFor(() => expect(text()).toContain(status === 401 ? 'Tu sesión ha caducado' : 'El evento no existe o ya no tienes acceso'));
     expect(text()).not.toContain('Detalle del evento');
   });
   it('ignores previous list/detail responses and errors after navigation', async () => {
     const clients = stubs(); const old = deferred<Page<GroupEvent>>(); clients.events.list.mockReturnValueOnce(old.promise); await mount(clients);
-    await vi.waitFor(() => expect(clients.events.list).toHaveBeenCalled()); await go('#account'); old.reject(new ApiError(401)); await nextTick(); await nextTick();
+    await vi.waitFor(() => expect(clients.events.list).toHaveBeenCalled()); await go('#account'); old.reject(apiError(401)); await nextTick(); await nextTick();
     expect(text()).not.toContain('Tu sesión ha caducado');
     const detail = deferred<GroupEvent>(); clients.events.find.mockReturnValueOnce(detail.promise); await go('#events/old');
     await vi.waitFor(() => expect(clients.events.find).toHaveBeenCalledWith('old')); await go('#events/latest');

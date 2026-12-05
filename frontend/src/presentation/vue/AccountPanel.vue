@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
-import { ApiError, errorMessage, type Account, type AuthClient } from './api.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import type { Account } from '../../application/models/account.ts';
+import type { AuthClient } from '../../application/ports/outgoing/auth-client.ts';
+import { errorMessage } from './error-message.ts';
 import { fieldError } from './form-errors.ts';
 const props = defineProps<{ account: Account; client: AuthClient }>();
 const emit = defineEmits<{ refresh: []; expired: []; logout: []; busy: [value: boolean] }>();
@@ -32,7 +35,7 @@ async function perform(operation: () => Promise<void>, message: string) {
   try { await operation(); if (active) notice.value = message; }
   catch (failure) {
     if (!active) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
     else {
       error.value = errorMessage(failure, 'El código no es válido, ha caducado o ya se utilizó.');
       await nextTick(); if (active) errorElement.value?.focus();
@@ -78,10 +81,10 @@ async function saveProfile() {
     else { notice.value = 'Datos de perfil actualizados.'; emit('refresh'); }
   } catch (failure) {
     if (!active) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
     else {
-      if (failure instanceof ApiError) profileFieldErrors.value = { ...failure.fields };
-      const message = failure instanceof ApiError && Object.keys(profileFieldErrors.value).length
+      if (failure instanceof ApplicationError) profileFieldErrors.value = { ...failure.fields };
+      const message = failure instanceof ApplicationError && Object.keys(profileFieldErrors.value).length
         ? 'Revisa los campos indicados.'
         : failure instanceof Error && failure.message === 'Invalid name' ? 'El nombre debe tener entre 1 y 100 caracteres.'
         : failure instanceof Error && failure.message === 'Invalid last name' ? 'Los apellidos deben tener como máximo 100 caracteres.'

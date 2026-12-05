@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue';
-import { ApiError, errorMessage } from './api.ts';
-import type { InvitationClient } from './invitation-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import { errorMessage } from './error-message.ts';
+import type { InvitationClient } from '../../application/ports/outgoing/invitation-client.ts';
 const props = defineProps<{ client: InvitationClient; email: string }>();
 const emit = defineEmits<{ accepted: []; expired: []; busy: [value: boolean] }>();
 const token = ref(''); const busy = ref(false); const error = ref(''); const errorElement = ref<HTMLElement>();
@@ -18,7 +19,7 @@ async function accept() {
   try { await props.client.accept(code); if (active) { token.value = ''; emit('accepted'); } }
   catch (failure) {
     if (!active) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
     else {
       error.value = errorMessage(failure, 'La invitación no es válida, ha caducado, ya se utilizó o corresponde a otro correo.');
       await nextTick(); errorElement.value?.focus();

@@ -1,11 +1,15 @@
+import { apiError, testClientSet } from './helpers/client-set.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
-import App from '../src/App.vue';
+import App from '../src/presentation/vue/App.vue';
 import { createTestNavigation } from './helpers/navigation.ts';
-import { ApiError, type Account, type AuthClient } from '../src/api.ts';
-import type { GroupClient } from '../src/group-client.ts';
-import type { Invitation, InvitationClient } from '../src/invitation-client.ts';
-import type { Page } from '../src/pagination.ts';
+import { ApplicationError } from '../src/application/errors/application-error.ts';
+import type { Account } from '../src/application/models/account.ts';
+import type { AuthClient } from '../src/application/ports/outgoing/auth-client.ts';
+import type { GroupClient } from '../src/application/ports/outgoing/group-client.ts';
+import type { Invitation } from '../src/application/models/invitation.ts';
+import type { InvitationClient } from '../src/application/ports/outgoing/invitation-client.ts';
+import type { Page } from '../src/application/models/pagination.ts';
 
 const account: Account = { id: 'self', email: 'self@example.test', displayName: 'Self', lastName: null, phone: null, emailVerifiedAtMs: null };
 const pending: Invitation = { email: 'guest@example.test', createdAtMs: 1, expiresAtMs: 900000, status: 'pending' };
@@ -30,7 +34,7 @@ function clients() {
 type Clients = ReturnType<typeof clients>;
 async function mount(value: Clients) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { navigation: createTestNavigation(), client: value.auth, groupClient: value.groups, invitationClient: value.invitations }); app.mount(host);
+  app = createApp(App, { navigation: createTestNavigation(), clients: testClientSet({ auth: value.auth, groups: value.groups, invitations: value.invitations }) }); app.mount(host);
   await vi.waitFor(() => expect(document.querySelector('.loading-state')).toBeNull()); await nextTick();
 }
 const text = () => document.body.textContent ?? '';
@@ -89,7 +93,7 @@ describe('invitation screens', () => {
     expect(value.invitations.revoke).toHaveBeenCalledWith('g', pending.email); expect(text()).not.toContain(pending.email);
   });
   it('handles rate limiting and ambiguous send failures without automatic resend', async () => {
-    const value = clients(); value.invitations.send.mockRejectedValueOnce(new ApiError(429)).mockRejectedValueOnce(new ApiError(0));
+    const value = clients(); value.invitations.send.mockRejectedValueOnce(apiError(429)).mockRejectedValueOnce(apiError(0));
     await mount(value); await input('invitation-email', pending.email); await submit('invitation-email');
     await vi.waitFor(() => expect(text()).toContain('quince minutos')); await nextTick(); await submit('invitation-email');
     await vi.waitFor(() => expect(text()).toContain('puede haberse procesado')); expect(value.invitations.send).toHaveBeenCalledTimes(2);
@@ -105,18 +109,18 @@ describe('invitation screens', () => {
     await go('#account'); expect(text()).toContain('Verificación pendiente');
   });
   it('explains expired, consumed and wrong-email codes generically and permits correction', async () => {
-    history.replaceState(null, '', '/#invitations'); const value = clients(); value.invitations.accept.mockRejectedValue(new ApiError(400));
+    history.replaceState(null, '', '/#invitations'); const value = clients(); value.invitations.accept.mockRejectedValue(apiError(400));
     await mount(value); expect(text()).toContain(account.email); expect(text()).toContain('Debe coincidir');
     await input('invitation-code', 'b'.repeat(64)); await submit('invitation-code');
     await vi.waitFor(() => expect(text()).toContain('corresponde a otro correo')); expect(document.querySelector('#invitation-code')).not.toBeNull();
   });
   it('clears the private group when invitation administration loses authorization', async () => {
-    const value = clients(); value.invitations.list.mockRejectedValue(new ApiError(404)); await mount(value);
+    const value = clients(); value.invitations.list.mockRejectedValue(apiError(404)); await mount(value);
     await vi.waitFor(() => expect(text()).toContain('El grupo no existe o ya no tienes acceso.'));
     expect(document.querySelector('.owner-invitations')).toBeNull(); expect(text()).not.toContain(pending.email);
   });
   it('returns to login on current session expiry while accepting', async () => {
-    history.replaceState(null, '', '/#invitations'); const value = clients(); value.invitations.accept.mockRejectedValue(new ApiError(401));
+    history.replaceState(null, '', '/#invitations'); const value = clients(); value.invitations.accept.mockRejectedValue(apiError(401));
     await mount(value); await input('invitation-code', 'a'.repeat(64)); await submit('invitation-code');
     await vi.waitFor(() => expect(text()).toContain('Tu sesión ha caducado'));
     expect(text()).not.toContain(account.email); expect(document.querySelector('#invitation-code')).toBeNull();
@@ -124,7 +128,7 @@ describe('invitation screens', () => {
   it('ignores obsolete invitation pages after leaving a group or starting a mutation', async () => {
     const value = clients(); const old = deferred<Page<Invitation>>(); value.invitations.list.mockReturnValueOnce(old.promise);
     await mount(value); await vi.waitFor(() => expect(value.invitations.list).toHaveBeenCalled()); await go('#account');
-    old.reject(new ApiError(401)); await nextTick(); await nextTick(); expect(text()).toContain(account.email); expect(text()).not.toContain('sesión ha caducado');
+    old.reject(apiError(401)); await nextTick(); await nextTick(); expect(text()).toContain(account.email); expect(text()).not.toContain('sesión ha caducado');
     const stale = deferred<Page<Invitation>>(); value.invitations.list.mockReturnValueOnce(stale.promise).mockResolvedValue({ items: [], nextCursor: null });
     await go('#groups/g'); await vi.waitFor(() => expect(value.invitations.list).toHaveBeenCalledTimes(2));
     await input('invitation-email', pending.email); await submit('invitation-email');

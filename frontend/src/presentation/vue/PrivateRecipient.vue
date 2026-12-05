@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref } from 'vue';
-import { ApiError } from './api.ts';
-import type { OwnRecipient, RecipientClient } from './recipient-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import type { OwnRecipient } from '../../application/models/event.ts';
+import type { RecipientClient } from '../../application/ports/outgoing/recipient-client.ts';
 const props = defineProps<{ eventId: string; client: RecipientClient }>();
 const emit = defineEmits<{ expired: [] }>();
 const result = ref<OwnRecipient | null>(null); const loading = ref(false); const error = ref('');
@@ -17,10 +18,10 @@ async function reveal() {
     if (request === generation) result.value = found;
   } catch (failure) {
     if (request !== generation) return;
-    if (failure instanceof ApiError && failure.status === 401) { emit('expired'); return; }
-    error.value = failure instanceof ApiError && failure.status === 409
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') { emit('expired'); return; }
+    error.value = failure instanceof ApplicationError && failure.kind === 'conflict'
       ? 'La asignación está pendiente o el sorteo ha quedado desactualizado. Puedes consultar de nuevo más adelante.'
-      : failure instanceof ApiError && failure.status === 404
+      : failure instanceof ApplicationError && failure.kind === 'not-found'
         ? 'La asignación no está disponible para tu cuenta en este evento.'
         : 'No se pudo consultar tu destinatario. Inténtalo más tarde.';
   } finally {

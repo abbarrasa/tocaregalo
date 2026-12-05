@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ApiError, errorMessage } from './api.ts';
-import type { InvitationClient } from './invitation-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import { errorMessage } from './error-message.ts';
+import type { InvitationClient } from '../../application/ports/outgoing/invitation-client.ts';
 import { usePage } from './use-page.ts';
 import PageControls from './PageControls.vue';
 const props = defineProps<{ groupId: string; client: InvitationClient }>();
@@ -33,8 +34,8 @@ async function mutate(operation: () => Promise<void>, message: string) {
     notice.value = message; selected.value = null; await fetchPage();
   } catch (failure) {
     if (!active) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
-    else if (failure instanceof ApiError && failure.status === 404) emit('unavailable');
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
+    else if (failure instanceof ApplicationError && failure.kind === 'not-found') emit('unavailable');
     else {
       formError.value = errorMessage(failure, 'Revisa el correo de la invitación.');
       selected.value = null; await nextTick(); errorElement.value?.focus();

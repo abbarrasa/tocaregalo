@@ -10,6 +10,13 @@ function files(directory: string): string[] {
   });
 }
 
+function vueFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const path = join(directory, entry.name);
+    return entry.isDirectory() ? vueFiles(path) : path.endsWith('.vue') ? [path] : [];
+  });
+}
+
 function imports(path: string): string[] {
   return [...readFileSync(path, 'utf8').matchAll(/\bfrom\s+['"]([^'"]+)['"]|\bimport\s*(?:type\s*)?['"]([^'"]+)['"]|\bimport\s*\(['"]([^'"]+)['"]\s*\)/g)]
     .map(match => match[1] ?? match[2] ?? match[3]);
@@ -98,6 +105,18 @@ test('domain and application do not import concrete adapter layers', () => {
     /(?:^|\/)(?:adapters|http|persistence|infrastructure)(?:\/|$)/.test(specifier))
     .map(specifier => `${path}: ${specifier}`));
   assert.deepEqual(violations, []);
+});
+
+test('frontend application and Vue presentation stay independent of concrete adapters', () => {
+  const applicationFiles = files('frontend/src/application');
+  const applicationViolations = applicationFiles.flatMap(path => imports(path).filter(specifier =>
+    /(?:^|\/)(?:adapters|vue|bootstrap)(?:\/|$)|^vue$|^@vue\//.test(specifier))
+    .map(specifier => `${path}: ${specifier}`));
+  const presentationFiles = vueFiles('frontend/src/presentation/vue');
+  const presentationViolations = presentationFiles.flatMap(path => imports(path).filter(specifier =>
+    /(?:^|\/)adapters(?:\/|$)/.test(specifier)).map(specifier => `${path}: ${specifier}`));
+  assert.deepEqual(applicationViolations, []);
+  assert.deepEqual(presentationViolations, []);
 });
 
 test('all source imports follow the approved layer dependency direction', () => {

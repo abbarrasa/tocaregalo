@@ -3,7 +3,10 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import './style.css';
 import { NavigationController } from './application/controllers/navigation-controller.ts';
 import { HashNavigationAdapter } from './adapters/browser/hash-navigation.ts';
-import App from './App.vue';
+import { WindowRedirectAdapter } from './adapters/browser/window-redirect.ts';
+import { createClients } from './bootstrap/clients.ts';
+import App from './presentation/vue/App.vue';
 
 const navigation = new NavigationController(new HashNavigationAdapter());
-createApp(App, { navigation }).mount('#app');
+const clients = createClients(fetch.bind(globalThis), new WindowRedirectAdapter());
+createApp(App, { navigation, clients }).mount('#app');

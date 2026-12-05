@@ -1,10 +1,15 @@
+import { apiError, testClientSet } from './helpers/client-set.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
-import App from '../src/App.vue';
+import App from '../src/presentation/vue/App.vue';
 import { createTestNavigation } from './helpers/navigation.ts';
-import GroupDetail from '../src/GroupDetail.vue';
-import { ApiError, type Account, type AuthClient } from '../src/api.ts';
-import type { Group, GroupClient, Member, Page } from '../src/group-client.ts';
+import GroupDetail from '../src/presentation/vue/GroupDetail.vue';
+import { ApplicationError } from '../src/application/errors/application-error.ts';
+import type { Account } from '../src/application/models/account.ts';
+import type { AuthClient } from '../src/application/ports/outgoing/auth-client.ts';
+import type { Group, Member } from '../src/application/models/group.ts';
+import type { GroupClient } from '../src/application/ports/outgoing/group-client.ts';
+import type { Page } from '../src/application/models/pagination.ts';
 
 const account: Account = { id: 'self', displayName: 'Inés', email: 'self@example.test', lastName: null, phone: null, emailVerifiedAtMs: null };
 const own: Group = { id: 'own', name: 'Our friends', ownerAccountId: 'self', createdAtMs: 1000 };
@@ -27,9 +32,9 @@ const auth: AuthClient = {
 };
 async function mount(groups: GroupClient, invitationList = vi.fn().mockResolvedValue({ items: [], nextCursor: null })) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { navigation: createTestNavigation(), client: auth, groupClient: groups, invitationClient: {
+  app = createApp(App, { navigation: createTestNavigation(), clients: testClientSet({ auth, groups, invitations: {
     list: invitationList, async send() {}, async revoke() {}, async accept() {},
-  } }); app.mount(host);
+  } }) }); app.mount(host);
   await vi.waitFor(() => expect(document.querySelector('.loading-state')).toBeNull()); await nextTick();
 }
 function text() { return document.body.textContent ?? ''; }
@@ -66,7 +71,7 @@ describe('group screens', () => {
       .mockResolvedValue({ items: members, nextCursor: null });
     await mount(client, invitationList); await vi.waitFor(() => expect(text()).toContain('Ana'));
     button('Retirar Ana').click(); await nextTick(); button('Confirmar retirada').click();
-    await vi.waitFor(() => expect(invitationList).toHaveBeenCalledTimes(2)); old.reject(new ApiError(401));
+    await vi.waitFor(() => expect(invitationList).toHaveBeenCalledTimes(2)); old.reject(apiError(401));
     await nextTick(); await nextTick(); expect(text()).toContain('Retirada procesada'); expect(text()).not.toContain('Tu sesión ha caducado');
   });
   it('confirms removal, protects the owner and refreshes members without duplicate submissions', async () => {
@@ -91,7 +96,7 @@ describe('group screens', () => {
   it.each([503, 0])('checks state after an ambiguous removal (%s) without repeating DELETE', async status => {
     history.replaceState(null, '', '/#groups/own'); const client = stub();
     client.members.mockResolvedValueOnce({ items: [{ accountId: 'p', displayName: 'Ana', joinedAtMs: 0, isOwner: false }], nextCursor: null })
-      .mockResolvedValue({ items: members, nextCursor: null }); client.removeMember.mockRejectedValue(new ApiError(status));
+      .mockResolvedValue({ items: members, nextCursor: null }); client.removeMember.mockRejectedValue(apiError(status));
     await mount(client); await vi.waitFor(() => expect(text()).toContain('Ana'));
     button('Retirar Ana').click(); await nextTick(); button('Confirmar retirada').click();
     await vi.waitFor(() => expect(text()).toContain('La retirada puede haberse aplicado'));
@@ -101,7 +106,7 @@ describe('group screens', () => {
   it.each([401, 404, 409])('handles removal authorization and owner conflict (%s)', async status => {
     history.replaceState(null, '', '/#groups/own'); const client = stub();
     client.members.mockResolvedValue({ items: [{ accountId: 'p', displayName: 'Ana', joinedAtMs: 0, isOwner: false }], nextCursor: null });
-    client.removeMember.mockRejectedValue(new ApiError(status)); await mount(client);
+    client.removeMember.mockRejectedValue(apiError(status)); await mount(client);
     await vi.waitFor(() => expect(text()).toContain('Ana')); button('Retirar Ana').click(); await nextTick(); button('Confirmar retirada').click();
     await vi.waitFor(() => expect(text()).toContain(status === 401 ? 'Tu sesión ha caducado' : status === 404 ? 'no existe o ya no tienes acceso' : 'El propietario no se puede retirar'));
     if (status !== 409) { expect(text()).not.toContain('Ana'); expect(document.querySelector('.owner-invitations')).toBeNull(); }
@@ -115,7 +120,7 @@ describe('group screens', () => {
       invitationClient: { async list() { return { items: [], nextCursor: null }; }, async send() {}, async revoke() {}, async accept() {} } });
     app.mount(host); await vi.waitFor(() => expect(text()).toContain('Ana'));
     button('Retirar Ana').click(); await nextTick(); button('Confirmar retirada').click(); await nextTick();
-    app.unmount(); app = undefined; removal.reject(new ApiError(401)); await nextTick(); await nextTick();
+    app.unmount(); app = undefined; removal.reject(apiError(401)); await nextTick(); await nextTick();
     expect(expired).not.toHaveBeenCalled(); expect(client.members).toHaveBeenCalledTimes(1); expect(text()).not.toContain('Ana');
   });
   it('lists owner/member roles, replaces each bounded page and can restart', async () => {
@@ -129,7 +134,7 @@ describe('group screens', () => {
     expect(client.list).toHaveBeenLastCalledWith(null);
   });
   it('distinguishes an empty authorized list from failure and allows retry', async () => {
-    const client = stub(); client.list.mockRejectedValueOnce(new ApiError(503)).mockResolvedValueOnce({ items: [], nextCursor: null });
+    const client = stub(); client.list.mockRejectedValueOnce(apiError(503)).mockResolvedValueOnce({ items: [], nextCursor: null });
     await mount(client); await vi.waitFor(() => expect(text()).toContain('servicio no está disponible'));
     expect(text()).not.toContain('Todavía no tienes grupos'); button('Reintentar').click();
     await vi.waitFor(() => expect(text()).toContain('Todavía no tienes grupos'));
@@ -145,7 +150,7 @@ describe('group screens', () => {
     expect(location.hash).toBe('#groups/own');
   });
   it('does not retry a creation automatically after an ambiguous network outcome', async () => {
-    const client = stub(); client.create.mockRejectedValue(new ApiError(0)); await mount(client);
+    const client = stub(); client.create.mockRejectedValue(apiError(0)); await mount(client);
     await create('Friends'); await vi.waitFor(() => expect(text()).toContain('puede haberse procesado'));
     expect(client.create).toHaveBeenCalledTimes(1); expect(location.hash).toBe('#groups');
   });
@@ -161,12 +166,12 @@ describe('group screens', () => {
   it('hides all group details when membership is revoked during a member-page read', async () => {
     history.replaceState(null, '', '/#groups/own'); const client = stub(); await mount(client);
     await vi.waitFor(() => expect(text()).toContain('Miembros del grupo'));
-    client.members.mockRejectedValue(new ApiError(404)); button('Actualizar miembros').click();
+    client.members.mockRejectedValue(apiError(404)); button('Actualizar miembros').click();
     await vi.waitFor(() => expect(text()).toContain('no existe o ya no tienes acceso'));
     expect(text()).not.toContain('Our friends'); expect(text()).not.toContain('Inés');
   });
   it('uses the same unavailable message for missing or inaccessible group details', async () => {
-    history.replaceState(null, '', '/#groups/missing'); const client = stub(); client.find.mockRejectedValue(new ApiError(404));
+    history.replaceState(null, '', '/#groups/missing'); const client = stub(); client.find.mockRejectedValue(apiError(404));
     await mount(client); await vi.waitFor(() => expect(text()).toContain('El grupo no existe o ya no tienes acceso.'));
     expect(client.members).not.toHaveBeenCalled();
   });
@@ -183,11 +188,11 @@ describe('group screens', () => {
     await vi.waitFor(() => expect(text()).toContain('Family')); pending.resolve(own); await nextTick();
     expect(text()).not.toContain('Our friends');
     const oldMembers = deferred<Page<Member>>(); client.members.mockReturnValueOnce(oldMembers.promise);
-    button('Actualizar miembros').click(); await nextTick(); await go('#account'); oldMembers.reject(new ApiError(401));
+    button('Actualizar miembros').click(); await nextTick(); await go('#account'); oldMembers.reject(apiError(401));
     await nextTick(); await nextTick(); expect(text()).toContain(account.email); expect(text()).not.toContain('sesión ha caducado');
   });
   it('clears group data and returns to login when a current request reports an expired session', async () => {
-    const client = stub(); client.list.mockRejectedValue(new ApiError(401)); await mount(client);
+    const client = stub(); client.list.mockRejectedValue(apiError(401)); await mount(client);
     await vi.waitFor(() => expect(text()).toContain('Tu sesión ha caducado'));
     expect(document.querySelector('#password')).not.toBeNull(); expect(text()).not.toContain('Our friends');
   });

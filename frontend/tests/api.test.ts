@@ -1,9 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createAuthClient, errorMessage, socialLoginPath } from '../src/api.ts';
+import { ApplicationError } from '../src/application/errors/application-error.ts';
+import { authClientFor, socialLoginPath } from '../src/adapters/http/auth-client.ts';
+import { createHttpClient } from '../src/adapters/http/http-client.ts';
+import { errorMessage } from '../src/presentation/vue/error-message.ts';
+
+function createAuthClient(send: typeof fetch) {
+  return authClientFor(createHttpClient(send), { assign() {} });
+}
 
 const account = { id: 'self', email: 'self@example.test', displayName: 'Self', lastName: null, phone: null, emailVerifiedAtMs: null };
 describe('same-origin authentication client', () => {
-  it('starts Google through a fixed relative OAuth route', async () => {
+  it('starts Google through the injected browser redirect port and fixed relative OAuth route', () => {
+    const paths: string[] = [];
+    const client = authClientFor(createHttpClient(async () => new Response(null, { status: 204 })), { assign(path) { paths.push(path); } });
+    client.startSocialLogin('google');
+    expect(paths).toEqual(['/api/auth/google/start']);
     expect(socialLoginPath('google')).toBe('/api/auth/google/start');
   });
   it('updates profile only through the relative CSRF-protected PATCH route', async () => {
@@ -43,25 +54,25 @@ describe('same-origin authentication client', () => {
       expect(options.cache).toBe('no-store'); expect(options.redirect).toBe('error');
       expect(options.signal).toBeInstanceOf(AbortSignal);
     }
-    await expect(client.requestVerification()).rejects.toMatchObject({ status: 401 });
+    await expect(client.requestVerification()).rejects.toMatchObject({ kind: 'unauthorized' });
     expect(requests).toHaveLength(5);
   });
   it('forgets CSRF after revocation and rejects malformed account/session responses', async () => {
     let valid = true;
     const client = createAuthClient(async () => valid ? Response.json({ account, csrfToken: 'proof' }) : new Response(null, { status: 401 }));
-    await client.me(); valid = false; await expect(client.me()).rejects.toMatchObject({ status: 401 });
-    await expect(client.logout()).rejects.toMatchObject({ status: 401 });
+    await client.me(); valid = false; await expect(client.me()).rejects.toMatchObject({ kind: 'unauthorized' });
+    await expect(client.logout()).rejects.toMatchObject({ kind: 'unauthorized' });
     for (const value of [{ account, csrfToken: '' }, { account: { ...account, phone: 42 }, csrfToken: 'proof' }, { csrfToken: 'proof' }]) {
-      await expect(createAuthClient(async () => Response.json(value)).me()).rejects.toMatchObject({ status: 502 });
+      await expect(createAuthClient(async () => Response.json(value)).me()).rejects.toMatchObject({ kind: 'unavailable' });
     }
   });
   it('maps public failures generically without exposing response bodies or network exceptions', async () => {
     const client = createAuthClient(async () => Response.json({ error: 'private-provider-detail' }, { status: 429 }));
-    await expect(client.recover('self@example.test')).rejects.toMatchObject({ status: 429 });
-    expect(errorMessage(new ApiError(429))).toContain('quince minutos');
-    expect(errorMessage(new ApiError(400), 'Código inválido.')).toBe('Código inválido.');
+    await expect(client.recover('self@example.test')).rejects.toMatchObject({ kind: 'rate-limited' });
+    expect(errorMessage(new ApplicationError('rate-limited'))).toContain('quince minutos');
+    expect(errorMessage(new ApplicationError('invalid'), 'Código inválido.')).toBe('Código inválido.');
     const offline = createAuthClient(async () => { throw new Error('private-network-detail'); });
-    await expect(offline.me()).rejects.toMatchObject({ status: 0 });
+    await expect(offline.me()).rejects.toMatchObject({ kind: 'network' });
     expect(errorMessage(new Error('private-network-detail'))).not.toContain('private');
   });
   it('preserves structured field errors from API responses without exposing provider details', async () => {
@@ -74,7 +85,7 @@ describe('same-origin authentication client', () => {
       },
     }, { status: 400 }));
     await expect(client.register({ name: 'Self', email: 'invalid', password: '123456' })).rejects.toMatchObject({
-      status: 400,
+      kind: 'invalid',
       code: 'validation_error',
       fields: {
         email: 'Introduce un correo electrónico válido.',

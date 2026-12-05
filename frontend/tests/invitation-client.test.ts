@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createClients } from '../src/clients.ts';
+import { createClients } from '../src/bootstrap/clients.ts';
 
 const account = { id: 'self', email: 'self@example.test', displayName: 'Self', lastName: null, phone: null, emailVerifiedAtMs: null };
 const invitation = { email: 'guest@example.test', createdAtMs: 1, expiresAtMs: 1000, status: 'pending' };
@@ -12,7 +12,7 @@ describe('invitation HTTP contract', () => {
       if (options.method === 'GET') return Response.json({ invitations: [invitation], nextCursor: null });
       return new Response(null, { status: options.method === 'POST' && path !== '/api/invitations/accept' ? 202 : 204 });
     });
-    await expect(clients.invitations.send('group', invitation.email)).rejects.toMatchObject({ status: 401 });
+    await expect(clients.invitations.send('group', invitation.email)).rejects.toMatchObject({ kind: 'unauthorized' });
     await clients.auth.me();
     await clients.invitations.list('group /?', 'a+b@example.test');
     await clients.invitations.send('group /?', invitation.email);
@@ -39,15 +39,15 @@ describe('invitation HTTP contract', () => {
       { invitations: [{ ...invitation, expiresAtMs: 'wrong' }], nextCursor: null },
       { invitations: Array(21).fill(invitation), nextCursor: null },
       { invitations: [], nextCursor: 'impossible' }, { invitations: [invitation], nextCursor: 'same' }, {},
-    ]) await expect(clients.invitations.list('g', 'same')).rejects.toMatchObject({ status: 502 });
+    ]) await expect(clients.invitations.list('g', 'same')).rejects.toMatchObject({ kind: 'unavailable' });
   });
   it('propagates rate, expired-code and permission errors without provider body disclosure', async () => {
     let status = 429;
     const clients = createClients(async path => path === '/api/me' ? Response.json({ account, csrfToken: 'proof' })
       : Response.json({ error: 'private-provider-detail' }, { status }));
     await clients.auth.me();
-    await expect(clients.invitations.send('g', invitation.email)).rejects.toMatchObject({ status: 429 });
-    status = 400; await expect(clients.invitations.accept('a'.repeat(64))).rejects.toMatchObject({ status: 400 });
-    status = 404; await expect(clients.invitations.revoke('g', invitation.email)).rejects.toMatchObject({ status: 404 });
+    await expect(clients.invitations.send('g', invitation.email)).rejects.toMatchObject({ kind: 'rate-limited' });
+    status = 400; await expect(clients.invitations.accept('a'.repeat(64))).rejects.toMatchObject({ kind: 'invalid' });
+    status = 404; await expect(clients.invitations.revoke('g', invitation.email)).rejects.toMatchObject({ kind: 'not-found' });
   });
 });

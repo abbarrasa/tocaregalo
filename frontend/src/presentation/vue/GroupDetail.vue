@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
-import { ApiError, errorMessage } from './api.ts';
-import type { Group, GroupClient, Member } from './group-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import { errorMessage } from './error-message.ts';
+import type { Group, Member } from '../../application/models/group.ts';
+import type { GroupClient } from '../../application/ports/outgoing/group-client.ts';
 import { usePage } from './use-page.ts';
 import PageControls from './PageControls.vue';
 import OwnerInvitations from './OwnerInvitations.vue';
-import type { InvitationClient } from './invitation-client.ts';
+import type { InvitationClient } from '../../application/ports/outgoing/invitation-client.ts';
 const props = defineProps<{ groupId: string; actorId: string; client: GroupClient; invitationClient: InvitationClient }>();
 const emit = defineEmits<{ expired: []; busy: [value: boolean] }>();
 const group = shallowRef<Group | null>(null); const groupLoading = ref(false); const groupError = ref('');
@@ -37,9 +39,9 @@ async function removeMember() {
     removalNotice.value = 'Retirada procesada. Las invitaciones pendientes vigentes de esa persona se han cancelado.';
   } catch (failure) {
     if (request !== generation) return;
-    if (failure instanceof ApiError && failure.status === 401) { generation++; removing.value = false; selected.value = null; emit('busy', false); emit('expired'); return; }
-    if (failure instanceof ApiError && failure.status === 404) { hideUnavailable(); return; }
-    removalNotice.value = failure instanceof ApiError && failure.status === 409
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') { generation++; removing.value = false; selected.value = null; emit('busy', false); emit('expired'); return; }
+    if (failure instanceof ApplicationError && failure.kind === 'not-found') { hideUnavailable(); return; }
+    removalNotice.value = failure instanceof ApplicationError && failure.kind === 'conflict'
       ? 'El propietario no se puede retirar del grupo.'
       : 'No se pudo confirmar el resultado. La retirada puede haberse aplicado y el recálculo de eventos puede seguir pendiente. Se actualizarán miembros e invitaciones; no se repetirá la retirada automáticamente.';
   } finally {
@@ -61,8 +63,8 @@ async function loadGroup() {
     group.value = found; await fetchPage();
   } catch (failure) {
     if (request !== generation) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
-    else groupError.value = failure instanceof ApiError && failure.status === 404 ? unavailable : errorMessage(failure);
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
+    else groupError.value = failure instanceof ApplicationError && failure.kind === 'not-found' ? unavailable : errorMessage(failure);
   } finally { if (request === generation) groupLoading.value = false; }
 }
 watch(() => props.groupId, () => { void loadGroup(); }, { immediate: true });

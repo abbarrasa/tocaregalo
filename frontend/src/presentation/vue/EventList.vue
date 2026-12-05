@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { ApiError, errorMessage } from './api.ts';
-import type { EventClient } from './event-client.ts';
-import type { Group, GroupClient } from './group-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import { errorMessage } from './error-message.ts';
+import type { EventClient } from '../../application/ports/outgoing/event-client.ts';
+import type { Group } from '../../application/models/group.ts';
+import type { GroupClient } from '../../application/ports/outgoing/group-client.ts';
 import { formatEventTime, localClosureTime } from './event-time.ts';
 import { usePage } from './use-page.ts';
 import PageControls from './PageControls.vue';
@@ -22,8 +24,8 @@ async function load() {
     group.value = found; groupLoading.value = false; await fetchPage();
   } catch (failure) {
     if (request !== generation) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
-    else if (failure instanceof ApiError && failure.status === 404) unavailable();
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
+    else if (failure instanceof ApplicationError && failure.kind === 'not-found') unavailable();
     else groupError.value = errorMessage(failure);
   } finally { if (request === generation) groupLoading.value = false; }
 }
@@ -41,8 +43,8 @@ async function create() {
     if (request === generation) location.hash = '#events/' + encodeURIComponent(event.id);
   } catch (failure) {
     if (request !== generation) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
-    else if (failure instanceof ApiError && failure.status === 404) unavailable();
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
+    else if (failure instanceof ApplicationError && failure.kind === 'not-found') unavailable();
     else { formError.value = errorMessage(failure, 'Revisa la fecha de cierre; debe seguir siendo futura al llegar al servidor.'); await nextTick(); errorElement.value?.focus(); }
   } finally { if (request === generation) { saving.value = false; emit('busy', false); } }
 }

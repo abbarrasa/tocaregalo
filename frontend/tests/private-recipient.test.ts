@@ -1,10 +1,14 @@
+import { apiError, testClientSet } from './helpers/client-set.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
-import App from '../src/App.vue';
+import App from '../src/presentation/vue/App.vue';
 import { createTestNavigation } from './helpers/navigation.ts';
-import { ApiError, type AuthClient } from '../src/api.ts';
-import type { EventLifecycleClient, EventState } from '../src/event-lifecycle-client.ts';
-import type { RecipientClient, OwnRecipient } from '../src/recipient-client.ts';
+import { ApplicationError } from '../src/application/errors/application-error.ts';
+import type { AuthClient } from '../src/application/ports/outgoing/auth-client.ts';
+import type { EventLifecycleClient } from '../src/application/ports/outgoing/event-lifecycle-client.ts';
+import type { EventState } from '../src/application/models/event.ts';
+import type { RecipientClient } from '../src/application/ports/outgoing/recipient-client.ts';
+import type { OwnRecipient } from '../src/application/models/event.ts';
 const ready: EventState = { eventId: 'e', status: 'ready', drawId: 'draw', closedAtMs: null };
 const assignment: OwnRecipient = { drawId: 'draw', recipient: { accountId: 'person', displayName: 'Ana <privado>' } };
 const auth: AuthClient = {
@@ -29,10 +33,10 @@ function stubs() {
 let app: VueApp | undefined;
 async function mount(clients: ReturnType<typeof stubs>) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { navigation: createTestNavigation(), client: auth, groupClient: clients.groups, recipientClient: clients.recipients, lifecycleClient: clients.lifecycle, eventClient: {
+  app = createApp(App, { navigation: createTestNavigation(), clients: testClientSet({ auth, groups: clients.groups, recipients: clients.recipients, lifecycle: clients.lifecycle, events: {
     async find(id: string) { return { id, groupId: 'g', createdAtMs: 1000, closureAtMs: null }; }, async list() { return { items: [], nextCursor: null }; },
     async create() { return { id: 'e', groupId: 'g', createdAtMs: 1000, closureAtMs: null }; },
-  } }); app.mount(host); await vi.waitFor(() => expect(text()).toContain('Ver mi destinatario'));
+  } }) }); app.mount(host); await vi.waitFor(() => expect(text()).toContain('Ver mi destinatario'));
 }
 function text() { return document.body.textContent ?? ''; }
 function button(label: string) {
@@ -66,12 +70,12 @@ describe('private recipient UI', () => {
   });
   it.each([409, 404, 503, 0])('shows a generic assignment error (%s) without removing accessible event metadata', async status => {
     const clients = stubs(); if (status === 404) clients.lifecycle.state.mockResolvedValue({ ...ready, status: 'closed', closedAtMs: 2000 });
-    clients.recipients.find.mockRejectedValue(new ApiError(status)); await mount(clients); button('Ver mi destinatario').click();
+    clients.recipients.find.mockRejectedValue(apiError(status)); await mount(clients); button('Ver mi destinatario').click();
     await vi.waitFor(() => expect(text()).toContain(status === 409 ? 'asignación está pendiente' : status === 404 ? 'no está disponible para tu cuenta' : 'No se pudo consultar tu destinatario'));
     expect(text()).toContain('Detalle del evento'); expect(text()).not.toContain(assignment.recipient.displayName); expect(clients.recipients.find).toHaveBeenCalledTimes(1);
   });
   it('clears private UI on a current 401', async () => {
-    const clients = stubs(); clients.recipients.find.mockRejectedValue(new ApiError(401)); await mount(clients); button('Ver mi destinatario').click();
+    const clients = stubs(); clients.recipients.find.mockRejectedValue(apiError(401)); await mount(clients); button('Ver mi destinatario').click();
     await vi.waitFor(() => expect(text()).toContain('Tu sesión ha caducado')); expect(text()).not.toContain('Detalle del evento'); expect(text()).not.toContain('Mi destinatario');
   });
   it('allows a participant to read their closed snapshot through the own-assignment client', async () => {
@@ -94,7 +98,7 @@ describe('private recipient UI', () => {
     button('Ver mi destinatario').click(); await nextTick(); button('Actualizar estado').click(); old.resolve(assignment); await nextTick(); await nextTick();
     expect(text()).not.toContain(assignment.recipient.displayName);
     await vi.waitFor(() => expect(text()).toContain('Ver mi destinatario')); const late = deferred<OwnRecipient>(); clients.recipients.find.mockReturnValueOnce(late.promise);
-    button('Ver mi destinatario').click(); await nextTick(); await go('#events/next'); late.reject(new ApiError(401));
+    button('Ver mi destinatario').click(); await nextTick(); await go('#events/next'); late.reject(apiError(401));
     await vi.waitFor(() => expect(text()).toContain('Ver mi destinatario')); expect(text()).not.toContain('Tu sesión ha caducado'); expect(text()).not.toContain(assignment.recipient.displayName);
   });
 });

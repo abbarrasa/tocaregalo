@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref } from 'vue';
-import { ApiError, errorMessage, type AuthClient } from './api.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import type { AuthClient } from '../../application/ports/outgoing/auth-client.ts';
+import { errorMessage } from './error-message.ts';
 import { fieldError } from './form-errors.ts';
-import type { EntryPage } from './application/models/navigation.ts';
+import type { EntryPage } from '../../application/models/navigation.ts';
 
-export type { EntryPage } from './application/models/navigation.ts';
+export type { EntryPage } from '../../application/models/navigation.ts';
 const props = defineProps<{ page: EntryPage; client: AuthClient }>();
 const emit = defineEmits<{ authenticated: []; registered: []; reset: []; busy: [value: boolean] }>();
 const values = reactive<Record<string, string>>({ identifier: '', name: '', lastName: '', email: '', phone: '', password: '', confirm: '', token: '' });
@@ -49,7 +51,7 @@ async function submit() {
     if (props.page === 'reset') { await props.client.reset(values.token.trim(), values.password); emit('reset'); }
     values.password = ''; values.confirm = ''; values.token = '';
   } catch (failure) {
-    if (failure instanceof ApiError) fieldErrors.value = { ...failure.fields };
+    if (failure instanceof ApplicationError) fieldErrors.value = { ...failure.fields };
     if (failure instanceof FormInputError) {
       const message = failure.message;
       if (message.includes('seis caracteres')) fieldErrors.value.password = message;

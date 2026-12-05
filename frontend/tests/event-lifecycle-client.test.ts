@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createClients } from '../src/clients.ts';
-import { createHttpClient } from '../src/http-client.ts';
-import { eventLifecycleClientFor } from '../src/event-lifecycle-client.ts';
+import { createClients } from '../src/bootstrap/clients.ts';
+import { createHttpClient } from '../src/adapters/http/http-client.ts';
+import { eventLifecycleClientFor } from '../src/adapters/http/event-lifecycle-client.ts';
 const ready = { eventId: 'e /#', status: 'ready', drawId: 'd', closedAtMs: null };
 describe('event lifecycle client', () => {
   it('uses shared CSRF for bodyless mutations, fixed encoded routes and no CSRF for reads', async () => {
@@ -11,7 +11,7 @@ describe('event lifecycle client', () => {
       if (path === '/api/me') return Response.json({ account: { id: 'self', displayName: 'Self', email: 's@example.test', lastName: null, phone: null, emailVerifiedAtMs: null }, csrfToken: 'proof' });
       return Response.json({ event: String(path).endsWith('/close') ? { ...ready, status: 'closed', closedAtMs: 2000 } : ready });
     });
-    await expect(clients.lifecycle.draw(ready.eventId)).rejects.toMatchObject({ status: 401 }); expect(calls).toHaveLength(0);
+    await expect(clients.lifecycle.draw(ready.eventId)).rejects.toMatchObject({ kind: 'unauthorized' }); expect(calls).toHaveLength(0);
     await clients.auth.me(); await clients.lifecycle.state(ready.eventId); await clients.lifecycle.draw(ready.eventId); await clients.lifecycle.close(ready.eventId);
     expect(calls[1].path).toBe('/api/events/e%20%2F%23/draw'); expect(calls[1].options.method).toBe('GET');
     expect(new Headers(calls[1].options.headers).has('X-CSRF-Token')).toBe(false);
@@ -31,14 +31,14 @@ describe('event lifecycle client', () => {
       { event: { ...ready, drawId: '' } }, { event: { ...ready, closedAtMs: 3 } },
       { event: { ...ready, status: 'pending' } }, { event: { ...ready, status: 'closed', closedAtMs: null } },
       { event: { ...ready, status: 'closed', closedAtMs: 1.5 } },
-    ]) await expect(client.state(ready.eventId)).rejects.toMatchObject({ status: 502 });
-    value = { event: ready }; await expect(client.close(ready.eventId)).rejects.toMatchObject({ status: 502 });
-    value = { event: { ...ready, status: 'pending', drawId: null } }; await expect(client.draw(ready.eventId)).rejects.toMatchObject({ status: 502 });
+    ]) await expect(client.state(ready.eventId)).rejects.toMatchObject({ kind: 'unavailable' });
+    value = { event: ready }; await expect(client.close(ready.eventId)).rejects.toMatchObject({ kind: 'unavailable' });
+    value = { event: { ...ready, status: 'pending', drawId: null } }; await expect(client.draw(ready.eventId)).rejects.toMatchObject({ kind: 'unavailable' });
   });
   it('preserves generic conflict/unavailability errors without retrying or exposing bodies', async () => {
     let calls = 0; let status = 409;
     const http = createHttpClient(async () => { calls++; return Response.json({ error: 'private provider details' }, { status }); }); http.setCsrf('proof');
-    const client = eventLifecycleClientFor(http); await expect(client.draw('e')).rejects.toMatchObject({ status: 409 });
-    status = 503; await expect(client.close('e')).rejects.toMatchObject({ status: 503 }); expect(calls).toBe(2);
+    const client = eventLifecycleClientFor(http); await expect(client.draw('e')).rejects.toMatchObject({ kind: 'conflict' });
+    status = 503; await expect(client.close('e')).rejects.toMatchObject({ kind: 'unavailable' }); expect(calls).toBe(2);
   });
 });

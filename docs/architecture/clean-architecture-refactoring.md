@@ -385,7 +385,7 @@ After each delivery, run `npm test`, `npm run typecheck`, and `git diff --check`
 The first frontend slice extracts shared pagination coordination to
 `frontend/src/application/controllers/page-controller.ts` and the `Page<T>`
 model to `frontend/src/application/models/pagination.ts`. The Vue composable in
-`frontend/src/use-page.ts` remains the presentation adapter: it owns reactive
+`frontend/src/presentation/vue/use-page.ts` remains the presentation adapter: it owns reactive
 state, lifecycle invalidation, and the existing 401/404 messaging while using
 the framework-independent controller to fence stale page results. Four tests
 exercise the controller under the Node environment without Vue or a DOM.
@@ -399,31 +399,46 @@ and replacement, composed from `frontend/src/main.ts`. `App.vue` consumes the
 controller and keeps rendering, focus, notices, and child lifecycle in Vue.
 Controller tests run under Node; existing jsdom screen tests cover route
 integration, busy-operation navigation fences, session exit, and invitation
-acceptance. Feature-specific HTTP client contracts and implementations remain
-to be separated into their application and adapter layers.
+acceptance.
 
-The future structure will be:
+The third slice moves API models, error kinds, and client contracts to
+`frontend/src/application/models/`, `application/errors/`, and
+`application/ports/outgoing/`. Concrete auth, group, invitation, event, lifecycle,
+recipient, pagination, and shared HTTP implementations live in
+`frontend/src/adapters/http/`; hash and OAuth redirects are implemented under
+`adapters/browser/`. HTTP statuses become neutral application error kinds before
+Vue presentation handles them. `frontend/src/bootstrap/clients.ts` composes one
+shared CSRF-aware transport and all clients, and `main.ts` injects that set into
+`App.vue`. Client contract tests retain route, request, parsing, and failure
+coverage; a dependency test checks that application and Vue sources do not
+import concrete adapters.
+
+The frontend structure now in place is:
 
 ```text
 frontend/src/
 ├── application/
+│   ├── errors/
 │   ├── models/
-│   ├── ports/
+│   ├── ports/outgoing/
 │   └── controllers/
 ├── adapters/
 │   ├── http/
 │   └── browser/
-├── presentation/
-│   └── vue/
+├── presentation/vue/
+│   ├── App.vue
+│   ├── use-page.ts
+│   └── ... Vue components and presentation helpers
+├── bootstrap/clients.ts
 ├── main.ts
 └── style.css
 ```
 
-Extract models and ports from `api.ts` and the feature-specific clients into `application/`. Move client and transport implementations to `adapters/http/`. Separate navigation and `location.assign` into `adapters/browser/`. Keep client construction in the composition root for each app instance.
+The client and transport extraction is implemented. Remaining frontend phase work is to extract feature-specific coordination from Vue components into framework-independent application controllers while preserving presentation behavior and stale-response protections.
 
 Extract reusable orchestration from `App.vue`, `GroupDetail.vue`, `EventLifecycle.vue`, `PrivateRecipient.vue`, other forms, and `use-page.ts` into controllers. Vue retains rendering, reactivity, visual lifecycle management, accessibility, and focus. Controllers preserve stale-response invalidation, private-state clearing, exclusion of concurrent operations, and read-based reconciliation after uncertain outcomes.
 
-Controller tests must run without Vue or the DOM. Existing component and client tests retain integration coverage. React could replace presentation and reactive integration while reusing these controllers and the independent transport.
+Controller tests must run without Vue or the DOM. Existing component and client tests retain integration coverage. React could replace presentation and reactive integration while reusing these controllers, application ports, and the independent HTTP transport.
 
 ## Completion criteria and scope limits
 
@@ -433,4 +448,4 @@ The work preserves the current cost of complete snapshots and batches that grow 
 
 ## Backend phase status
 
-The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend phase two is underway: pagination and hash navigation have framework-independent controllers; feature client boundaries and remaining controllers are pending.
+The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend phase two is underway: pagination and hash navigation have framework-independent controllers; HTTP client contracts, neutral errors, shared transport and OAuth redirect are now separated into application, adapters and bootstrap; feature-specific orchestration controllers remain pending.

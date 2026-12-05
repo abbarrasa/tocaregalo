@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { ApiError, errorMessage } from './api.ts';
-import type { EventClient, GroupEvent } from './event-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import { errorMessage } from './error-message.ts';
+import type { GroupEvent } from '../../application/models/event.ts';
+import type { EventClient } from '../../application/ports/outgoing/event-client.ts';
 import { formatEventTime } from './event-time.ts';
 import EventLifecycle from './EventLifecycle.vue';
-import type { EventLifecycleClient } from './event-lifecycle-client.ts';
-import type { GroupClient } from './group-client.ts';
+import type { EventLifecycleClient } from '../../application/ports/outgoing/event-lifecycle-client.ts';
+import type { GroupClient } from '../../application/ports/outgoing/group-client.ts';
 import PrivateRecipient from './PrivateRecipient.vue';
-import type { RecipientClient } from './recipient-client.ts';
+import type { RecipientClient } from '../../application/ports/outgoing/recipient-client.ts';
 const props = defineProps<{ eventId: string; client: Pick<EventClient, 'find'>; lifecycle: EventLifecycleClient; groups: Pick<GroupClient, 'find'>; actorId: string; recipients: RecipientClient }>();
 const emit = defineEmits<{ expired: []; busy: [value: boolean] }>();
 const event = shallowRef<GroupEvent | null>(null); const loading = ref(true); const error = ref(''); let generation = 0;
@@ -19,8 +21,8 @@ async function load() {
   try { const found = await props.client.find(props.eventId); if (request === generation) event.value = found; }
   catch (failure) {
     if (request !== generation) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
-    else error.value = failure instanceof ApiError && failure.status === 404 ? 'El evento no existe o ya no tienes acceso.' : errorMessage(failure);
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
+    else error.value = failure instanceof ApplicationError && failure.kind === 'not-found' ? 'El evento no existe o ya no tienes acceso.' : errorMessage(failure);
   } finally { if (request === generation) loading.value = false; }
 }
 onMounted(() => { void load(); }); onBeforeUnmount(() => { generation++; });

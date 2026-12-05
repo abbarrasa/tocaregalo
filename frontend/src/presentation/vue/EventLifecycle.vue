@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import { ApiError, errorMessage } from './api.ts';
-import type { EventLifecycleClient, EventState } from './event-lifecycle-client.ts';
-import type { GroupClient } from './group-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import { errorMessage } from './error-message.ts';
+import type { EventLifecycleClient } from '../../application/ports/outgoing/event-lifecycle-client.ts';
+import type { EventState } from '../../application/models/event.ts';
+import type { GroupClient } from '../../application/ports/outgoing/group-client.ts';
 import { formatEventTime } from './event-time.ts';
 const props = defineProps<{ eventId: string; groupId: string; actorId: string; client: EventLifecycleClient; groups: Pick<GroupClient, 'find'> }>();
 const emit = defineEmits<{ expired: []; unavailable: []; busy: [value: boolean]; working: [value: boolean] }>();
@@ -11,9 +13,9 @@ const error = ref(''); const notice = ref(''); const selected = ref<'draw' | 'cl
 const confirmationElement = ref<HTMLElement>(); const messageElement = ref<HTMLElement>(); let trigger: HTMLElement | null = null; let generation = 0;
 const labels = { pending: 'Pendiente de sorteo actualizado', ready: 'Sorteo actualizado', closed: 'Cerrado' };
 function accessFailure(failure: unknown): boolean {
-  if (failure instanceof ApiError && (failure.status === 401 || failure.status === 404)) {
+  if (failure instanceof ApplicationError && (failure.kind === 'unauthorized' || failure.kind === 'not-found')) {
     generation++; state.value = null; owner.value = false; selected.value = null; busy.value = false; loading.value = false;
-    emit('busy', false); emit('working', false); if (failure.status === 401) emit('expired'); else emit('unavailable'); return true;
+    emit('busy', false); emit('working', false); if (failure.kind === 'unauthorized') emit('expired'); else emit('unavailable'); return true;
   }
   return false;
 }
@@ -48,7 +50,7 @@ async function execute() {
     notice.value = operation === 'close' ? 'Cierre confirmado por el servidor. Las asignaciones han quedado fijadas.' : 'Sorteo actualizado confirmado por el servidor. Sin cambios de miembros se conserva el mismo sorteo.';
   } catch (failure) {
     if (request !== generation || accessFailure(failure)) return;
-    notice.value = failure instanceof ApiError && failure.status === 409
+    notice.value = failure instanceof ApplicationError && failure.kind === 'conflict'
       ? 'No se pudo completar la operación: el evento puede estar cerrado, tener menos de tres miembros o haber cambiado su membresía. Se consultará el estado actual.'
       : 'No se pudo confirmar la operación. Puede haberse procesado; se consultará el estado actual sin repetirla automáticamente.';
     // Read-only reconciliation: an HTTP/network error is not proof of rollback.

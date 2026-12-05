@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ApiError, errorMessage, type Account, type AuthClient } from './api.ts';
-import { createClients } from './clients.ts';
-import type { NavigationController } from './application/controllers/navigation-controller.ts';
-import type { EntryPage, PrivatePage } from './application/models/navigation.ts';
-import type { GroupClient } from './group-client.ts';
-import type { InvitationClient } from './invitation-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import type { Account } from '../../application/models/account.ts';
+import { errorMessage } from './error-message.ts';
+import type { ApplicationClients } from '../../application/ports/outgoing/application-clients.ts';
+import type { NavigationController } from '../../application/controllers/navigation-controller.ts';
+import type { EntryPage, PrivatePage } from '../../application/models/navigation.ts';
 import AcceptInvitation from './AcceptInvitation.vue';
-import type { EventClient } from './event-client.ts';
-import type { EventLifecycleClient } from './event-lifecycle-client.ts';
-import type { RecipientClient } from './recipient-client.ts';
 import EventList from './EventList.vue';
 import EventDetail from './EventDetail.vue';
 import GroupList from './GroupList.vue';
@@ -17,14 +14,8 @@ import GroupDetail from './GroupDetail.vue';
 import AuthForm from './AuthForm.vue';
 import AccountPanel from './AccountPanel.vue';
 import BrandMark from './BrandMark.vue';
-const props = defineProps<{ navigation: NavigationController; client?: AuthClient; groupClient?: GroupClient; invitationClient?: InvitationClient; eventClient?: EventClient; lifecycleClient?: EventLifecycleClient; recipientClient?: RecipientClient }>();
-const defaults = createClients();
-const client = props.client ?? defaults.auth;
-const groupClient = props.groupClient ?? defaults.groups;
-const invitationClient = props.invitationClient ?? defaults.invitations;
-const eventClient = props.eventClient ?? defaults.events;
-const lifecycleClient = props.lifecycleClient ?? defaults.lifecycle;
-const recipientClient = props.recipientClient ?? defaults.recipients;
+const props = defineProps<{ navigation: NavigationController; clients: ApplicationClients }>();
+const { auth: client, groups: groupClient, invitations: invitationClient, events: eventClient, lifecycle: lifecycleClient, recipients: recipientClient } = props.clients;
 const account = ref<Account | null>(null); const loading = ref(true); const busy = ref(false);
 const notice = ref(''); const error = ref(''); const heading = ref<HTMLElement>();
 const navigationState = ref(props.navigation.state);
@@ -51,7 +42,7 @@ async function refresh() {
   loading.value = true; error.value = '';
   try { account.value = await client.me(); }
   catch (failure) {
-    if (failure instanceof ApiError && failure.status === 401) account.value = null;
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') account.value = null;
     else { account.value = null; error.value = errorMessage(failure); }
   } finally { loading.value = false; void focusContent(); }
 }

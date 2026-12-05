@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { ApiError, errorMessage } from './api.ts';
-import type { GroupClient } from './group-client.ts';
+import { ApplicationError } from '../../application/errors/application-error.ts';
+import { errorMessage } from './error-message.ts';
+import type { GroupClient } from '../../application/ports/outgoing/group-client.ts';
 import { usePage } from './use-page.ts';
 import PageControls from './PageControls.vue';
 const props = defineProps<{ client: GroupClient; actorId: string }>();
@@ -25,7 +26,7 @@ async function create() {
     if (active) { name.value = ''; location.hash = '#groups/' + encodeURIComponent(group.id); }
   } catch (failure) {
     if (!active) return;
-    if (failure instanceof ApiError && failure.status === 401) emit('expired');
+    if (failure instanceof ApplicationError && failure.kind === 'unauthorized') emit('expired');
     else {
       formError.value = errorMessage(failure, 'Revisa el nombre del grupo.');
       await nextTick(); errorElement.value?.focus();

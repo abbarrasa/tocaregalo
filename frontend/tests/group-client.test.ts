@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createClients } from '../src/clients.ts';
-import { createHttpClient } from '../src/http-client.ts';
-import { groupClientFor } from '../src/group-client.ts';
+import { createClients } from '../src/bootstrap/clients.ts';
+import { createHttpClient } from '../src/adapters/http/http-client.ts';
+import { groupClientFor } from '../src/adapters/http/group-client.ts';
 
 const account = { id: 'self', email: 'self@example.test', displayName: 'Self', lastName: null, phone: null, emailVerifiedAtMs: null };
 const group = { id: 'g', name: 'Friends', ownerAccountId: 'self', createdAtMs: 1000 };
@@ -14,14 +14,14 @@ describe('focused group client', () => {
       requests.push({ path: String(path), options });
       return path === '/api/me' ? Response.json({ account, csrfToken: 'proof' }) : new Response(null, { status });
     });
-    await expect(clients.groups.removeMember('g', 'p')).rejects.toMatchObject({ status: 401 });
+    await expect(clients.groups.removeMember('g', 'p')).rejects.toMatchObject({ kind: 'unauthorized' });
     expect(requests).toHaveLength(0);
     await clients.auth.me(); await clients.groups.removeMember('g /?', 'p /#');
     expect(requests[1].path).toBe('/api/groups/g%20%2F%3F/members/p%20%2F%23');
     expect(requests[1].options.method).toBe('DELETE'); expect(requests[1].options.body).toBeUndefined();
     expect(requests[1].options.credentials).toBe('same-origin'); expect(requests[1].options.cache).toBe('no-store');
     expect(new Headers(requests[1].options.headers).get('X-CSRF-Token')).toBe('proof');
-    status = 503; await expect(clients.groups.removeMember('g', 'p')).rejects.toMatchObject({ status: 503 });
+    status = 503; await expect(clients.groups.removeMember('g', 'p')).rejects.toMatchObject({ kind: 'unavailable' });
     expect(requests).toHaveLength(3);
   });
   it('shares CSRF with authentication, bounds pages and encodes IDs/cursors without actor overrides', async () => {
@@ -34,7 +34,7 @@ describe('focused group client', () => {
       if (String(path).startsWith('/api/groups?')) return Response.json({ groups: [group], nextCursor: null });
       return Response.json({ group });
     });
-    await expect(clients.groups.create('Friends')).rejects.toMatchObject({ status: 401 });
+    await expect(clients.groups.create('Friends')).rejects.toMatchObject({ kind: 'unauthorized' });
     await clients.auth.me(); await clients.groups.create('Friends');
     await clients.groups.list('cursor +/&'); await clients.groups.find('group /?#'); await clients.groups.members('group /?#', 'person +/');
     expect(requests[1].path).toBe('/api/groups'); expect(requests[1].options.body).toBe(JSON.stringify({ name: 'Friends' }));
@@ -55,10 +55,10 @@ describe('focused group client', () => {
       {}, { groups: [], nextCursor: 'impossible' }, { groups: [group], nextCursor: 'same' },
       { groups: [group], nextCursor: 123 }, { groups: Array(21).fill(group), nextCursor: null },
       { groups: [{ ...group, createdAtMs: 'wrong' }], nextCursor: null },
-    ]) await expect(client.list('same')).rejects.toMatchObject({ status: 502 });
+    ]) await expect(client.list('same')).rejects.toMatchObject({ kind: 'unavailable' });
     value = { group: { ...group, email: 'private@example.test' } }; expect(await client.find('g')).toEqual(group);
     value = { members: [{ ...member, isOwner: 'yes' }], nextCursor: null };
-    await expect(client.members('g', null)).rejects.toMatchObject({ status: 502 });
+    await expect(client.members('g', null)).rejects.toMatchObject({ kind: 'unavailable' });
   });
   it('does not clear a newer CSRF proof when an obsolete request returns 401', async () => {
     let finish: ((response: Response) => void) | undefined;
@@ -70,14 +70,14 @@ describe('focused group client', () => {
     });
     await clients.auth.me(); const old = clients.groups.list(null).catch(error => error);
     await clients.auth.me(); finish?.(new Response(null, { status: 401 }));
-    expect(await old).toMatchObject({ status: 401 }); await expect(clients.groups.create('Friends')).resolves.toEqual(group);
+    expect(await old).toMatchObject({ kind: 'unauthorized' }); await expect(clients.groups.create('Friends')).resolves.toEqual(group);
   });
   it('revoked sessions prevent subsequent protected creation', async () => {
     let revoked = false;
     const clients = createClients(async path => path === '/api/me' ? Response.json({ account, csrfToken: 'proof' })
       : revoked ? new Response(null, { status: 401 }) : Response.json({ group }));
     await clients.auth.me(); revoked = true;
-    await expect(clients.groups.find('missing')).rejects.toMatchObject({ status: 401 });
-    await expect(clients.groups.create('Friends')).rejects.toMatchObject({ status: 401 });
+    await expect(clients.groups.find('missing')).rejects.toMatchObject({ kind: 'unauthorized' });
+    await expect(clients.groups.create('Friends')).rejects.toMatchObject({ kind: 'unauthorized' });
   });
 });

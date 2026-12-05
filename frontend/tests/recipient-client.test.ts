@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createClients } from '../src/clients.ts';
-import { recipientClientFor } from '../src/recipient-client.ts';
-import { createHttpClient } from '../src/http-client.ts';
+import { createClients } from '../src/bootstrap/clients.ts';
+import { recipientClientFor } from '../src/adapters/http/recipient-client.ts';
+import { createHttpClient } from '../src/adapters/http/http-client.ts';
 const recipient = { drawId: 'draw', recipient: { accountId: 'person', displayName: 'Ana' } };
 describe('private recipient client', () => {
   it('uses only the encoded event route and session cookies without CSRF or identity overrides', async () => {
@@ -23,10 +23,10 @@ describe('private recipient client', () => {
     expect(await client.find('e')).toEqual(recipient);
     for (value of [{}, { ...recipient, drawId: '' }, { ...recipient, drawId: 1 }, { ...recipient, recipient: null },
       { ...recipient, recipient: { accountId: '', displayName: 'Name' } }, { ...recipient, recipient: { accountId: 'id', displayName: ' ' } },
-      { ...recipient, recipient: { accountId: 'id', displayName: 123 } }]) await expect(client.find('e')).rejects.toMatchObject({ status: 502 });
+      { ...recipient, recipient: { accountId: 'id', displayName: 123 } }]) await expect(client.find('e')).rejects.toMatchObject({ kind: 'unavailable' });
   });
   it.each([401, 404, 409, 503])('preserves generic status %s without retry or provider body exposure', async status => {
     let calls = 0; const client = recipientClientFor(createHttpClient(async () => { calls++; return Response.json({ error: 'private details' }, { status }); }));
-    await expect(client.find('e')).rejects.toMatchObject({ status }); expect(calls).toBe(1);
+    await expect(client.find('e')).rejects.toMatchObject({ kind: status === 401 ? 'unauthorized' : status === 404 ? 'not-found' : status === 409 ? 'conflict' : 'unavailable' }); expect(calls).toBe(1);
   });
 });
