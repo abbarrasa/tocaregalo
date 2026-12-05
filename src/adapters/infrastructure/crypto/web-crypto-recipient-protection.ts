@@ -38,14 +38,25 @@ export async function decryptRecipient(keys: ReadonlyMap<string, RecipientDecryp
 export class WebCryptoRecipientProtection implements RecipientProtection {
   private readonly loadWriteKey: () => Promise<RecipientKey>;
   private readonly loadReadKey: (id: string) => Promise<RecipientDecryptionKey>;
+  private writeKeyPromise: Promise<RecipientKey> | undefined;
 
   constructor(loadWriteKey: () => Promise<RecipientKey>, loadReadKey: (id: string) => Promise<RecipientDecryptionKey>) {
     this.loadWriteKey = loadWriteKey;
     this.loadReadKey = loadReadKey;
   }
 
+  private writeKey(): Promise<RecipientKey> {
+    if (!this.writeKeyPromise) {
+      this.writeKeyPromise = this.loadWriteKey().catch(error => {
+        this.writeKeyPromise = undefined;
+        throw error;
+      });
+    }
+    return this.writeKeyPromise;
+  }
+
   async encrypt(scope: AssignmentScope, recipientId: string): Promise<RecipientEnvelope> {
-    return encryptRecipient(await this.loadWriteKey(), scope, recipientId);
+    return encryptRecipient(await this.writeKey(), scope, recipientId);
   }
 
   async decrypt(scope: AssignmentScope, envelope: RecipientEnvelope): Promise<string> {
