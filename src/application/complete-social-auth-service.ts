@@ -4,16 +4,10 @@ import type { Clock } from './ports/outgoing/clock.ts';
 import type { OAuthStateSecurity } from './ports/outgoing/oauth-state-security.ts';
 import type { OAuthStateStore } from './ports/outgoing/oauth-state-store.ts';
 import type { SocialProvider } from './ports/outgoing/social-provider.ts';
+import type { CompleteSocialAuth, CompleteSocialAuthResult } from './ports/incoming/social-auth.ts';
 import { SocialAuthError } from '../domain/social-auth.ts';
 
-export type CompleteSocialAuthResult =
-  | { kind: 'invalid' }
-  | { kind: 'unavailable' }
-  | { kind: 'provider-error'; status: number; stage: SocialAuthError['stage'] }
-  | { kind: 'provider-failure'; cause: unknown }
-  | { kind: 'authenticated'; token: string; remainingMs: number };
-
-export class CompleteSocialAuthService {
+export class CompleteSocialAuthService implements CompleteSocialAuth {
   private readonly states: OAuthStateStore;
   private readonly provider: SocialProvider;
   private readonly security: OAuthStateSecurity;

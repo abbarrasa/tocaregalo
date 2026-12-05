@@ -1,5 +1,4 @@
-import { CompleteSocialAuthService } from '../../application/complete-social-auth-service.ts';
-import { StartSocialAuthService } from '../../application/start-social-auth-service.ts';
+import type { CompleteSocialAuth, StartSocialAuth } from '../../application/ports/incoming/social-auth.ts';
 import { applicationOrigin } from './security/application-origin.ts';
 import { sessionCookie } from './session-cookie.ts';
 import { SocialAccountAdoptionError } from '../../application/errors/social-auth-errors.ts';
@@ -7,8 +6,8 @@ import { strictNoStoreJson as json } from './presenters/json-response.ts';
 import { socialCallbackQueryInput } from './validation/social-auth.ts';
 
 interface SocialAuthDependencies {
-  startSocialAuth: StartSocialAuthService;
-  completeSocialAuth: CompleteSocialAuthService;
+  startSocialAuth: StartSocialAuth;
+  completeSocialAuth: CompleteSocialAuth;
   applicationOrigin: string;
   sessionTtlSeconds: string;
 }

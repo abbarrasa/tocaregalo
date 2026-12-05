@@ -2,10 +2,11 @@ import type { Clock } from './ports/outgoing/clock.ts';
 import type { OAuthStateSecurity } from './ports/outgoing/oauth-state-security.ts';
 import type { OAuthStateStore } from './ports/outgoing/oauth-state-store.ts';
 import type { SocialProvider } from './ports/outgoing/social-provider.ts';
+import type { StartSocialAuth } from './ports/incoming/social-auth.ts';
 
 export const oauthStateTtlMs = 10 * 60 * 1000;
 
-export class StartSocialAuthService {
+export class StartSocialAuthService implements StartSocialAuth {
   private readonly states: OAuthStateStore;
   private readonly provider: SocialProvider;
   private readonly security: OAuthStateSecurity;

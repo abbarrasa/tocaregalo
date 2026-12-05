@@ -142,8 +142,10 @@ test('domain and application typecheck without platform globals or external pack
 test('social HTTP adapter depends on application ports instead of concrete infrastructure or persistence', () => {
   const source = readFileSync('src/adapters/http/social-auth-routes.ts', 'utf8');
   assert.doesNotMatch(source, /(?:infrastructure|persistence)/);
-  assert.match(source, /StartSocialAuthService/);
-  assert.match(source, /CompleteSocialAuthService/);
+  assert.match(source, /ports\/incoming\/social-auth\.ts/);
+  assert.match(source, /startSocialAuth: StartSocialAuth/);
+  assert.match(source, /completeSocialAuth: CompleteSocialAuth/);
+  assert.doesNotMatch(source, /(?:Start|Complete)SocialAuthService/);
   assert.doesNotMatch(source, /getRandomValues|oauthStates\.(?:insert|find|consume)|google\.exchange|socialAuth\.login/);
 });
 
