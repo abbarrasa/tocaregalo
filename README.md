@@ -354,9 +354,8 @@ Los adaptadores HTTP, D1 e infraestructura están en `src/adapters/`; los servic
 de aplicación y las reglas de dominio permanecen en `src/application/` y
 `src/domain/`. La composición de dependencias está en `src/bootstrap/` y
 `src/worker.ts` conserva los puntos de entrada `fetch` y `scheduled` de Cloudflare.
-El informe de arquitectura registra el alcance completado del backend y la fase
-pendiente de extracción del frontend en
-[el informe de arquitectura](docs/architecture/clean-architecture-refactoring.md).
+El informe de arquitectura documenta el alcance y el estado de la refactorización
+del backend en [el informe de arquitectura](docs/architecture/clean-architecture-refactoring.md).
 
 ## Persistencia D1
 
