@@ -133,6 +133,34 @@ test('social identity resolution links a verified existing account successfully'
   db.close();
 });
 
+test('existing social identity returns the account email verification timestamp', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE accounts (
+    id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
+    last_name TEXT, phone TEXT, created_at_ms INTEGER NOT NULL,
+    email_verified_at_ms INTEGER
+  ); CREATE TABLE social_accounts (
+    provider TEXT NOT NULL, subject TEXT NOT NULL, account_id TEXT NOT NULL,
+    email TEXT NOT NULL, linked_at_ms INTEGER NOT NULL,
+    PRIMARY KEY(provider, subject), UNIQUE(provider, account_id)
+  );`);
+  db.prepare(`INSERT INTO accounts VALUES (?, ?, ?, NULL, NULL, ?, ?)`).run(
+    'existing', 'linked@example.test', 'Linked', 100, 150,
+  );
+  db.prepare(`INSERT INTO social_accounts VALUES (?, ?, ?, ?, ?)`).run(
+    'google', 'google-existing', 'existing', 'linked@example.test', 150,
+  );
+  const repository = new SocialAccountsRepository(socialDatabaseFixture(db));
+
+  const account = await repository.resolve({
+    provider: 'google', subject: 'google-existing', email: 'linked@example.test',
+    displayName: 'Linked', linkedAtMs: 200, newAccountId: 'unused-account-id',
+  });
+
+  assert.equal(account.emailVerifiedAtMs, 150);
+  db.close();
+});
+
 test('social account creation persists the ID supplied by the application', async () => {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE accounts (
@@ -477,4 +505,19 @@ test('OAuth provider failures map neutral application reasons to existing HTTP s
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.deepEqual(await response.json(), { error: 'Social authentication unavailable' });
   }
+});
+
+test('OAuth callback presents a neutral unavailable outcome without provider details', async () => {
+  const response = await handleSocialAuthRequest(new Request(
+    'https://localhost:5173/api/auth/google/callback?state=state&code=code',
+    { headers: { Cookie: `${oauthStateCookieName}=${'b'.repeat(43)}` } },
+  ), {
+    startSocialAuth: { async execute() { return null; } },
+    completeSocialAuth: { async execute() { return { kind: 'unavailable' }; } },
+    applicationOrigin: 'https://localhost:5173',
+    sessionTtlSeconds: '60',
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'Authentication unavailable' });
+  assert.equal(response.headers.get('Set-Cookie'), expiredOAuthStateCookie());
 });

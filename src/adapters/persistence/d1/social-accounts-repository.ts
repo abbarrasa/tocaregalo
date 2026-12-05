@@ -29,7 +29,8 @@ export class SocialAccountsRepository implements SocialIdentityStore {
     }
 
     const existing = await this.db.prepare(`SELECT a.id, a.email, a.display_name AS displayName,
-      a.last_name AS lastName, a.phone, a.created_at_ms AS createdAtMs
+      a.last_name AS lastName, a.phone, a.created_at_ms AS createdAtMs,
+      a.email_verified_at_ms AS emailVerifiedAtMs
       FROM social_accounts s JOIN accounts a ON a.id = s.account_id
       WHERE s.provider = ? AND s.subject = ?`)
       .bind(input.provider, input.subject)

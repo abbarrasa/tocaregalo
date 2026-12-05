@@ -37,7 +37,7 @@ export class CompleteSocialAuthService implements CompleteSocialAuth {
       identity = await this.provider.exchange(input.code);
     } catch (error) {
       if (error instanceof SocialProviderError) return { kind: 'provider-error', reason: error.reason };
-      return { kind: 'provider-failure', cause: error };
+      return { kind: 'unavailable' };
     }
     if (!await this.states.consume(stateHash, this.provider.id, this.clock.now())) return { kind: 'invalid' };
 

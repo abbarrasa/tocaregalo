@@ -183,6 +183,7 @@ test('social application failure contracts do not expose provider implementation
   const incoming = readFileSync('src/application/ports/incoming/social-auth.ts', 'utf8');
   assert.match(errors, /SocialProviderFailureReason = 'invalid' \| 'unavailable'/);
   assert.doesNotMatch(errors + incoming, /\bstage\b|\bjwks\b|\bconfiguration\b/);
+  assert.doesNotMatch(incoming, /provider-failure|cause:\s*unknown/);
 });
 
 test('application use cases collaborate through contracts instead of concrete service classes', () => {

@@ -86,7 +86,7 @@ test('OAuth callback consumes state before rejecting invalid session TTL and cla
   const unexpectedProviderFailure = new Error('provider failed');
   const rejectedProvider = fixture({ providerError: unexpectedProviderFailure });
   assert.deepEqual(await rejectedProvider.service.execute({ state: 'state-1', browserBinding: 'state-hash', code: 'authorization-code', sessionTtlSeconds: '1' }),
-    { kind: 'provider-failure', cause: unexpectedProviderFailure });
+    { kind: 'unavailable' });
   assert.deepEqual(rejectedProvider.calls, ['hash', 'find', 'exchange']);
 
   const knownProviderError = fixture({ providerError: new SocialProviderError('invalid') });

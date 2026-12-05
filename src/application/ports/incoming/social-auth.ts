@@ -8,7 +8,6 @@ export type CompleteSocialAuthResult =
   | { kind: 'invalid' }
   | { kind: 'unavailable' }
   | { kind: 'provider-error'; reason: SocialProviderFailureReason }
-  | { kind: 'provider-failure'; cause: unknown }
   | { kind: 'authenticated'; token: string; remainingMs: number };
 
 export interface CompleteSocialAuth {
