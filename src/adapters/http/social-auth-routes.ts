@@ -1,0 +1,96 @@
+import type { CompleteSocialAuth, StartSocialAuth } from '../../application/ports/incoming/social-auth.ts';
+import { applicationOrigin } from './security/application-origin.ts';
+import { sessionCookie } from './session-cookie.ts';
+import { SocialAccountAdoptionError } from '../../application/errors/social-auth-errors.ts';
+import { strictNoStoreJson as json } from './presenters/json-response.ts';
+import { socialCallbackQueryInput } from './validation/social-auth.ts';
+
+interface SocialAuthDependencies {
+  startSocialAuth: StartSocialAuth;
+  completeSocialAuth: CompleteSocialAuth;
+  applicationOrigin: string;
+  sessionTtlSeconds: string;
+}
+
+export const oauthStateCookieName = '__Host-tocaregalo_oauth_state';
+const oauthStateCookieAttributes = 'Path=/; Secure; HttpOnly; SameSite=Lax';
+
+export function oauthStateCookie(stateHash: string): string {
+  if (!/^[A-Za-z0-9_-]{43,44}$/.test(stateHash)) throw new RangeError('Invalid OAuth state binding.');
+  return `${oauthStateCookieName}=${stateHash}; ${oauthStateCookieAttributes}; Max-Age=600`;
+}
+
+export function expiredOAuthStateCookie(): string {
+  return `${oauthStateCookieName}=; ${oauthStateCookieAttributes}; Max-Age=0`;
+}
+
+function readOAuthStateCookie(cookie: string | null): string | null {
+  const matches = (cookie ?? '').split(';').map(part => part.trim())
+    .filter(part => part.split('=', 1)[0] === oauthStateCookieName);
+  if (matches.length !== 1) return null;
+  const value = matches[0].slice(oauthStateCookieName.length + 1);
+  return /^[A-Za-z0-9_-]{43,44}$/.test(value) ? value : null;
+}
+
+export async function handleSocialAuthRequest(request: Request, dependencies: SocialAuthDependencies): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = applicationOrigin(dependencies.applicationOrigin);
+  if (!origin) return json({ error: 'Authentication unavailable' }, 503);
+  if (url.pathname === '/api/auth/google/start') {
+    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+    const started = await dependencies.startSocialAuth.execute();
+    if (!started) return json({ error: 'Authentication unavailable' }, 503);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: started.authorizationUrl,
+        'Set-Cookie': oauthStateCookie(started.stateHash),
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+  if (url.pathname === '/api/auth/google/callback') {
+    if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+    const callback = socialCallbackQueryInput(url.searchParams);
+    if (callback.kind === 'provider-error') return new Response(null, {
+      status: 302,
+      headers: { Location: origin + '/#login', 'Set-Cookie': expiredOAuthStateCookie(), 'Cache-Control': 'no-store' },
+    });
+    if (callback.kind === 'invalid') return json({ error: 'Invalid social authentication request' }, 400,
+      { 'Set-Cookie': expiredOAuthStateCookie() });
+    const browserBinding = readOAuthStateCookie(request.headers.get('Cookie'));
+    let result;
+    try {
+      result = await dependencies.completeSocialAuth.execute({
+        state: callback.state, browserBinding, code: callback.code, sessionTtlSeconds: dependencies.sessionTtlSeconds,
+      });
+    } catch (error) {
+      if (error instanceof SocialAccountAdoptionError) return new Response(null, {
+        status: 302,
+        headers: {
+          Location: origin + '/#recover-social',
+          'Set-Cookie': expiredOAuthStateCookie(),
+          'Cache-Control': 'no-store',
+        },
+      });
+      throw error;
+    }
+    if (result.kind === 'invalid') return json({ error: 'Invalid social authentication request' }, 400,
+      { 'Set-Cookie': expiredOAuthStateCookie() });
+    if (result.kind === 'unavailable') {
+      return json({ error: 'Authentication unavailable' }, 503,
+        { 'Set-Cookie': expiredOAuthStateCookie() });
+    }
+    if (result.kind === 'provider-error') {
+      const status = result.reason === 'invalid' ? 401 : 503;
+      console.error('Google social token exchange failed', JSON.stringify({ reason: result.reason }));
+      return json({ error: 'Social authentication unavailable' }, status,
+        { 'Set-Cookie': expiredOAuthStateCookie() });
+    }
+    const headers = new Headers({ Location: origin + '/#groups', 'Cache-Control': 'no-store' });
+    headers.append('Set-Cookie', expiredOAuthStateCookie());
+    headers.append('Set-Cookie', sessionCookie(result.token, Math.max(1, Math.floor(result.remainingMs / 1000))));
+    return new Response(null, { status: 302, headers });
+  }
+  return json({ error: 'Not found' }, 404);
+}

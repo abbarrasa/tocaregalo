@@ -1,13 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drawRecipients, shuffled } from '../src/domain/draw.ts';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { isClosedAt, isClosureOnTime, nextDeliveryAt } from '../src/domain/timing.ts';
+import { canAdoptVerifiedAccount } from '../src/domain/social-auth.ts';
+
+test('social account adoption requires a valid verified timestamp', () => {
+  assert.equal(canAdoptVerifiedAccount(null), false);
+  assert.equal(canAdoptVerifiedAccount(Number.NaN), false);
+  assert.equal(canAdoptVerifiedAccount(Number.POSITIVE_INFINITY), false);
+  assert.equal(canAdoptVerifiedAccount(100), true);
+});
 
 test('draw gives every member exactly one different recipient', () => {
   for (const count of [3, 4, 7, 40]) {
     const members = Array.from({ length: count }, (_, i) => 'member-' + i);
     for (let attempt = 0; attempt < 30; attempt++) {
-      const assignments = drawRecipients(members);
+      const assignments = drawRecipients(members, secureRandomIndex);
       assert.deepEqual(assignments.map(({ giverId }) => giverId), members);
       assert.deepEqual(new Set(assignments.map(({ recipientId }) => recipientId)), new Set(members));
       assert.ok(assignments.every(({ giverId, recipientId }) => giverId !== recipientId));
@@ -42,8 +51,8 @@ test('the draw rejects a fixed point and retries the whole permutation', () => {
     { giverId: 'b', recipientId: 'owner' },
   ]);
   assert.equal(choices.length, 0);
-  assert.throws(() => drawRecipients(['owner', 'a']), RangeError);
-  assert.throws(() => drawRecipients(['owner', 'a', 'a']), RangeError);
+  assert.throws(() => drawRecipients(['owner', 'a'], secureRandomIndex), RangeError);
+  assert.throws(() => drawRecipients(['owner', 'a', 'a'], secureRandomIndex), RangeError);
 });
 
 test('the closure boundary is inclusive and background processing has a 60-second budget', () => {

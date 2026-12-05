@@ -1,3 +1,5 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -5,17 +7,19 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository } from '../src/persistence/groups-repository.ts';
-import { MembersRepository } from '../src/persistence/members-repository.ts';
-import { InvitationsRepository } from '../src/persistence/invitations-repository.ts';
-import { DrawRepository } from '../src/persistence/draw-repository.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
+import { MembersRepository } from '../src/adapters/persistence/d1/members-repository.ts';
+import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
+import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
-import { decryptRecipient } from '../src/domain/recipient-protection.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { createInvitationToken, hashInvitationToken } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
+import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { applyMigration } from './helpers/migrations.ts';
+import { protectDraw } from './helpers/recipient-protection.ts';
 
 test('group member HTTP uses scoped D1 reads and atomic removal with invitation cancellation', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-members-'));
@@ -36,11 +40,11 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql', '0010_event_draw_lifecycle.sql']) await applyMigration(db, name);
   const accounts = new AccountsRepository(db);
-  const groups = new GroupsRepository(db);
+  const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const members = new MembersRepository(db);
   const invitations = new InvitationsRepository(db);
   const draws = new DrawRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db));
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'member', 'third', 'other', 'racer', 'rollback', 'page-owner']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
@@ -51,14 +55,14 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
   await groups.create('third', { id: 'other-group', name: 'Other', createdAtMs: 0 });
   for (const id of ['member', 'third', 'rollback']) await groups.addMember('group', 'owner', id, 1234);
   await groups.addMember('other-group', 'third', 'member', 1234);
-  await groups.createEvent('owner', { id: 'event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
+  await eventStore.createEvent('owner', { id: 'event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
   const key = { id: 'test-key',
     cipher: await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']),
     index: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
   };
-  await draws.save({ id: 'draw', eventId: 'event', createdAtMs: 1000, assignments: [
+  await draws.save(await protectDraw({ id: 'draw', eventId: 'event', createdAtMs: 1000, assignments: [
     { giverId: 'owner', recipientId: 'member' }, { giverId: 'member', recipientId: 'third' }, { giverId: 'third', recipientId: 'owner' },
-  ] }, key);
+  ] }, key));
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
   const get = (path: string, actor = 'owner') => mf.dispatchFetch(origin + path, { headers: headers(actor) });
   const remove = (id: string, actor = 'owner', group = 'group', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + '/api/groups/' + group + '/members/' + id, {
@@ -145,7 +149,7 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
     const duringHash = await hashInvitationToken(duringRemoval);
     await invitations.issue('group', 'owner', 'racer@example.test', duringHash, capturedAt + 10, capturedAt + 600000);
     assert.equal(await members.removeForOwner('group', 'owner', 'racer', capturedAt), 'ok');
-    assert.equal(await invitations.consume(duringHash, 'racer', capturedAt + 20), false);
+    assert.equal(await invitations.consume(duringHash, 'racer', capturedAt + 20, 'member-removal-consumption'), false);
     assert.equal(await groups.findForAccount('group', 'racer'), null);
   });
 
@@ -187,7 +191,7 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
     assert.equal((await remove('third', 'owner', 'group', { 'X-CSRF-Token': '' })).status, 403);
     assert.equal((await remove('third', 'owner', 'group', { Origin: 'https://evil.example.test' })).status, 403);
     assert.equal((await remove('third', 'owner', 'group', { Cookie: '' })).status, 401);
-    const expired = await new SessionService(new SessionsRepository(db), () => 0).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await remove('third', 'owner', 'group', { Cookie: '__Host-tocaregalo_session=' + expired.token })).status, 401);
     assert.equal((await remove('%E0%A4%A')).status, 400);
     assert.equal((await remove('%20')).status, 400);

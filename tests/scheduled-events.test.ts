@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { protectionForKey, unusedRecipientProtection } from './helpers/recipient-protection.ts';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
 import { eventProcessingRetry, type EventProcessingJob } from '../src/domain/event-processing.ts';
 import { ScheduledEventService, type EventProcessingStore } from '../src/application/scheduled-event-service.ts';
 import { EventLifecycleService, type EventLifecycleStore } from '../src/application/event-lifecycle-service.ts';
@@ -37,7 +40,7 @@ test('scheduled processing isolates failures, persists retries and continues to 
       return { kind: 'ok', state: { eventId: id, status: 'closed', drawId: 'draw', closedAtMs: 1000 } };
     },
     async execute(owner, id) { assert.equal(owner, 'owner'); return { kind: 'ok', state: { eventId: id, status: 'ready', drawId: 'draw', closedAtMs: null } }; },
-  }, () => 1000);
+  }, { now: () => 1000 });
   assert.deepEqual(await service.run(), { closed: 1, redrawn: 1, deferred: 2, failed: 1 });
   assert.deepEqual(deferred, [{ eventId: 'failed', stage: 1, at: 61000 }, { eventId: 'conflict', stage: 1, at: 61000 }]);
   assert.deepEqual(completed, ['closed', 'redrawn']);
@@ -47,7 +50,7 @@ test('scheduler does not hide a failure to persist retry state', async () => {
   const service = new ScheduledEventService({
     async due() { return [{ eventId: 'event', kind: 'close', ownerAccountId: 'owner', revision: 1, version: 0, retryStage: 0 }]; },
     async defer() { throw new Error('Persistence unavailable'); }, async complete() { assert.fail(); },
-  }, { async closeScheduled() { throw new Error('Encryption unavailable'); }, async execute() { assert.fail(); } }, () => 0);
+  }, { async closeScheduled() { throw new Error('Encryption unavailable'); }, async execute() { assert.fail(); } }, { now: () => 0 });
   await assert.rejects(service.run(), /Persistence unavailable/);
 });
 
@@ -59,7 +62,7 @@ test('scheduled lifecycle never closes null/future schedules or trusts a future 
     async snapshot() { return snapshot; }, async publish() { assert.fail(); }, async pendingRedraws() { return []; },
     async close(_snapshot, _actor, now, dueAt) { assert.equal(now, 1000); assert.equal(dueAt, 1000); writes++; return true; },
   };
-  const lifecycle = new EventLifecycleService(store, async () => { assert.fail('Existing draw needs no new key'); }, () => 1000);
+  const lifecycle = new EventLifecycleService(store, unusedRecipientProtection, secureRandomIndex, new UuidGenerator(), { now: () => 1000 });
   assert.equal((await lifecycle.closeScheduled('owner', 'event', 1000)).kind, 'not-due');
   snapshot = { ...snapshot, closureAtMs: 1001 };
   assert.equal((await lifecycle.closeScheduled('owner', 'event', 2000)).kind, 'not-due');

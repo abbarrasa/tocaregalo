@@ -1,38 +1,23 @@
 import type { ProfileUpdate } from '../domain/authentication.ts';
-import type { PasswordHasher } from './authentication-service.ts';
-import type { RegisteredAccount } from './authentication-service.ts';
+import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
+import type { ProfileStore } from './ports/outgoing/profile-store.ts';
+import type { ProfileAccount } from './models/account.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
+import type { ProfileActions } from './ports/incoming/authentication.ts';
+import { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
 
-export class ProfilePasswordError extends Error {
-  constructor() { super('Current password is invalid.'); this.name = 'ProfilePasswordError'; }
-}
+export { ProfileConflictError, ProfilePasswordError } from './errors/authentication-errors.ts';
+export type { ProfileAccount } from './models/account.ts';
+export type { ProfileStore } from './ports/outgoing/profile-store.ts';
 
-export class ProfileConflictError extends Error {
-  readonly fields: Record<string, string>;
-  constructor(fields: Record<string, string> = {}) {
-    super('Profile data conflicts.');
-    this.name = 'ProfileConflictError';
-    this.fields = fields;
-  }
-}
-
-export type ProfileAccount = RegisteredAccount & Readonly<{ emailVerifiedAtMs: number | null }>;
-
-export interface ProfileStore {
-  findCredential(accountId: string): Promise<{ passwordHash: string; revision: number } | null>;
-  findProfile(accountId: string): Promise<ProfileAccount | null>;
-  update(accountId: string, input: ProfileUpdate, passwordHash: string | null,
-    credential: { passwordHash: string; revision: number } | null,
-    previousEmail: string, nowMs: number): Promise<ProfileAccount>;
-}
-
-export class ProfileService {
+export class ProfileService implements ProfileActions {
   private readonly store: ProfileStore;
   private readonly passwords: PasswordHasher;
-  private readonly now: () => number;
-  constructor(store: ProfileStore, passwords: PasswordHasher, now: () => number = Date.now) {
+  private readonly clock: Clock;
+  constructor(store: ProfileStore, passwords: PasswordHasher, clock: Clock) {
     this.store = store;
     this.passwords = passwords;
-    this.now = now;
+    this.clock = clock;
   }
 
   async update(accountId: string, input: ProfileUpdate): Promise<{ account: ProfileAccount; passwordChanged: boolean }> {
@@ -50,7 +35,7 @@ export class ProfileService {
       passwordHash = await this.passwords.hash(input.newPassword);
     }
     const account = await this.store.update(accountId, input, passwordHash, credentialSnapshot,
-      profileSnapshot.email, this.now());
+      profileSnapshot.email, this.clock.now());
     return { account, passwordChanged: input.newPassword !== null };
   }
 }

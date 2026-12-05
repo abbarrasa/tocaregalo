@@ -1,3 +1,5 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -5,17 +7,20 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository } from '../src/persistence/groups-repository.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { InvitationsRepository } from '../src/persistence/invitations-repository.ts';
+import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
 import { InvitationService, InvitationDeliveryError } from '../src/application/invitation-service.ts';
-import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
-import { hashEmailVerificationToken } from '../src/domain/email-verification.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
+import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { WebCryptoAuthRateKeyHasher } from '../src/adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
+import type { Clock } from '../src/application/ports/outgoing/clock.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { AuthRateLimiter } from '../src/application/auth-rate-limiter.ts';
-import { AuthCountersRepository } from '../src/persistence/auth-counters-repository.ts';
+import { AuthCountersRepository } from '../src/adapters/persistence/d1/auth-counters-repository.ts';
 import { applyMigration } from './helpers/migrations.ts';
 
 test('group invitations run through the bundled Worker and atomic D1 acceptance', async t => {
@@ -49,8 +54,8 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     await applyMigration(db, name);
   }
   const accounts = new AccountsRepository(db);
-  const groups = new GroupsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db));
+  const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'recipient', 'outsider', 'rollback', 'quota-owner']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
@@ -59,12 +64,15 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   }
   await groups.create('owner', { id: 'group', name: 'Friends', createdAtMs: 0 });
   await groups.create('quota-owner', { id: 'quota-group', name: 'Quotas', createdAtMs: 0 });
-  await groups.createEvent('owner', { id: 'existing-event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
+  await eventStore.createEvent('owner', { id: 'existing-event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
   const before = await db.prepare('SELECT * FROM group_members ORDER BY group_id, account_id').all();
   await applyMigration(db, '0009_group_invitations.sql');
   assert.deepEqual((await db.prepare('SELECT * FROM group_members ORDER BY group_id, account_id').all()).results, before.results);
-  assert.ok(await groups.findEventForAccount('existing-event', 'owner'));
+  assert.ok(await eventStore.findEventForAccount('existing-event', 'owner'));
   const repository = new InvitationsRepository(db);
+  let consumptionSequence = 0;
+  const consume = (hash: string, actorAccountId: string, nowMs: number) =>
+    repository.consume(hash, actorAccountId, nowMs, `consumption-${++consumptionSequence}`);
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
   const post = (path: string, body: unknown, actor = 'owner', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + path, {
     method: 'POST', headers: { ...headers(actor), Origin: origin, 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body),
@@ -107,7 +115,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     for (const response of responses) assert.equal(response.headers.get('Set-Cookie'), null);
     assert.ok(await groups.findForAccount('group', 'recipient'));
     assert.equal((await invite('outsider@example.test', 'recipient')).status, 404);
-    assert.ok(await groups.findEventForAccount('existing-event', 'recipient'));
+    assert.ok(await eventStore.findEventForAccount('existing-event', 'recipient'));
     assert.equal((await accounts.findSelf('recipient'))?.emailVerifiedAtMs, null);
     assert.equal((await accept(token)).status, 400);
     assert.equal(await db.prepare('SELECT count(*) AS n FROM group_members WHERE group_id = ? AND account_id = ?').bind('group', 'recipient').first('n'), 1);
@@ -142,16 +150,16 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   await t.test('expiry boundaries, changed email, owner changes and other token purposes fail closed', async () => {
     const token = await issue('outsider@example.test');
     const hash = await hashInvitationToken(token);
-    assert.equal(await repository.consume(hash, 'outsider', 999), false);
-    assert.equal(await repository.consume(hash, 'outsider', 2000), false);
+    assert.equal(await consume(hash, 'outsider', 999), false);
+    assert.equal(await consume(hash, 'outsider', 2000), false);
     await db.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind('changed@example.test', 'outsider').run();
-    assert.equal(await repository.consume(hash, 'outsider', 1500), false);
+    assert.equal(await consume(hash, 'outsider', 1500), false);
     await db.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind('outsider@example.test', 'outsider').run();
     await db.prepare('UPDATE groups SET owner_account_id = ? WHERE id = ?').bind('outsider', 'group').run();
-    assert.equal(await repository.consume(hash, 'outsider', 1500), false);
+    assert.equal(await consume(hash, 'outsider', 1500), false);
     assert.equal(await repository.issue('group', 'owner', 'outsider@example.test', await hashInvitationToken(createInvitationToken()), 1000, 2000), null);
     await db.prepare('UPDATE groups SET owner_account_id = ? WHERE id = ?').bind('owner', 'group').run();
-    assert.equal(await repository.consume(hash, 'outsider', 1999), true);
+    assert.equal(await consume(hash, 'outsider', 1999), true);
     const verification = createInvitationToken();
     await db.prepare('INSERT INTO email_verifications (account_id,email,token_hash,created_at_ms,expires_at_ms) VALUES (?,?,?,?,?)')
       .bind('rollback', 'rollback@example.test', await hashEmailVerificationToken(verification), 0, Date.now() + 60000).run();
@@ -162,14 +170,15 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     const token = await issue('rollback@example.test');
     await db.prepare(`CREATE TRIGGER reject_invited_member BEFORE INSERT ON group_members
       WHEN NEW.account_id = 'rollback' BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END`).run();
-    await assert.rejects(repository.consume(await hashInvitationToken(token), 'rollback', 1500), /synthetic rollback/);
+    await assert.rejects(consume(await hashInvitationToken(token), 'rollback', 1500), /synthetic rollback/);
     assert.equal(await groups.findForAccount('group', 'rollback'), null);
     await db.prepare('DROP TRIGGER reject_invited_member').run();
-    assert.equal(await repository.consume(await hashInvitationToken(token), 'rollback', 1500), true);
+    assert.equal(await consume(await hashInvitationToken(token), 'rollback', 1500), true);
     let replacement = '';
     const service = new InvitationService(repository, { async send() {
       replacement = await issue('late@example.test'); throw new Error('synthetic provider failure');
-    } }, { async allowInvitation() { return true; } }, () => 1000);
+    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 },
+      { generate: () => `service-consumption-${++consumptionSequence}` });
     await assert.rejects(service.request('owner', 'group', 'late@example.test'), InvitationDeliveryError);
     assert.equal(await db.prepare('SELECT token_hash FROM group_invitations WHERE email = ?').bind('late@example.test').first('token_hash'), await hashInvitationToken(replacement));
     providerStatus = 500;
@@ -193,7 +202,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     for (let n = 0; n < 5; n++) assert.equal((await invite('limited@example.test')).status, 202);
     const limited = await invite('limited@example.test');
     assert.equal(limited.status, 429); assert.equal(limited.headers.get('Retry-After'), '900');
-    const limiter = new AuthRateLimiter(new AuthCountersRepository(db), () => 0);
+    const limiter = new AuthRateLimiter(new AuthCountersRepository(db), new WebCryptoAuthRateKeyHasher(), { now: () => 0 } satisfies Clock);
     const ownerResults = await Promise.all(Array.from({ length: 35 }, (_, n) => limiter.allowInvitation('quota-owner', 'quota-group', n + '@example.test')));
     assert.equal(ownerResults.filter(Boolean).length, 30);
     const recipientResults = await Promise.all(Array.from({ length: 10 }, () => limiter.allowInvitation('other-owner', 'other-group', 'same@example.test')));
@@ -286,7 +295,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     const currentHash = await db.prepare('SELECT token_hash FROM group_invitations WHERE group_id = ? AND email = ?')
       .bind('group', 'recipient@example.test').first('token_hash');
     assert.ok(currentHash === null || currentHash === concurrentHash);
-    assert.equal(await repository.consume(concurrentHash, 'recipient', Date.now()), currentHash === concurrentHash);
+    assert.equal(await consume(concurrentHash, 'recipient', Date.now()), currentHash === concurrentHash);
     // An issuance strictly after the completed revocation always remains usable.
     const later = await issue('recipient@example.test', Date.now(), Date.now() + 600000);
     assert.equal((await accept(later)).status, 204);

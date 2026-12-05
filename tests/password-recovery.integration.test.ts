@@ -1,3 +1,4 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -5,16 +6,19 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
-import { CredentialsRepository } from '../src/persistence/credentials-repository.ts';
-import { PasswordRecoveriesRepository } from '../src/persistence/password-recoveries-repository.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { CredentialsRepository } from '../src/adapters/persistence/d1/credentials-repository.ts';
+import { PasswordRecoveriesRepository } from '../src/adapters/persistence/d1/password-recoveries-repository.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
 import { AuthenticationService } from '../src/application/authentication-service.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import { PasswordRecoveryService } from '../src/application/password-recovery-service.ts';
-import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
-import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/domain/email-verification.ts';
-import { authObject } from '../src/domain/authentication.ts';
-import { Argon2PasswordHasher } from '../src/infrastructure/argon2-password-hasher.ts';
+import { createPasswordRecoveryToken, hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
+import { WebCryptoRecoveryTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
+import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
+import { Argon2PasswordHasher } from '../src/adapters/infrastructure/crypto/argon2-password-hasher.ts';
 
 test('password recovery runs through the bundled Worker and atomic D1 mutations', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-recovery-'));
@@ -68,12 +72,15 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
   await db.batch(migration14.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
   assert.equal(await db.prepare('SELECT count(*) AS n FROM password_recovery_migration_quarantine').first('n'), 1);
   assert.equal(await db.prepare('SELECT count(*) AS n FROM password_recoveries WHERE token_hash=?').bind('d'.repeat(64)).first('n'), 0);
-  const sessions = new SessionService(new SessionsRepository(db));
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const oldSession = await sessions.issueForVerifiedAccount('alice', 86400000);
   // Upgrade populated state: pre-existing credentials, sessions and nullable verification must survive.
   assert.ok(await sessions.authenticate(oldSession.token));
   assert.equal((await credentials.findCredential('alice@example.test'))?.passwordHash, aliceHash);
   const repository = new PasswordRecoveriesRepository(db);
+  let consumptionSequence = 0;
+  const consume = (hash: string, passwordHash: string, nowMs: number) =>
+    repository.consume(hash, passwordHash, nowMs, `consumption-${++consumptionSequence}`);
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) => mf.dispatchFetch(origin + path, {
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
   });
@@ -158,10 +165,10 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     const hash = await hashPasswordRecoveryToken(token);
     assert.equal(await repository.isActive(hash, 999), false);
     assert.equal(await repository.isActive(hash, 1999), true);
-    assert.equal(await repository.consume(hash, 'new-hash', 2000), false);
+    assert.equal(await consume(hash, 'new-hash', 2000), false);
     const changedToken = await issue('changed');
     await db.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind('new@example.test', 'changed').run();
-    assert.equal(await repository.consume(await hashPasswordRecoveryToken(changedToken), 'new-hash', 1500), false);
+    assert.equal(await consume(await hashPasswordRecoveryToken(changedToken), 'new-hash', 1500), false);
     const verification = createEmailVerificationToken();
     await db.prepare(`INSERT INTO email_verifications (account_id,email,token_hash,created_at_ms,expires_at_ms)
       VALUES (?,?,?,?,?)`).bind('race', 'race@example.test', await hashEmailVerificationToken(verification), 0, Date.now() + 10000).run();
@@ -174,12 +181,12 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     await db.prepare(`CREATE TRIGGER reject_reset BEFORE UPDATE OF password_hash ON password_credentials
       WHEN NEW.account_id = 'rollback' BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END`).run();
     const hash = await hashPasswordRecoveryToken(token);
-    await assert.rejects(repository.consume(hash, 'new-hash', 1500), /synthetic rollback/);
+    await assert.rejects(consume(hash, 'new-hash', 1500), /synthetic rollback/);
     assert.equal(await repository.isActive(hash, 1500), true);
     assert.ok(await sessions.authenticate(session.token));
     assert.equal((await credentials.findCredential('rollback@example.test'))?.passwordHash, 'old-hash');
     await db.prepare('DROP TRIGGER reject_reset').run();
-    assert.equal(await repository.consume(hash, 'new-hash', 1500), true);
+    assert.equal(await consume(hash, 'new-hash', 1500), true);
   });
 
   await t.test('a login paused after checking an old password cannot create a session after reset', async () => {
@@ -187,10 +194,10 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     const auth = new AuthenticationService(credentials, {
       async hash() { return 'unused'; },
       async verify() {
-        assert.equal(await repository.consume(await hashPasswordRecoveryToken(token), 'new-hash', 1500), true);
+        assert.equal(await consume(await hashPasswordRecoveryToken(token), 'new-hash', 1500), true);
         return true;
       },
-    }, sessions);
+    }, sessions, new UuidGenerator(), new SystemClock());
     assert.equal(await auth.login('race@example.test', 'old-password', 86400000), null);
     assert.equal(await db.prepare('SELECT count(*) AS n FROM sessions WHERE account_id = ?').bind('race').first('n'), 0);
   });
@@ -199,7 +206,9 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     let replacement = '';
     const service = new PasswordRecoveryService(repository, {
       async hash() { return 'unused'; }, async verify() { return false; },
-    }, { async send() { replacement = await issue('send-race'); throw new Error('synthetic send failure'); } }, () => 1000);
+    }, { async send() { replacement = await issue('send-race'); throw new Error('synthetic send failure'); } },
+      new WebCryptoRecoveryTokenSecurity(), { now: () => 1000 },
+      { generate: () => `service-consumption-${++consumptionSequence}` });
     await assert.rejects(service.request('send-race@example.test', 1000), /synthetic send failure/);
     assert.equal(await repository.isActive(await hashPasswordRecoveryToken(replacement), 1500), true);
   });
