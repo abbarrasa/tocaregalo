@@ -93,3 +93,36 @@ test('OAuth callback consumes state before rejecting invalid session TTL and cla
   assert.deepEqual(await knownProviderError.service.execute({ state: 'state-1', browserBinding: 'state-hash', code: 'authorization-code', sessionTtlSeconds: '1' }),
     { kind: 'provider-error', reason: 'invalid' });
 });
+
+test('OAuth callback returns unavailable when the session expiry exceeds the safe timestamp range', async () => {
+  let loginCalls = 0;
+  const states = {
+    async insert() {},
+    async find() { return true; },
+    async consume() { return 'consumed'; },
+  };
+  const provider = {
+    id: 'synthetic-provider',
+    configured() { return true; },
+    async authorizationUrl() { return 'unused'; },
+    async exchange() {
+      return { subject: 'subject-1', email: 'person@example.test', displayName: 'Person', emailVerified: true as const };
+    },
+  };
+  const service = new CompleteSocialAuthService(states, provider, {
+    create() { return 'state-1'; },
+    async hash() { return 'state-hash'; },
+  }, {
+    async login() {
+      loginCalls++;
+      return { token: 'token', csrfToken: 'csrf', expiresAtMs: 1 };
+    },
+  }, { now: () => Number.MAX_SAFE_INTEGER - 999 });
+
+  const result = await service.execute({
+    state: 'state-1', browserBinding: 'state-hash', code: 'authorization-code', sessionTtlSeconds: '1',
+  });
+
+  assert.deepEqual(result, { kind: 'unavailable' });
+  assert.equal(loginCalls, 0);
+});

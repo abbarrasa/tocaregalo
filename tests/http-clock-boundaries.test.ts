@@ -30,6 +30,27 @@ test('login cookie lifetime uses the injected clock when calculating remaining s
   assert.match(response.headers.get('Set-Cookie') ?? '', /Max-Age=4(?:;|$)/);
 });
 
+test('login rejects a session TTL that overflows the injected current time before authentication', async () => {
+  let loginCalls = 0;
+  const response = await handleAuthRequest(new Request(origin + '/api/login', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ identifier: 'person@example.test', password: 'secret1' }),
+  }), {
+    authentication: {
+      async register() { assert.fail('Registration is not used'); },
+      async login() { loginCalls++; return null; },
+    },
+    limiter: { async allow() { return true; } },
+    applicationOrigin: origin,
+    sessionTtlSeconds: '1',
+    clock: { now: () => Number.MAX_SAFE_INTEGER - 999 },
+  });
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'Authentication unavailable' });
+  assert.equal(loginCalls, 0);
+});
+
 test('email verification rejects a TTL that overflows the injected current time', async () => {
   let issueCalls = 0;
   const response = await handleEmailVerificationRequest(new Request(origin + '/api/email-verification/request', {

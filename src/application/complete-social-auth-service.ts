@@ -42,11 +42,14 @@ export class CompleteSocialAuthService implements CompleteSocialAuth {
     if (!await this.states.consume(stateHash, this.provider.id, this.clock.now())) return { kind: 'invalid' };
 
     const seconds = Number(input.sessionTtlSeconds);
-    if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(seconds * 1000)) {
+    const lifetimeMs = seconds * 1000;
+    const nowMs = this.clock.now();
+    if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(lifetimeMs)
+      || !Number.isSafeInteger(nowMs + lifetimeMs)) {
       return { kind: 'unavailable' };
     }
     const issued = await this.socialAuth.login(
-      this.provider.id, identity.subject, identity.email, identity.displayName, seconds * 1000,
+      this.provider.id, identity.subject, identity.email, identity.displayName, lifetimeMs,
     );
     if (!issued) return { kind: 'unavailable' };
     const remainingMs = issued.expiresAtMs - this.clock.now();

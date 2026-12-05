@@ -41,10 +41,12 @@ export async function handleAuthRequest(request: Request, dependencies: AuthRout
       return json({ account }, 201);
     }
     const seconds = Number(dependencies.sessionTtlSeconds);
-    if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(seconds * 1000)) {
+    const lifetimeMs = seconds * 1000;
+    if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(lifetimeMs)
+      || !Number.isSafeInteger(dependencies.clock.now() + lifetimeMs)) {
       return json({ error: 'Authentication unavailable' }, 503);
     }
-    const issued = await dependencies.authentication.login(input.identifier, input.password, seconds * 1000);
+    const issued = await dependencies.authentication.login(input.identifier, input.password, lifetimeMs);
     if (!issued) return json({ error: 'Invalid credentials' }, 401);
     const remainingMs = issued.expiresAtMs - dependencies.clock.now();
     // The server enforces exact expiry; the cookie uses whole seconds.
