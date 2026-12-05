@@ -1,5 +1,5 @@
 import type { Registration } from '../domain/authentication.ts';
-import type { SessionService } from './session-service.ts';
+import type { SessionIssuer } from './ports/outgoing/session-issuer.ts';
 import type { RegisteredAccount } from './models/account.ts';
 import type { CredentialStore } from './ports/outgoing/credential-store.ts';
 import type { PasswordHasher } from './ports/outgoing/password-hasher.ts';
@@ -14,11 +14,11 @@ export type { RegisteredAccount } from './models/account.ts';
 export class AuthenticationService implements AuthenticationActions {
   private readonly credentials: CredentialStore;
   private readonly passwords: PasswordHasher;
-  private readonly sessions: SessionService;
+  private readonly sessions: SessionIssuer;
   private readonly ids: IdGenerator;
   private readonly clock: Clock;
 
-  constructor(credentials: CredentialStore, passwords: PasswordHasher, sessions: SessionService, ids: IdGenerator, clock: Clock) {
+  constructor(credentials: CredentialStore, passwords: PasswordHasher, sessions: SessionIssuer, ids: IdGenerator, clock: Clock) {
     this.credentials = credentials; this.passwords = passwords; this.sessions = sessions; this.ids = ids; this.clock = clock;
   }
 

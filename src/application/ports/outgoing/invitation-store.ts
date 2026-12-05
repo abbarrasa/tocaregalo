@@ -5,7 +5,7 @@ export interface InvitationStore {
   issue(groupId: string, actorAccountId: string, email: string, tokenHash: string,
     createdAtMs: number, expiresAtMs: number): Promise<{ groupName: string } | null>;
   invalidate(tokenHash: string): Promise<void>;
-  consume(tokenHash: string, actorAccountId: string, nowMs: number): Promise<boolean>;
+  consume(tokenHash: string, actorAccountId: string, nowMs: number, consumptionId: string): Promise<boolean>;
 }
 
 export interface InvitationManagementStore {

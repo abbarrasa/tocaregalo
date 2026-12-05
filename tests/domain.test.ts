@@ -3,6 +3,14 @@ import test from 'node:test';
 import { drawRecipients, shuffled } from '../src/domain/draw.ts';
 import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { isClosedAt, isClosureOnTime, nextDeliveryAt } from '../src/domain/timing.ts';
+import { canAdoptVerifiedAccount } from '../src/domain/social-auth.ts';
+
+test('social account adoption requires a valid verified timestamp', () => {
+  assert.equal(canAdoptVerifiedAccount(null), false);
+  assert.equal(canAdoptVerifiedAccount(Number.NaN), false);
+  assert.equal(canAdoptVerifiedAccount(Number.POSITIVE_INFINITY), false);
+  assert.equal(canAdoptVerifiedAccount(100), true);
+});
 
 test('draw gives every member exactly one different recipient', () => {
   for (const count of [3, 4, 7, 40]) {

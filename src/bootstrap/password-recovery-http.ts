@@ -24,22 +24,24 @@ export function handlePasswordRecoveryHttp(
   settings: PasswordRecoveryHttpSettings,
   schedule: (work: Promise<void>) => void,
 ): Promise<Response> {
+  const clock = new SystemClock();
   return handlePasswordRecoveryRequest(request, {
     recovery: new PasswordRecoveryService(
       new PasswordRecoveriesRepository(settings.DB),
       new Argon2PasswordHasher(),
       new RecoveryEmailSender(createMailDelivery(settings)),
       new WebCryptoRecoveryTokenSecurity(),
-      new SystemClock(),
+      clock,
       new UuidGenerator(),
     ),
     limiter: new AuthRateLimiter(
       new AuthCountersRepository(settings.DB),
       new WebCryptoAuthRateKeyHasher(),
-      new SystemClock(),
+      clock,
     ),
     applicationOrigin: settings.APP_ORIGIN,
     tokenTtlSeconds: settings.PASSWORD_RECOVERY_TTL_SECONDS,
+    clock,
     localCountryPhonePrefix: settings.LOCAL_COUNTRY_PHONE_PREFIX,
     schedule,
   });

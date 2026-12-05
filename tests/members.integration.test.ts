@@ -149,7 +149,7 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
     const duringHash = await hashInvitationToken(duringRemoval);
     await invitations.issue('group', 'owner', 'racer@example.test', duringHash, capturedAt + 10, capturedAt + 600000);
     assert.equal(await members.removeForOwner('group', 'owner', 'racer', capturedAt), 'ok');
-    assert.equal(await invitations.consume(duringHash, 'racer', capturedAt + 20), false);
+    assert.equal(await invitations.consume(duringHash, 'racer', capturedAt + 20, 'member-removal-consumption'), false);
     assert.equal(await groups.findForAccount('group', 'racer'), null);
   });
 

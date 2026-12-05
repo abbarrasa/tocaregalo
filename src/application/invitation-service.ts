@@ -7,6 +7,7 @@ import type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
 import type { InvitationTokenSecurity } from './ports/outgoing/invitation-token-security.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
 import type { InvitationActions } from './ports/incoming/invitations.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 import { InvitationDeliveryError } from './errors/invitation-errors.ts';
 
 export { InvitationDeliveryError } from './errors/invitation-errors.ts';
@@ -20,8 +21,11 @@ export class InvitationService implements InvitationActions {
   private readonly limiter: InvitationLimiter;
   private readonly tokens: InvitationTokenSecurity;
   private readonly clock: Clock;
-  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, tokens: InvitationTokenSecurity, clock: Clock) {
-    this.store = store; this.sender = sender; this.limiter = limiter; this.tokens = tokens; this.clock = clock;
+  private readonly ids: IdGenerator;
+  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, tokens: InvitationTokenSecurity,
+    clock: Clock, ids: IdGenerator) {
+    this.store = store; this.sender = sender; this.limiter = limiter; this.tokens = tokens;
+    this.clock = clock; this.ids = ids;
   }
 
   async request(actorAccountId: string, groupId: string, email: string): Promise<'sent' | 'not-found' | 'limited'> {
@@ -45,6 +49,6 @@ export class InvitationService implements InvitationActions {
   async accept(actorAccountId: string, token: string): Promise<boolean> {
     if (!isInvitationToken(token)) return false;
     const nowMs = this.clock.now(); requireTimestamp(nowMs);
-    return this.store.consume(await this.tokens.hash(token), actorAccountId, nowMs);
+    return this.store.consume(await this.tokens.hash(token), actorAccountId, nowMs, this.ids.generate());
   }
 }

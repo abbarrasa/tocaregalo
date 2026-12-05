@@ -82,8 +82,9 @@ export async function handleSocialAuthRequest(request: Request, dependencies: So
         { 'Set-Cookie': expiredOAuthStateCookie() });
     }
     if (result.kind === 'provider-error') {
-      console.error('Google social token exchange failed', JSON.stringify({ status: result.status, stage: result.stage }));
-      return json({ error: 'Social authentication unavailable' }, result.status,
+      const status = result.reason === 'invalid' ? 401 : 503;
+      console.error('Google social token exchange failed', JSON.stringify({ reason: result.reason }));
+      return json({ error: 'Social authentication unavailable' }, status,
         { 'Set-Cookie': expiredOAuthStateCookie() });
     }
     if (result.kind === 'provider-failure') {

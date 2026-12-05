@@ -5,11 +5,12 @@ import type { SessionStore } from './ports/outgoing/session-store.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
 import type { SessionActions } from './ports/incoming/sessions.ts';
 import type { SessionTokenSecurity } from './ports/outgoing/session-token-security.ts';
+import type { SessionIssuer } from './ports/outgoing/session-issuer.ts';
 
 export type { Session } from './models/session.ts';
 export type { SessionStore } from './ports/outgoing/session-store.ts';
 
-export class SessionService implements SessionActions {
+export class SessionService implements SessionActions, SessionIssuer {
   private readonly store: SessionStore;
   private readonly clock: Clock;
   private readonly tokenSecurity: SessionTokenSecurity;

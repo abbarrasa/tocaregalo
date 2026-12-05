@@ -6,6 +6,7 @@ import type { EventLifecycleStore, ProtectedAssignment } from './ports/outgoing/
 import type { RecipientProtection } from './ports/outgoing/recipient-protection.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
+import { EventRedrawIncompleteError } from './errors/event-redraw-errors.ts';
 
 export type { ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
 export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store.ts';
@@ -74,12 +75,12 @@ export class EventLifecycleService implements EventLifecycleActions, EventRedraw
     const ids = await this.store.pendingRedraws(groupId, actorAccountId, null);
     for (const id of ids) {
       const result = await this.execute(actorAccountId, id);
-      if (result.kind === 'conflict') throw new Error('Concurrent membership changes prevented redraw.');
+      if (result.kind === 'conflict') throw new EventRedrawIncompleteError('conflict');
     }
     // Bound events processed per invocation, not the number of events in a group.
     // A retry of the idempotent removal resumes flags not cleared by successful publication.
     if (ids.length > 0 && (await this.store.pendingRedraws(groupId, actorAccountId, ids[ids.length - 1])).length > 0) {
-      throw new Error('More event redraws remain pending.');
+      throw new EventRedrawIncompleteError('more-pending');
     }
   }
 }

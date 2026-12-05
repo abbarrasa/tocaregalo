@@ -70,6 +70,9 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   assert.deepEqual((await db.prepare('SELECT * FROM group_members ORDER BY group_id, account_id').all()).results, before.results);
   assert.ok(await eventStore.findEventForAccount('existing-event', 'owner'));
   const repository = new InvitationsRepository(db);
+  let consumptionSequence = 0;
+  const consume = (hash: string, actorAccountId: string, nowMs: number) =>
+    repository.consume(hash, actorAccountId, nowMs, `consumption-${++consumptionSequence}`);
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
   const post = (path: string, body: unknown, actor = 'owner', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + path, {
     method: 'POST', headers: { ...headers(actor), Origin: origin, 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body),
@@ -147,16 +150,16 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   await t.test('expiry boundaries, changed email, owner changes and other token purposes fail closed', async () => {
     const token = await issue('outsider@example.test');
     const hash = await hashInvitationToken(token);
-    assert.equal(await repository.consume(hash, 'outsider', 999), false);
-    assert.equal(await repository.consume(hash, 'outsider', 2000), false);
+    assert.equal(await consume(hash, 'outsider', 999), false);
+    assert.equal(await consume(hash, 'outsider', 2000), false);
     await db.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind('changed@example.test', 'outsider').run();
-    assert.equal(await repository.consume(hash, 'outsider', 1500), false);
+    assert.equal(await consume(hash, 'outsider', 1500), false);
     await db.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind('outsider@example.test', 'outsider').run();
     await db.prepare('UPDATE groups SET owner_account_id = ? WHERE id = ?').bind('outsider', 'group').run();
-    assert.equal(await repository.consume(hash, 'outsider', 1500), false);
+    assert.equal(await consume(hash, 'outsider', 1500), false);
     assert.equal(await repository.issue('group', 'owner', 'outsider@example.test', await hashInvitationToken(createInvitationToken()), 1000, 2000), null);
     await db.prepare('UPDATE groups SET owner_account_id = ? WHERE id = ?').bind('owner', 'group').run();
-    assert.equal(await repository.consume(hash, 'outsider', 1999), true);
+    assert.equal(await consume(hash, 'outsider', 1999), true);
     const verification = createInvitationToken();
     await db.prepare('INSERT INTO email_verifications (account_id,email,token_hash,created_at_ms,expires_at_ms) VALUES (?,?,?,?,?)')
       .bind('rollback', 'rollback@example.test', await hashEmailVerificationToken(verification), 0, Date.now() + 60000).run();
@@ -167,14 +170,15 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     const token = await issue('rollback@example.test');
     await db.prepare(`CREATE TRIGGER reject_invited_member BEFORE INSERT ON group_members
       WHEN NEW.account_id = 'rollback' BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END`).run();
-    await assert.rejects(repository.consume(await hashInvitationToken(token), 'rollback', 1500), /synthetic rollback/);
+    await assert.rejects(consume(await hashInvitationToken(token), 'rollback', 1500), /synthetic rollback/);
     assert.equal(await groups.findForAccount('group', 'rollback'), null);
     await db.prepare('DROP TRIGGER reject_invited_member').run();
-    assert.equal(await repository.consume(await hashInvitationToken(token), 'rollback', 1500), true);
+    assert.equal(await consume(await hashInvitationToken(token), 'rollback', 1500), true);
     let replacement = '';
     const service = new InvitationService(repository, { async send() {
       replacement = await issue('late@example.test'); throw new Error('synthetic provider failure');
-    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 });
+    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 },
+      { generate: () => `service-consumption-${++consumptionSequence}` });
     await assert.rejects(service.request('owner', 'group', 'late@example.test'), InvitationDeliveryError);
     assert.equal(await db.prepare('SELECT token_hash FROM group_invitations WHERE email = ?').bind('late@example.test').first('token_hash'), await hashInvitationToken(replacement));
     providerStatus = 500;
@@ -291,7 +295,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     const currentHash = await db.prepare('SELECT token_hash FROM group_invitations WHERE group_id = ? AND email = ?')
       .bind('group', 'recipient@example.test').first('token_hash');
     assert.ok(currentHash === null || currentHash === concurrentHash);
-    assert.equal(await repository.consume(concurrentHash, 'recipient', Date.now()), currentHash === concurrentHash);
+    assert.equal(await consume(concurrentHash, 'recipient', Date.now()), currentHash === concurrentHash);
     // An issuance strictly after the completed revocation always remains usable.
     const later = await issue('recipient@example.test', Date.now(), Date.now() + 600000);
     assert.equal((await accept(later)).status, 204);

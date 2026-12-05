@@ -23,7 +23,7 @@ export class StartSocialAuthService implements StartSocialAuth {
     if (!this.provider.configured()) return null;
     const state = this.security.create();
     const stateHash = await this.security.hash(state);
-    await this.states.insert(stateHash, 'google', this.clock.now(), oauthStateTtlMs);
+    await this.states.insert(stateHash, this.provider.id, this.clock.now(), oauthStateTtlMs);
     const authorizationUrl = await this.provider.authorizationUrl(state);
     return { state, stateHash, authorizationUrl };
   }

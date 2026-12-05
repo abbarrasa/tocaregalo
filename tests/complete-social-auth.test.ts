@@ -4,7 +4,7 @@ import test from 'node:test';
 import { CompleteSocialAuthService } from '../src/application/complete-social-auth-service.ts';
 import { SocialAuthService } from '../src/application/social-auth-service.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { SocialAuthError } from '../src/domain/social-auth.ts';
+import { SocialProviderError } from '../src/application/errors/social-auth-errors.ts';
 
 function fixture(options: { active?: boolean; consumed?: string | null; providerError?: Error } = {}) {
   let now = 100;
@@ -12,23 +12,27 @@ function fixture(options: { active?: boolean; consumed?: string | null; provider
   const calls: string[] = [];
   const states = {
     async insert() {},
-    async find(_hash: string, _provider: 'google', checkedAt: number) {
+    async find(_hash: string, _provider: string, checkedAt: number) {
+      assert.equal(_provider, 'synthetic-provider');
       calls.push('find'); assert.equal(checkedAt, 100); return options.active ?? true;
     },
-    async consume(_hash: string, _provider: 'google', checkedAt: number) {
+    async consume(_hash: string, _provider: string, checkedAt: number) {
+      assert.equal(_provider, 'synthetic-provider');
       calls.push('consume'); assert.equal(checkedAt, 150); now = 200; return options.consumed === undefined ? 'consumed' : options.consumed;
     },
   };
   const provider = {
+    id: 'synthetic-provider',
     configured() { return true; }, async authorizationUrl() { return 'unused'; },
     async exchange(code: string) {
       calls.push('exchange'); assert.equal(code, 'authorization-code'); now = 150;
       if (options.providerError) throw options.providerError;
-      return { provider: 'google' as const, subject: 'subject-1', email: 'person@example.test', displayName: 'Person', emailVerified: true as const };
+      return { subject: 'subject-1', email: 'person@example.test', displayName: 'Person', emailVerified: true as const };
     },
   };
   const socialAuth = new SocialAuthService({
     async resolve(input) {
+      assert.equal(input.provider, 'synthetic-provider');
       calls.push('resolve'); assert.equal(input.linkedAtMs, 200);
       assert.equal(input.newAccountId, 'generated-account-id');
       return { id: 'account-1', email: input.email, displayName: input.displayName, lastName: null, phone: null, createdAtMs: 1, emailVerifiedAtMs: 1 };
@@ -85,7 +89,7 @@ test('OAuth callback consumes state before rejecting invalid session TTL and cla
     { kind: 'provider-failure', cause: unexpectedProviderFailure });
   assert.deepEqual(rejectedProvider.calls, ['hash', 'find', 'exchange']);
 
-  const knownProviderError = fixture({ providerError: new SocialAuthError(401, 'provider') });
+  const knownProviderError = fixture({ providerError: new SocialProviderError('invalid') });
   assert.deepEqual(await knownProviderError.service.execute({ state: 'state-1', browserBinding: 'state-hash', code: 'authorization-code', sessionTtlSeconds: '1' }),
-    { kind: 'provider-error', status: 401, stage: 'provider' });
+    { kind: 'provider-error', reason: 'invalid' });
 });

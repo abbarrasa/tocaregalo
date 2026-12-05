@@ -1,6 +1,7 @@
 import { AuthInputError } from '../../domain/authentication.ts';
 import { RegistrationConflictError } from '../../application/errors/authentication-errors.ts';
 import type { AuthenticationActions, AuthenticationRateLimit } from '../../application/ports/incoming/authentication.ts';
+import type { Clock } from '../../application/ports/outgoing/clock.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { sessionCookie } from './session-cookie.ts';
@@ -13,7 +14,7 @@ interface AuthRouteDependencies {
   applicationOrigin: string;
   sessionTtlSeconds: string;
   localCountryPhonePrefix?: string;
-  now?: () => number;
+  clock: Clock;
 }
 
 export async function handleAuthRequest(request: Request, dependencies: AuthRouteDependencies): Promise<Response> {
@@ -45,7 +46,7 @@ export async function handleAuthRequest(request: Request, dependencies: AuthRout
     }
     const issued = await dependencies.authentication.login(input.identifier, input.password, seconds * 1000);
     if (!issued) return json({ error: 'Invalid credentials' }, 401);
-    const remainingMs = issued.expiresAtMs - (dependencies.now ?? Date.now)();
+    const remainingMs = issued.expiresAtMs - dependencies.clock.now();
     // The server enforces exact expiry; the cookie uses whole seconds.
     if (remainingMs <= 0) return json({ error: 'Authentication unavailable' }, 503);
     return json({ csrfToken: issued.csrfToken }, 200, {

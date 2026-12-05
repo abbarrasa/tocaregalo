@@ -10,28 +10,32 @@ The approved architectural decisions are:
 2. Deliver the work in two phases: the backend first, followed by extraction of frontend orchestration independent of Vue. The first phase preserves the frontend's organization and behavior.
 3. Preserve existing behavior and limits. Do not introduce new product limits, queues, services, algorithm changes, or capacity increases during this refactoring.
 
-This report prepares the implementation. Target paths describe the future structure: source files have not yet been moved, and the target instructions have not been applied to the current `AGENTS.md`. Approval of these decisions does not, by itself, authorize code changes or migrations.
+This report records the approved target and the completed backend phase in the current working tree. The initial audit below is historical context, not a description of current violations. The frontend extraction is still phase two.
 
-## Findings and validation baseline
+Current OAuth refactoring makes the configured `SocialProvider.id` the provider namespace for state and social identity persistence. Provider claims no longer carry a storage namespace, and application failure outcomes expose only `invalid` or `unavailable`, without Google/JWKS/configuration stages. Google remains the only configured provider and the public `/api/auth/google/start` and `/callback` routes are unchanged. Migration `0015_social_provider_neutral.sql` removes Google-only D1 checks while preserving existing Google rows, uniqueness, indexes, and account cascades. It does not configure or expose an additional provider.
+
+## Initial findings and validation baseline (historical)
 
 The initial audit covers commit `aeba3d3` on `dev`, with a clean working tree. Validation completed successfully: `npm test` with 186 backend tests and 119 frontend tests passing, `npm run test:unit`, `npm run typecheck`, and `git diff --check`. Miniflare required permission to open local sockets; the subsequent full test run passed. These results establish the audit baseline; they do not certify future changes or the production environment.
 
-| Area | Current state | Required change |
+| Area | Finding at initial audit | Original refactoring target | Current status |
 | --- | --- | --- |
-| Application dependencies | Many services receive `Store` contracts, senders, and `PasswordHasher` | Extract stable contracts and define use-case inputs |
-| Domain | Contains Web Crypto, keys, tokens, and transport formats | Separate pure policies from mechanisms and representation |
-| OAuth | HTTP depends on Google and the state repository | Orchestrate initiation and callback in application through ports |
-| Models and errors | HTTP imports persistence types and infrastructure errors | Define technology-neutral contracts in application |
-| Social account linking | The repository decides account adoption, rejection, and creation | Express policies in the core while preserving SQL revalidation |
-| Persistence | Strong SQL, batch, and trigger guarantees | Make those guarantees explicit obligations of the ports |
-| Legacy draw repository | Mixes validation, encryption, and storage | Separate responsibilities while preserving fixtures and historical compatibility |
-| Email | `MailDelivery` already decouples Resend | Preserve the contract and reorganize implementations |
-| Frontend | Separate transport; orchestration in Vue components and composables | Extract controllers in the second phase |
-| Architecture enforcement | Type checking does not enforce dependency boundaries | Add isolated core compilation and architecture checks |
+| Application dependencies | Many services received `Store` contracts, senders, and `PasswordHasher` | Extract stable contracts and define use-case inputs | Implemented under `src/application/ports/` |
+| Domain | Contained Web Crypto, keys, tokens, and transport formats | Separate pure policies from mechanisms and representation | Core isolation checked by `tsconfig.core.json` and architecture tests |
+| OAuth | HTTP depended on Google and the state repository | Orchestrate initiation and callback in application through provider and state ports; namespace identities with the configured provider ID | Use cases and provider-neutral persistence implemented; public Google routes preserved |
+| Models and errors | HTTP imported persistence types and infrastructure errors | Define technology-neutral contracts in application | Application models/errors and HTTP mapping implemented |
+| Social account linking | Repository decided account adoption, rejection, and creation | Express policies in the core while preserving SQL revalidation | Use case orchestration and transactional D1 revalidation implemented |
+| Persistence | Strong SQL, batch, and trigger guarantees | Make those guarantees explicit obligations of the ports | Preserved and covered by integration/contract tests |
+| Legacy draw repository | Initial audit attributed cryptography and validation to persistence | Keep policy in core/application and persist protected envelopes | Repository persists protected envelopes; encryption happens before persistence in the lifecycle use case |
+| Email | `MailDelivery` already decoupled Resend | Preserve the contract and reorganize implementations | Resend transport and senders are infrastructure adapters |
+| Frontend | Separate transport; orchestration in Vue components and composables | Extract controllers in the second phase | Phase two remains pending |
+| Architecture enforcement | Type checking did not enforce dependency boundaries | Add isolated core compilation and architecture checks | Core typecheck and architecture checks run in CI |
 
 Existing services already implement use cases. A class per action, a dependency injection container, an ORM, and generic repositories are not required. Declaring an interface in a service file is not inherently a violation: extracting it improves organization, whereas removing external dependencies addresses coupling.
 
 ## Dependency rules
+
+Social provider identity claims contain only verified provider data (`subject`, email, and display name). The configured `SocialProvider.id` supplies the stable namespace for OAuth state and `(provider, subject)` persistence. This keeps provider selection in composition while leaving the current Google routes and implementation intact. Migration `0015_social_provider_neutral.sql` removes Google-only checks from both social tables and preserves Google records, uniqueness, indexes, and account cascades; it does not add another provider or alter the public API.
 
 | Layer | Responsibilities | Allowed dependencies |
 | --- | --- | --- |
@@ -177,7 +181,7 @@ session-cookie.ts              session-routes.ts
 social-auth-routes.ts
 ```
 
-JSON body reading and transport-level validation live in `src/adapters/http/validation/auth-body.ts`, including `readAuthObject` to preserve transport errors separately from JSON-shape errors; registration/login and profile parsing delegate from `authentication.ts` and `profile.ts` to domain validation; the shared JSON-object guard lives in `json-object.ts`; event creation body, list query, and versioned-cursor parsing live in `events.ts`; group name and pagination parsing live in `groups.ts`; member and invitation body/pagination/acceptance-token parsing live in `members.ts` and `invitations.ts`; email verification, password recovery, and OAuth callback query parsers live in their respective validation modules, alongside recovery identifier parsing; pagination query cardinality checks live in `query-parameters.ts`. URL path-segment decoding is shared through `path-segment.ts`, while each route preserves its own malformed/empty identifier response mapping. `router.ts` now resolves request paths to the existing endpoint categories, preserving precedence and the session fallback. Scheduled event and notification dependency composition lives in `src/bootstrap/create-scheduled-application.ts`; shared mail and recipient-protection adapters are created through `bootstrap/configuration.ts`. Registration/login dependencies are composed in `src/bootstrap/authentication-http.ts`; current-account and session-route dependencies are composed in `src/bootstrap/session-http.ts`; Google OAuth dependencies are composed in `src/bootstrap/social-auth-http.ts`; recipient-read dependencies are composed in `src/bootstrap/recipient-http.ts` with key loading still deferred; password recovery is composed in `src/bootstrap/password-recovery-http.ts` and receives Worker `waitUntil` as a callback; email verification is composed in `src/bootstrap/email-verification-http.ts`. `worker.ts` remains the Cloudflare entry point and retains the shared session and global error boundary. HTTPS application-origin validation, exact request Origin checks, and session-bound CSRF checks are shared under `src/adapters/http/security/`. JSON private responses share presenters in `src/adapters/http/presenters/json-response.ts`, including OAuth's strict `no-store` precedence. Other route-specific input parsing into `src/adapters/http/validation/` and remaining error presentation and transport-security helpers remain for later backend tasks.
+HTTP parsing and validation are organized under `src/adapters/http/validation/`; request-specific headers, cookies, URLs, and malformed-identifier response mapping remain transport responsibilities. The router preserves endpoint precedence and session fallback. Dependency construction is under `src/bootstrap/`, including scheduled processing and focused authentication, session, OAuth, recipient, recovery, and verification composition. Recipient key loading remains deferred. `worker.ts` is the Cloudflare entry point and delegates to bootstrap while retaining Worker execution-context integration. HTTPS application-origin validation, exact Origin checks, session-bound CSRF, safe error presentation, and private JSON cache headers are implemented under `src/adapters/http/`.
 
 ### D1 persistence
 
@@ -219,7 +223,7 @@ The existing infrastructure files moved to these destinations:
 | Current source | Responsibility retained in the core | Technical implementation target |
 | --- | --- | --- |
 | `src/domain/draw.ts` | `drawRecipients`, `shuffled`, and the pure `RandomIndex` contract | `src/adapters/infrastructure/crypto/secure-random-index.ts` |
-| `src/domain/recipient-protection.ts` | Technology-neutral contracts in `src/application/models/protected-assignment.ts` and `src/application/ports/outgoing/recipient-protection.ts` | `src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts` |
+| Former domain responsibility (no current `src/domain/recipient-protection.ts`) | Technology-neutral contracts in `src/application/models/protected-assignment.ts` and `src/application/ports/outgoing/recipient-protection.ts` | `src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts` |
 | `src/domain/session.ts` | Pure token format validation and CSRF comparison | Generation, hashing, and CSRF derivation in `src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts` |
 | `src/domain/email-verification.ts` | Pure format validation and expiration policy | Generation and hashing in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
 | `src/domain/password-recovery.ts` | Pure format validation and recovery policy | Generation and hashing in `src/adapters/infrastructure/crypto/web-crypto-token-security.ts` |
@@ -239,14 +243,16 @@ Services remain in `src/application/`. Extract their contracts into `src/applica
 | Current service | Contracts to extract or use |
 | --- | --- |
 | `authentication-service.ts` | `CredentialStore` → `credential-store.ts`; `PasswordHasher` → `password-hasher.ts` |
-| `session-service.ts` | `SessionStore` → `session-store.ts`; model → `models/session.ts` |
+| `session-service.ts` | `SessionStore` → `session-store.ts`; model → `models/session.ts`; session issuance → `ports/outgoing/session-issuer.ts` |
+| `social-auth-service.ts` | Session issuance → `session-issuer.ts`; internal social login contract → `social-identity-login.ts` |
+| `complete-social-auth-service.ts` | Social login collaborator → `social-identity-login.ts` |
 | `profile-service.ts` | `ProfileStore` → `profile-store.ts` |
 | `auth-rate-limiter.ts` | `AuthCounterStore` → `auth-counter-store.ts`; `AuthRateKeyHasher` → `auth-rate-key-hasher.ts` |
-| `email-verification-service.ts` | `EmailVerificationStore` → `verification-store.ts`; sender → `message-senders.ts` |
+| `email-verification-service.ts` | `EmailVerificationStore` → `email-verification-store.ts`; sender → `verification-sender.ts` |
 | `password-recovery-service.ts` | `PasswordRecoveryStore` → `recovery-store.ts`; sender → `message-senders.ts` |
 | `social-auth-service.ts` | `SocialIdentityStore` → `social-identity-store.ts` |
 | `group-service.ts` | `GroupStore` → `group-store.ts` |
-| `invitation-service.ts` | `InvitationStore` and `InvitationLimiter` → `invitation-store.ts`; sender → `message-senders.ts` |
+| `invitation-service.ts` | `InvitationStore` → `invitation-store.ts`; limiter → `invitation-limiter.ts`; sender → invitation sender port |
 | `invitation-management-service.ts` | `InvitationManagementStore` → `invitation-store.ts` |
 | `member-service.ts` | `MemberStore` → `member-store.ts`; `MemberRedraws` orchestration in the incoming event contract |
 | `event-service.ts` | `EventStore` → `event-store.ts` |
@@ -258,13 +264,15 @@ Services remain in `src/application/`. Extract their contracts into `src/applica
 
 `Account` and shared account models live in `src/application/models/account.ts`. `account-store.ts` defines the current-account read required by `CurrentAccountService`. Session HTTP handlers now depend on incoming session/current-account contracts and no longer import persistence types; D1 lookup remains behind `AccountsRepository`.
 
-Declare key-unavailability, account-conflict, and delivery errors in application, without HTTP status codes or provider details. The HTTP adapter maps these errors to the existing public contract, including `{ code, fields }` and Spanish messages. Unknown SQL errors propagate: do not indiscriminately convert them into uniqueness conflicts.
+When application use cases collaborate, they depend on application contracts rather than concrete service classes. `AuthenticationService` and `SocialAuthService` use `SessionIssuer`; `CompleteSocialAuthService` uses `SocialIdentityLogin`, implemented by `SocialAuthService` and composed in bootstrap.
+
+Represent expected use-case failures as typed application errors without HTTP status codes or provider details. The HTTP adapter maps these errors to the existing public contract, including `{ code, fields }` and Spanish messages. Unknown SQL errors propagate: do not indiscriminately convert them into uniqueness conflicts or replace expected outcomes with generic `Error` instances.
 
 ### Cryptography and platform services
 
 Application receives the required recipient protection, token operations, `Clock`, `IdGenerator`, and random source. The core stops using `crypto`, `fetch`, `CryptoKey`, `Date.now`, and global configuration. Preserve the clock injection already present in several services and extend it where necessary.
 
-Create `src/adapters/infrastructure/runtime/system-clock.ts` and `src/adapters/infrastructure/runtime/uuid-generator.ts` as implementations of the corresponding application ports. Inject clock and ID generator into authentication, event, and group creation, the ID generator into draw creation and notification lease claims, and the clock into session issuance/authentication, social identity linking, invitation issuance/acceptance and management, member removal, scheduled event processing, event lifecycle, email verification, profile updates, draw notification and password recovery processing, and rate limiting; inject runtime services into remaining use cases in subsequent approved units. Do not move these decisions into repositories.
+`SystemClock` and `UuidGenerator` implement the application runtime ports. Existing use cases receive the clock and ID generator they need through constructor injection; HTTP adapters and social-provider adapters also receive `Clock` when making time-dependent decisions. `SystemClock` is the only code allowed to read `Date.now()`. Repositories do not generate IDs or choose operation times.
 
 The protection port receives the `{ drawId, giverId }` scope and data or envelopes, never Web Crypto keys. Its implementation preserves AES-GCM, the HMAC index, authenticated bytes, IVs, identifiers, and reads using retained keys. Keep the limit of 16 concurrent encryption operations and deferred key loading: operations that do not require encryption must continue to work without write-key configuration.
 
@@ -272,17 +280,15 @@ The protection port receives the `{ drawId, giverId }` scope and data or envelop
 
 ### Social authentication
 
-`src/application/start-social-auth-service.ts` orchestrates OAuth provider configuration, random state creation and hashing through `OAuthStateSecurity`, persistence through `OAuthStateStore`, and provider authorization URL creation through `SocialProvider`. `src/application/complete-social-auth-service.ts` now coordinates browser binding, active-state checks, provider exchange, one-time state consumption, identity resolution, and session issuance through injected contracts. The infrastructure security adapter preserves the existing 32-byte URL-safe state and SHA-256 URL-safe state hash.
+`src/application/start-social-auth-service.ts` orchestrates OAuth provider configuration, random state creation and hashing through `OAuthStateSecurity`, persistence through `OAuthStateStore`, and provider authorization URL creation through `SocialProvider`. The provider's configured `id` namespaces stored OAuth state. `src/application/complete-social-auth-service.ts` coordinates browser binding, active-state checks, provider exchange, one-time state consumption, identity resolution under that same provider ID, and session issuance through injected contracts. Provider claims carry no provider-specific storage key; provider failures cross the application port only as `invalid` or `unavailable`, while provider-specific stages remain in the adapter. Google ID-token expiration is checked against the injected clock. The infrastructure security adapter preserves the existing 32-byte URL-safe state and SHA-256 URL-safe state hash.
 
-The initiation and callback use cases orchestrate state creation, provider exchange, identity resolution, and session issuance. The HTTP adapter reads parameters and cookies and presents redirects, cookies, and safe errors; it does not call repositories or providers directly. Preserve the existing ordering, expiration rules, redirects, and use of `SessionService`.
+The initiation and callback use cases orchestrate state creation, provider exchange, identity resolution, and session issuance through application contracts. The HTTP adapter reads parameters and cookies and presents redirects, cookies, and safe errors; it does not call repositories or providers directly. Preserve the existing ordering, expiration rules, redirects, and session issuance semantics.
 
 HTTP parses parameters and cookies and constructs responses. Google validates provider credentials and the verified email claim. Express linking policy in domain/application while retaining the observed account, email, and verification conditions in the SQL write. Do not replace them with a preliminary read without concurrency control.
 
-### Legacy draw persistence
+### Draw persistence boundary
 
-`src/adapters/persistence/d1/draw-repository.ts` must no longer perform encryption. Adapt its consumers and fixtures to encrypt through an external collaborator before storage, or temporarily retain a compatibility facade composed outside the repository. Persistence receives protected envelopes and does not import another adapter.
-
-Preserve tests for historical data, replacement rejection, and rollback. Do not expose internal provisioning or historical lookup methods through public routes or use them to replace the current lifecycle. Review consumers before removing an internal signature; do not delete tests to simplify relocation.
+`EventLifecycleService` protects assignments through the injected `RecipientProtection` port before calling `EventLifecycleStore.publish`. `src/adapters/persistence/d1/draw-repository.ts` stores and retrieves `ProtectedAssignment` envelopes; it does not perform encryption or import another adapter. Keep historical-data, replacement-rejection, and rollback tests. Internal provisioning or historical lookup methods are not public routes and must not replace the current lifecycle.
 
 ## Required functional and transactional guarantees
 
@@ -336,46 +342,28 @@ Replacing D1, Resend, or Worker requires a new adapter and composition wiring, w
 | `wrangler.jsonc`, `wrangler.site.jsonc`, `wrangler.production.jsonc` | Preserve `main: src/worker.ts`, bindings, Cron, and semantics; do not change targets or resources |
 | `scripts/build-sites.mjs` | Retain the `src/worker.ts` import; verify that it bundles the new graph |
 | `scripts/validate-sites.mjs` | Preserve artifact validation covering the API and handlers |
-| `README.md` and `MEMORY.md` | Update paths and inventory as each relocation is applied; include `0014` in the migration inventory and correct contradictory historical statements |
+| `README.md` and `MEMORY.md` | Update paths and inventory as each relocation is applied; include migrations through `0015` in the inventory and correct contradictory historical statements |
 | `docs/deployment.md` and QA documentation | Correct links to relocated sources where present; preserve historical QA evidence |
 | `AGENTS.md` | Apply the target block in the next section when implementing the architecture |
 
 During relocation, search for references in static imports, build entry points, fixtures, and documentation. Update every consumer before removing the old location. Do not maintain diverging implementations in the old and new directories.
 
-## Proposed AGENTS.md wording for implementation
+## Normative repository instructions
 
-The following target wording was applied to the root `AGENTS.md`. Existing deviations are tracked there and in the remaining backend tasks. All other sections and their invariants remain in force.
-
-```markdown
-## Stack & layer boundaries
-
-- **Stack:** TypeScript + Vue 3 + Bootstrap 5 in `frontend/` (TS 6 via `frontend/typecheck.cjs`); TypeScript 7 Worker API in `src/`, Cloudflare D1 migrations in `migrations/`, and Resend HTTPS implemented in `src/adapters/infrastructure/mail/`. Install through the root lockfile with `npm ci`; retain Node >=24 and explicit `.ts` imports with erasable TypeScript.
-- **Scope and sequence:** Refactor the backend first. Extract framework-independent frontend coordination in a second phase. Preserve current public contracts, behavior, security, transaction guarantees, algorithms, batch sizes, retries and capacity limits. Do not introduce scaling or product changes as part of this refactor.
-- **Domain (`src/domain/`):** Keep business values, rules, policies and algorithms pure. Do not import application, adapters, framework/provider packages or platform types. Do not perform I/O, read environment configuration, use Web Crypto or read the global clock. Receive nondeterministic inputs explicitly.
-- **Application (`src/application/`):** Implement use cases and declare incoming ports in `ports/incoming/` and outgoing ports in `ports/outgoing/`. Keep shared application models in `models/` and neutral errors in `errors/`. Depend only on domain and application modules, including for type-only imports. Do not depend on HTTP, SQL, D1, Cloudflare, Vue, provider SDKs or concrete adapters. Validate use-case inputs with domain rules regardless of the calling adapter.
-- **HTTP (`src/adapters/http/`):** Interpret requests and present responses, cookies, redirects and safe field errors. Apply endpoint-specific transport security and invoke incoming application contracts. Do not import repositories, provider clients, concrete mail transports or key-loading implementations. Preserve each endpoint's existing authentication, Origin and CSRF requirements.
-- **Persistence (`src/adapters/persistence/d1/`):** Implement outgoing application ports with D1 SQL and map persisted representations to neutral models. Keep `d1.ts` internal to this adapter. Enforce authorization, credential currency, optimistic concurrency and atomic side effects in the transaction that commits the operation. Do not import one repository from another or perform encryption or provider calls in repositories. Preserve existing schemas, triggers, rollback and historical-data behavior.
-- **Infrastructure (`src/adapters/infrastructure/`):** Implement cryptography and password hashing in `crypto/`, email templates/senders and Resend in `mail/`, Google in `social-auth/`, and clock/ID services in `runtime/`. Implement application ports without exposing provider details or `CryptoKey` to the core. Compose dependencies through injected ports rather than importing another adapter's implementation.
-- **Composition (`src/bootstrap/`):** Parse platform configuration and connect concrete adapters to use cases. `src/bootstrap/http-application.ts` resolves HTTP routes, shares the request session service, dispatches to focused route-composition modules, and applies the fail-closed error boundary. `src/worker.ts` retains only the Worker entry points for `fetch` and `scheduled`; its environment contract is declared in `src/bootstrap/environment.ts`. Preserve deferred loading of secrets so unrelated operations remain available.
-- **Frontend (`frontend/`):** Retain current Vue components, domain clients and one shared in-memory-CSRF `HttpClient` per app instance during the backend phase. In phase two, place framework-independent models, ports and controllers in `frontend/src/application/`, HTTP/browser implementations in `frontend/src/adapters/`, and Vue presentation in `frontend/src/presentation/vue/`. Preserve stale-response fences, private-state clearing, accessibility and reconciliation without automatic retries of ambiguous mutations.
-- **Architecture checks:** Enforce dependency direction for runtime and type-only imports, reject cross-layer cycles, and typecheck domain/application without Node, DOM or Cloudflare globals. Include architecture and contract tests in the test commands actually run by CI. Keyset pagination must not use OFFSET; a bounded existence check for a minimum member count is not pagination.
-- **Code & test style:** Avoid `any`, unsafe casts, broad exception swallowing and speculative abstractions. Keep focused behavioral, security, concurrency and rollback tests; do not remove passing tests to simplify the refactor.
-```
-
-The frontend invariants section may retain current client names during the backend phase. Update their paths when relocating them in phase two. In the groups section, interpret the `OFFSET` rule as a pagination restriction; any revision must preserve the prohibition on offset-based pagination.
+The root `AGENTS.md` is the authoritative instruction set for current layer boundaries, repository workflow, invariants, and validation commands. Keep this report as implementation status and architectural rationale rather than duplicating agent instructions. Runtime and type-only dependency directions and cross-layer cycles are checked by `tests/architecture/dependencies.test.ts`; core isolation is checked by `tsconfig.core.json` as part of `npm run typecheck`. CI also builds and validates the distributable site artifacts.
 
 ## Backend implementation plan
 
-| Step | Main files | Outcome and acceptance criteria |
+| Step | Main files | Outcome and acceptance criteria | Status |
 | --- | --- | --- |
-| 1. Characterize contracts | Existing tests, new contract tests | Establish formats, errors, and atomic effects before moving responsibilities |
-| 2. Extract contracts | `src/application/ports/`, `models/`, `errors/`, and services | Preserve behavior with neutral models and errors; explicit inputs |
-| 3. Relocate adapters | `src/adapters/`, source and test imports, configuration | Update all consumers; no duplicated logic or repository-to-repository imports |
-| 4. Extract mechanisms | Cryptographic domain modules, `adapters/infrastructure/crypto/`, services | Pure core and compatibility with existing tokens and envelopes |
-| 5. Complete use cases | OAuth, sessions, accounts, and adoption policy | HTTP without direct persistence/provider access; concurrent revalidation intact |
-| 6. Separate validation and legacy persistence | HTTP validators, policies, event and draw repositories | Same public inputs and errors; persistence receives already encrypted envelopes |
-| 7. Consolidate composition | `src/bootstrap/`, `src/worker.ts`, HTTP router | Same HTTP, Cron, key-loading, and `waitUntil` behavior |
-| 8. Enforce and document | Checks, CI commands, `AGENTS.md`, `README.md`, `MEMORY.md` | Enforced boundaries and documentation consistent with the code |
+| 1. Characterize contracts | Existing tests, contract tests | Establish formats, errors, and atomic effects before moving responsibilities | Complete |
+| 2. Extract contracts | `src/application/ports/`, `models/`, `errors/`, and services | Preserve behavior with neutral models and errors; explicit inputs | Complete |
+| 3. Relocate adapters | `src/adapters/`, source and test imports, configuration | Update all consumers; no duplicated logic or repository-to-repository imports | Complete |
+| 4. Extract mechanisms | Domain modules, `adapters/infrastructure/crypto/`, services | Pure core and compatibility with existing tokens and envelopes | Complete |
+| 5. Complete use cases | OAuth, sessions, accounts, and adoption policy | HTTP without direct persistence/provider access; concurrent revalidation intact | Complete |
+| 6. Separate validation and draw persistence | HTTP validators, policies, event and draw repositories | Same public inputs and errors; persistence receives protected envelopes | Complete |
+| 7. Consolidate composition | `src/bootstrap/`, `src/worker.ts`, HTTP router | Same HTTP, Cron, key-loading, and `waitUntil` behavior | Complete |
+| 8. Enforce and document | Checks, CI commands, `AGENTS.md`, `MEMORY.md`, this report | Enforced boundaries and documentation consistent with the code | Complete after this task's local validation |
 
 This sequence allows brief transitional states, but each delivery must compile and pass its checks. Do not remove an existing adapter until its consumers have been updated, or enable a final enforcement rule before completing the corresponding migration.
 
@@ -423,4 +411,6 @@ The backend phase is complete when all adapters are under `src/adapters/`, domai
 
 The work preserves the current cost of complete snapshots and batches that grow with participant count, bounded concurrent encryption, and Cron and email limits. It does not set new maximums or certify a 60-second closure latency or unlimited capacity. A subsequent capacity project will require measurable targets and load testing before changing these mechanisms.
 
-The adapter relocation is complete. Remaining backend tasks are listed in the plan above and require approval between tasks as requested. The frontend extraction remains phase two.
+## Backend phase status
+
+The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend orchestration extraction remains phase two.

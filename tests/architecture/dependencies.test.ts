@@ -124,6 +124,18 @@ test('domain and application do not expose Web Crypto key types', () => {
   assert.deepEqual(violations, []);
 });
 
+test('only the runtime clock adapter reads the global clock', () => {
+  const violations = files('src').filter(path => /\bDate\.now\s*\(/.test(readFileSync(path, 'utf8'))
+    && path !== 'src/adapters/infrastructure/runtime/system-clock.ts');
+  assert.deepEqual(violations, []);
+  assert.match(readFileSync('src/adapters/infrastructure/runtime/system-clock.ts', 'utf8'), /Date\.now\s*\(/);
+});
+
+test('application use cases represent expected failures with typed errors', () => {
+  const violations = files('src/application').filter(path => /\bthrow\s+new\s+Error\s*\(/.test(readFileSync(path, 'utf8')));
+  assert.deepEqual(violations, []);
+});
+
 test('domain and application typecheck without platform globals or external package imports', () => {
   const config = JSON.parse(readFileSync('tsconfig.core.json', 'utf8')) as {
     compilerOptions: { lib: string[]; types: string[] };
@@ -156,6 +168,36 @@ test('social callback use case uses injected state, provider and clock contracts
   assert.match(source, /OAuthStateSecurity/);
   assert.match(source, /SocialProvider/);
   assert.match(source, /Clock/);
+});
+
+test('social domain does not contain provider or HTTP failure classification', () => {
+  const source = readFileSync('src/domain/social-auth.ts', 'utf8');
+  assert.doesNotMatch(source, /\bSocialAuthError\b|\bstatus\s*:/);
+  const incomingPort = readFileSync('src/application/ports/incoming/social-auth.ts', 'utf8');
+  assert.doesNotMatch(incomingPort, /domain\/social-auth/);
+  assert.match(incomingPort, /SocialProviderFailureReason/);
+});
+
+test('social application failure contracts do not expose provider implementation stages', () => {
+  const errors = readFileSync('src/application/errors/social-auth-errors.ts', 'utf8');
+  const incoming = readFileSync('src/application/ports/incoming/social-auth.ts', 'utf8');
+  assert.match(errors, /SocialProviderFailureReason = 'invalid' \| 'unavailable'/);
+  assert.doesNotMatch(errors + incoming, /\bstage\b|\bjwks\b|\bconfiguration\b/);
+});
+
+test('application use cases collaborate through contracts instead of concrete service classes', () => {
+  const authentication = readFileSync('src/application/authentication-service.ts', 'utf8');
+  const socialAuth = readFileSync('src/application/social-auth-service.ts', 'utf8');
+  const completeSocialAuth = readFileSync('src/application/complete-social-auth-service.ts', 'utf8');
+  const sessionService = readFileSync('src/application/session-service.ts', 'utf8');
+  assert.doesNotMatch(authentication, /from ['"]\.\/session-service\.ts['"]/);
+  assert.doesNotMatch(socialAuth, /from ['"]\.\/session-service\.ts['"]/);
+  assert.doesNotMatch(completeSocialAuth, /from ['"]\.\/(?:session|social-auth)-service\.ts['"]/);
+  assert.match(authentication, /SessionIssuer/);
+  assert.match(socialAuth, /SessionIssuer/);
+  assert.match(socialAuth, /SocialIdentityLogin/);
+  assert.match(completeSocialAuth, /SocialIdentityLogin/);
+  assert.match(sessionService, /implements SessionActions, SessionIssuer/);
 });
 
 test('social account persistence receives generated IDs and does not use platform randomness', () => {
@@ -325,6 +367,9 @@ test('invitation use case delegates challenge time to the application clock port
   const source = readFileSync('src/application/invitation-service.ts', 'utf8');
   assert.doesNotMatch(source, /Date\.now/);
   assert.match(source, /Clock/);
+  assert.match(source, /IdGenerator/);
+  const repository = readFileSync('src/adapters/persistence/d1/invitations-repository.ts', 'utf8');
+  assert.doesNotMatch(repository, /\bcrypto\.|randomUUID/);
 });
 
 test('profile use case delegates update time to the application clock port', () => {

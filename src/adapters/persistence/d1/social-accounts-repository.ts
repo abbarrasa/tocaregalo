@@ -2,6 +2,7 @@ import type { Account } from '../../../application/models/account.ts';
 import { SocialAccountAdoptionError } from '../../../application/errors/social-auth-errors.ts';
 import type { SocialIdentityStore } from '../../../application/ports/outgoing/social-identity-store.ts';
 import { normalizeEmail, AuthInputError } from '../../../domain/authentication.ts';
+import { canAdoptVerifiedAccount } from '../../../domain/social-auth.ts';
 import { normalizedName } from '../../../domain/validation.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
@@ -10,7 +11,7 @@ export class SocialAccountsRepository implements SocialIdentityStore {
   constructor(db: PersistenceDatabase) { this.db = db; }
 
   async resolve(input: {
-    provider: 'google';
+    provider: string;
     subject: string;
     email: string;
     displayName: string;
@@ -45,8 +46,7 @@ export class SocialAccountsRepository implements SocialIdentityStore {
       FROM accounts a WHERE a.email = ?`)
       .bind(email).first<Account & { emailVerifiedAtMs: number | null }>();
     if (linked) {
-      if (linked.emailVerifiedAtMs === null
-        || !Number.isSafeInteger(linked.emailVerifiedAtMs)) throw new SocialAccountAdoptionError();
+      if (!canAdoptVerifiedAccount(linked.emailVerifiedAtMs)) throw new SocialAccountAdoptionError();
       const result = await this.db.batch([
         this.db.prepare(`INSERT INTO social_accounts
           (provider, subject, account_id, email, linked_at_ms)

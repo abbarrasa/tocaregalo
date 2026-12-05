@@ -5,7 +5,7 @@ export class OAuthStatesRepository implements OAuthStateStore {
   private readonly db: PersistenceDatabase;
   constructor(db: PersistenceDatabase) { this.db = db; }
 
-  async insert(stateHash: string, provider: 'google', nowMs: number, ttlMs: number): Promise<void> {
+  async insert(stateHash: string, provider: string, nowMs: number, ttlMs: number): Promise<void> {
     await this.db.batch([
       this.db.prepare(`DELETE FROM oauth_states
         WHERE state_hash IN (
@@ -20,7 +20,7 @@ export class OAuthStatesRepository implements OAuthStateStore {
     ]);
   }
 
-  async consume(stateHash: string, provider: 'google', nowMs: number): Promise<string | null> {
+  async consume(stateHash: string, provider: string, nowMs: number): Promise<string | null> {
     const row = await this.db.prepare(`DELETE FROM oauth_states
       WHERE state_hash = ? AND provider = ? AND created_at_ms <= ? AND expires_at_ms > ?
       RETURNING state_hash`)
@@ -28,7 +28,7 @@ export class OAuthStatesRepository implements OAuthStateStore {
     return row ? 'consumed' : null;
   }
 
-  async find(stateHash: string, provider: 'google', nowMs: number): Promise<boolean> {
+  async find(stateHash: string, provider: string, nowMs: number): Promise<boolean> {
     const row = await this.db.prepare(`SELECT state_hash AS stateHash FROM oauth_states
       WHERE state_hash = ? AND provider = ? AND created_at_ms <= ? AND expires_at_ms > ?`)
       .bind(stateHash, provider, nowMs, nowMs).first<{ stateHash: string }>();

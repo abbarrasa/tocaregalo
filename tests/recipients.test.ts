@@ -4,6 +4,7 @@ import { RecipientService, type RecipientSelection, type RecipientStore } from '
 import { encryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { loadRecipientDecryptionKey, loadRecipientKey, RecipientKeyUnavailable } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
 import { recipientProtection } from './helpers/recipient-protection.ts';
+import { InvalidRecipientAssignmentError } from '../src/application/errors/recipient-errors.ts';
 
 const active = { DRAW_KEY_ID: 'active', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
 
@@ -75,6 +76,11 @@ test('scope corruption and invalid decrypted recipients fail before profile look
     };
     const protection = recipientProtection(async () => { throw new Error('Write key not expected.'); },
       id => loadRecipientDecryptionKey(active, id));
-    await assert.rejects(new RecipientService(store, protection).find('actor', 'event'));
+    const find = new RecipientService(store, protection).find('actor', 'event');
+    if (giverId === 'actor') {
+      await assert.rejects(find, InvalidRecipientAssignmentError);
+    } else {
+      await assert.rejects(find);
+    }
   }
 });

@@ -107,7 +107,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
   await t.test('invitation acceptance invalidates only open events and several joins need only one explicit draw', async () => {
     const invitation = new InvitationsRepository(db); const token = createInvitationToken();
     await invitation.issue('group', 'owner', 'c@example.test', await hashInvitationToken(token), Date.now(), Date.now() + 100000);
-    assert.equal(await invitation.consume(await hashInvitationToken(token), 'c', Date.now()), true);
+    assert.equal(await invitation.consume(await hashInvitationToken(token), 'c', Date.now(), 'event-lifecycle-consumption'), true);
     assert.equal((await state('legacy')).status, 'pending'); assert.equal((await state('legacy')).drawId, null);
     assert.equal(await count('legacy'), 1); assert.equal((await state('scheduled')).status, 'closed');
     await groups.addMember('group', 'owner', 'outsider', 1);

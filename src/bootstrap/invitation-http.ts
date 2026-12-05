@@ -9,6 +9,7 @@ import { InvitationEmailSender } from '../adapters/infrastructure/mail/invitatio
 import { WebCryptoAuthRateKeyHasher } from '../adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 import { WebCryptoInvitationTokenSecurity } from '../adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
 import { SystemClock } from '../adapters/infrastructure/runtime/system-clock.ts';
+import { UuidGenerator } from '../adapters/infrastructure/runtime/uuid-generator.ts';
 import { createMailDelivery, type MailSettings } from './configuration.ts';
 import { handleInvitationRequest } from '../adapters/http/invitation-routes.ts';
 
@@ -34,6 +35,7 @@ export function handleInvitationHttp(
       new AuthRateLimiter(new AuthCountersRepository(settings.DB), new WebCryptoAuthRateKeyHasher(), clock),
       new WebCryptoInvitationTokenSecurity(),
       clock,
+      new UuidGenerator(),
     ),
   });
 }

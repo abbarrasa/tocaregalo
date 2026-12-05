@@ -4,7 +4,7 @@ import test from 'node:test';
 import { SocialAccountsRepository } from '../src/adapters/persistence/d1/social-accounts-repository.ts';
 import { SocialAccountAdoptionError } from '../src/application/social-auth-service.ts';
 import { GoogleSocialAuth } from '../src/adapters/infrastructure/social-auth/google-social-auth.ts';
-import { SocialAuthError } from '../src/domain/social-auth.ts';
+import { SocialProviderError } from '../src/application/errors/social-auth-errors.ts';
 import type { PersistenceDatabase } from '../src/adapters/persistence/d1/d1.ts';
 import { handleSocialAuthRequest, oauthStateCookieName, expiredOAuthStateCookie } from '../src/adapters/http/social-auth-routes.ts';
 import { OAuthStatesRepository } from '../src/adapters/persistence/d1/oauth-states-repository.ts';
@@ -81,11 +81,32 @@ test('Google social auth binds fetch and rejects a rejected provider exchange ge
     GOOGLE_CLIENT_ID: 'client-id',
     GOOGLE_CLIENT_SECRET: 'client-secret',
     GOOGLE_REDIRECT_URI: 'https://localhost:5173/api/auth/google/callback',
-  }, (async () => Response.json({ error: 'invalid_grant' }, { status: 400 })) as typeof fetch);
+  }, { now: () => 1_000 }, (async () => Response.json({ error: 'invalid_grant' }, { status: 400 })) as typeof fetch);
   await assert.rejects(
     google.exchange('expired-code'),
-    (error: unknown) => error instanceof SocialAuthError && error.stage === 'provider',
+    (error: unknown) => error instanceof SocialProviderError && error.reason === 'invalid',
   );
+});
+
+test('Google rejects an expired ID token against its injected clock before fetching JWKS', async () => {
+  const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const idToken = `${encode({ alg: 'RS256', kid: 'key-1' })}.${encode({
+    iss: 'https://accounts.google.com', aud: 'client-id', exp: 5,
+    sub: 'subject', email: 'person@example.test', email_verified: true, name: 'Person',
+  })}.AA`;
+  let fetchCalls = 0;
+  const google = new GoogleSocialAuth({
+    GOOGLE_CLIENT_ID: 'client-id',
+    GOOGLE_CLIENT_SECRET: 'client-secret',
+    GOOGLE_REDIRECT_URI: 'https://localhost:5173/api/auth/google/callback',
+  }, { now: () => 5_000 }, (async () => {
+    fetchCalls++;
+    return Response.json({ id_token: idToken });
+  }) as typeof fetch);
+
+  await assert.rejects(google.exchange('authorization-code'),
+    (error: unknown) => error instanceof SocialProviderError && error.reason === 'invalid');
+  assert.equal(fetchCalls, 1);
 });
 
 test('social identity resolution links a verified existing account successfully', async () => {
@@ -161,6 +182,7 @@ test('social auth start persists a hashed state before requesting the provider U
     },
     async consume() { return null; }, async find() { return false; },
   }, {
+    id: 'google',
     configured() { sequence.push('configured'); return true; },
     async authorizationUrl(state) { sequence.push('authorization-url'); assert.equal(state, 'opaque-state'); return 'https://accounts.example.test/auth'; },
     async exchange() { assert.fail('Start does not exchange an identity'); },
@@ -188,6 +210,7 @@ test('social auth start route returns the provider redirect and the state bindin
     async insert() {}, async consume() { return null; }, async find() { return false; },
   };
   const provider = {
+    id: 'google',
     configured() { return true; }, async authorizationUrl(state: string) { return 'https://accounts.example.test/auth?state=' + state; },
     async exchange() { assert.fail('Start does not exchange an identity'); },
   };
@@ -219,9 +242,10 @@ test('social auth callback route redirects after issuing a session and clears th
     async consume(hash: string) { return hash === stateHash ? 'consumed' : null; },
   };
   const provider = {
+    id: 'google',
     configured() { return true; }, async authorizationUrl() { return 'unused'; },
     async exchange() {
-      return { provider: 'google' as const, subject: 'subject-1', email: 'person@example.test', displayName: 'Person', emailVerified: true as const };
+      return { subject: 'subject-1', email: 'person@example.test', displayName: 'Person', emailVerified: true as const };
     },
   };
   const stateSecurity = { create: () => 'unused', async hash(state: string) { assert.equal(state, 'oauth-state'); return stateHash; } };
@@ -383,7 +407,7 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
     GOOGLE_CLIENT_ID: 'client-id',
     GOOGLE_CLIENT_SECRET: 'client-secret',
     GOOGLE_REDIRECT_URI: 'https://localhost:5173/api/auth/google/callback',
-  }, (async () => {
+  }, { now: () => 1_000 }, (async () => {
     exchangeCalls++;
     return Response.json({ error: 'must not call' }, { status: 400 });
   }) as typeof fetch);
@@ -435,4 +459,22 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
   assert.equal(exchangeCalls, 0);
   assert.equal(response.headers.get('Set-Cookie'), expiredOAuthStateCookie());
   assert.equal(stateHash.length, 43);
+});
+
+test('OAuth provider failures map neutral application reasons to existing HTTP statuses', async () => {
+  const binding = 'b'.repeat(43);
+  for (const [reason, expectedStatus] of [['invalid', 401], ['unavailable', 503]] as const) {
+    const response = await handleSocialAuthRequest(new Request(
+      'https://localhost:5173/api/auth/google/callback?state=state&code=code',
+      { headers: { Cookie: `${oauthStateCookieName}=${binding}` } },
+    ), {
+      startSocialAuth: { async execute() { return null; } },
+      completeSocialAuth: { async execute() { return { kind: 'provider-error', reason }; } },
+      applicationOrigin: 'https://localhost:5173',
+      sessionTtlSeconds: '60',
+    });
+    assert.equal(response.status, expectedStatus);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await response.json(), { error: 'Social authentication unavailable' });
+  }
 });

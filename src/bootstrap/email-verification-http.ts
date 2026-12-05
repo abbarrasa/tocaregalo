@@ -23,21 +23,23 @@ export function handleEmailVerificationHttp(
   settings: EmailVerificationHttpSettings,
   sessions: SessionService,
 ): Promise<Response> {
+  const clock = new SystemClock();
   return handleEmailVerificationRequest(request, {
     sessions,
     verification: new EmailVerificationService(
       new EmailVerificationsRepository(settings.DB),
       new VerificationEmailSender(createMailDelivery(settings)),
       new WebCryptoVerificationTokenSecurity(),
-      new SystemClock(),
+      clock,
       new UuidGenerator(),
     ),
     limiter: new AuthRateLimiter(
       new AuthCountersRepository(settings.DB),
       new WebCryptoAuthRateKeyHasher(),
-      new SystemClock(),
+      clock,
     ),
     applicationOrigin: settings.APP_ORIGIN,
     tokenTtlSeconds: settings.EMAIL_VERIFICATION_TTL_SECONDS,
+    clock,
   });
 }

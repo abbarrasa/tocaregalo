@@ -2,6 +2,7 @@ import type { SessionActions } from '../../application/ports/incoming/sessions.t
 import type { AuthenticationRateLimit } from '../../application/ports/incoming/authentication.ts';
 import { VerificationDeliveryError } from '../../application/errors/verification-errors.ts';
 import type { EmailVerificationActions } from '../../application/ports/incoming/email-verification.ts';
+import type { Clock } from '../../application/ports/outgoing/clock.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
@@ -16,6 +17,7 @@ interface VerificationRouteDependencies {
   limiter: AuthenticationRateLimit;
   applicationOrigin: string;
   tokenTtlSeconds: string;
+  clock: Clock;
 }
 
 export async function handleEmailVerificationRequest(request: Request, dependencies: VerificationRouteDependencies): Promise<Response> {
@@ -41,7 +43,7 @@ export async function handleEmailVerificationRequest(request: Request, dependenc
     if (isRequest && session) {
       const seconds = Number(dependencies.tokenTtlSeconds);
       if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(seconds * 1000)
-        || !Number.isSafeInteger(Date.now() + seconds * 1000)) {
+        || !Number.isSafeInteger(dependencies.clock.now() + seconds * 1000)) {
         return json({ error: 'Verification unavailable' }, 503);
       }
       const sent = await dependencies.verification.request(session.accountId, seconds * 1000);

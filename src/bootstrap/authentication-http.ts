@@ -30,5 +30,6 @@ export function handleAuthenticationHttp(
     applicationOrigin: settings.APP_ORIGIN,
     sessionTtlSeconds: settings.SESSION_TTL_SECONDS,
     localCountryPhonePrefix: settings.LOCAL_COUNTRY_PHONE_PREFIX,
+    clock,
   });
 }

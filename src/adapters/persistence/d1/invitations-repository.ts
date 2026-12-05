@@ -58,8 +58,7 @@ export class InvitationsRepository implements InvitationStore, InvitationManagem
     return result[0].results.length === 1;
   }
 
-  async consume(tokenHash: string, actorAccountId: string, nowMs: number): Promise<boolean> {
-    const operationId = crypto.randomUUID();
+  async consume(tokenHash: string, actorAccountId: string, nowMs: number, operationId: string): Promise<boolean> {
     const result = await this.db.batch([
       this.db.prepare(`UPDATE group_invitations SET consumption_id = ?
         WHERE token_hash = ? AND consumption_id IS NULL AND created_at_ms <= ? AND expires_at_ms > ?

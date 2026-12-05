@@ -25,17 +25,18 @@ export function handleSocialAuthHttp(
   settings: SocialAuthHttpSettings,
   sessions: SessionService,
 ): Promise<Response> {
+  const clock = new SystemClock();
   const provider = new GoogleSocialAuth({
     GOOGLE_CLIENT_ID: settings.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: settings.GOOGLE_CLIENT_SECRET,
     GOOGLE_REDIRECT_URI: settings.GOOGLE_REDIRECT_URI,
-  });
+  }, clock);
   const states = new OAuthStatesRepository(settings.DB);
   const stateSecurity = new WebCryptoOAuthStateSecurity();
-  const socialAuth = new SocialAuthService(new SocialAccountsRepository(settings.DB), sessions, new SystemClock(), new UuidGenerator());
+  const socialAuth = new SocialAuthService(new SocialAccountsRepository(settings.DB), sessions, clock, new UuidGenerator());
   return handleSocialAuthRequest(request, {
-    startSocialAuth: new StartSocialAuthService(states, provider, stateSecurity, new SystemClock()),
-    completeSocialAuth: new CompleteSocialAuthService(states, provider, stateSecurity, socialAuth, new SystemClock()),
+    startSocialAuth: new StartSocialAuthService(states, provider, stateSecurity, clock),
+    completeSocialAuth: new CompleteSocialAuthService(states, provider, stateSecurity, socialAuth, clock),
     applicationOrigin: settings.APP_ORIGIN,
     sessionTtlSeconds: settings.SESSION_TTL_SECONDS,
   });

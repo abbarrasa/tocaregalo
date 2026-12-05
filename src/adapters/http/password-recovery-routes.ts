@@ -1,4 +1,5 @@
 import type { PasswordRecoveryActions } from '../../application/ports/incoming/password-recovery.ts';
+import type { Clock } from '../../application/ports/outgoing/clock.ts';
 import type { AuthenticationRateLimit } from '../../application/ports/incoming/authentication.ts';
 import { AuthInputError } from '../../domain/authentication.ts';
 import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
@@ -11,6 +12,7 @@ interface RecoveryDependencies {
   limiter: AuthenticationRateLimit;
   applicationOrigin: string;
   tokenTtlSeconds: string;
+  clock: Clock;
   localCountryPhonePrefix?: string;
   schedule: (work: Promise<void>) => void;
 }
@@ -35,7 +37,7 @@ export async function handlePasswordRecoveryRequest(request: Request, dependenci
     }
     if (identifier !== undefined) {
       const seconds = Number(dependencies.tokenTtlSeconds);
-      if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(Date.now() + seconds * 1000)) {
+      if (!Number.isSafeInteger(seconds) || seconds < 1 || !Number.isSafeInteger(dependencies.clock.now() + seconds * 1000)) {
         return json({ error: 'Recovery unavailable' }, 503);
       }
       // No account lookup or provider response is awaited by the public response path.
