@@ -158,6 +158,14 @@ test('social callback use case uses injected state, provider and clock contracts
   assert.match(source, /Clock/);
 });
 
+test('social account persistence receives generated IDs and does not use platform randomness', () => {
+  const repository = readFileSync('src/adapters/persistence/d1/social-accounts-repository.ts', 'utf8');
+  const service = readFileSync('src/application/social-auth-service.ts', 'utf8');
+  assert.doesNotMatch(repository, /\bcrypto\.|randomUUID/);
+  assert.match(repository, /newAccountId/);
+  assert.match(service, /IdGenerator/);
+});
+
 test('HTTP adapters do not import concrete persistence or infrastructure adapters', () => {
   const http = files('src/adapters/http');
   const violations = http.flatMap(path => imports(path).filter(specifier =>

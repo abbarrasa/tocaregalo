@@ -7,5 +7,6 @@ export interface SocialIdentityStore {
     email: string;
     displayName: string;
     linkedAtMs: number;
+    newAccountId: string;
   }): Promise<Account>;
 }

@@ -30,12 +30,14 @@ function fixture(options: { active?: boolean; consumed?: string | null; provider
   const socialAuth = new SocialAuthService({
     async resolve(input) {
       calls.push('resolve'); assert.equal(input.linkedAtMs, 200);
+      assert.equal(input.newAccountId, 'generated-account-id');
       return { id: 'account-1', email: input.email, displayName: input.displayName, lastName: null, phone: null, createdAtMs: 1, emailVerifiedAtMs: 1 };
     },
   }, new SessionService({
     async insert(session) { calls.push('session'); insertedSession = session; now = 250; },
     async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {},
-  }, { now: () => now }, new WebCryptoSessionTokenSecurity()), { now: () => now });
+  }, { now: () => now }, new WebCryptoSessionTokenSecurity()), { now: () => now },
+    { generate: () => 'generated-account-id' });
   const service = new CompleteSocialAuthService(states, provider, {
     create: () => 'unused', async hash(state) { calls.push('hash'); assert.equal(state, 'state-1'); return 'state-hash'; },
   }, socialAuth, { now: () => now });

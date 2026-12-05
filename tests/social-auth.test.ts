@@ -105,10 +105,31 @@ test('social identity resolution links a verified existing account successfully'
   const repository = new SocialAccountsRepository(database);
   const result = await repository.resolve({
     provider: 'google', subject: 'google-123', email: 'ines@example.test',
-    displayName: 'Inés', linkedAtMs: 200,
+    displayName: 'Inés', linkedAtMs: 200, newAccountId: 'new-social-account',
   });
   assert.equal(result.id, 'existing');
   assert.equal(db.prepare('SELECT count(*) AS count FROM social_accounts').get()?.count, 1);
+  db.close();
+});
+
+test('social account creation persists the ID supplied by the application', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE accounts (
+    id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
+    last_name TEXT, phone TEXT, created_at_ms INTEGER NOT NULL,
+    email_verified_at_ms INTEGER
+  ); CREATE TABLE social_accounts (
+    provider TEXT NOT NULL, subject TEXT NOT NULL, account_id TEXT NOT NULL,
+    email TEXT NOT NULL, linked_at_ms INTEGER NOT NULL,
+    PRIMARY KEY(provider, subject), UNIQUE(provider, account_id)
+  );`);
+  const repository = new SocialAccountsRepository(socialDatabaseFixture(db));
+  const account = await repository.resolve({
+    provider: 'google', subject: 'google-new', email: 'new@example.test', displayName: 'New',
+    linkedAtMs: 200, newAccountId: 'application-generated-id',
+  });
+  assert.equal(account.id, 'application-generated-id');
+  assert.equal(db.prepare('SELECT id FROM accounts WHERE email=?').get('new@example.test')?.id, 'application-generated-id');
   db.close();
 });
 
@@ -123,7 +144,7 @@ test('social authentication timestamps identity linking with its injected clock'
   }, new SessionService({
     async insert() {}, async insertForCredential() { return false; },
     async findActive() { return null; }, async remove() {},
-  }, { now: () => 400 }, new WebCryptoSessionTokenSecurity()), { now: () => 200 });
+  }, { now: () => 400 }, new WebCryptoSessionTokenSecurity()), { now: () => 200 }, { generate: () => 'generated-account-id' });
 
   const session = await socialAuth.login('google', 'google-123', account.email, account.displayName, 60_000);
 
@@ -177,7 +198,7 @@ test('social auth start route returns the provider redirect and the state bindin
   const startSocialAuth = new StartSocialAuthService(stateStore, provider, stateSecurity, clock);
   const socialAuth = new SocialAuthService({ async resolve() { throw new Error('Callback is not used'); } },
     new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, { now: () => 1234 }, new WebCryptoSessionTokenSecurity()),
-    { now: () => 1234 });
+    { now: () => 1234 }, { generate: () => 'generated-account-id' });
   const completeSocialAuth = new CompleteSocialAuthService(stateStore, provider, stateSecurity, socialAuth, clock);
 
   const response = await handleSocialAuthRequest(new Request('https://localhost:5173/api/auth/google/start'), {
@@ -209,7 +230,8 @@ test('social auth callback route redirects after issuing a session and clears th
     async resolve(input) {
       return { id: 'account-1', email: input.email, displayName: input.displayName, lastName: null, phone: null, createdAtMs: 1, emailVerifiedAtMs: 1 };
     },
-  }, new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, clock, new WebCryptoSessionTokenSecurity()), clock);
+  }, new SessionService({ async insert() {}, async insertForCredential() { return false; }, async findActive() { return null; }, async remove() {} }, clock, new WebCryptoSessionTokenSecurity()), clock,
+    { generate: () => 'generated-account-id' });
   const security = stateSecurity;
   const startSocialAuth = new StartSocialAuthService(stateStore, provider, security, clock);
   const completeSocialAuth = new CompleteSocialAuthService(stateStore, provider, security, socialAuth, clock);
@@ -251,7 +273,7 @@ test('verified account adoption rejects an account whose email changes between l
   const repository = new SocialAccountsRepository(database);
   await assert.rejects(repository.resolve({
     provider: 'google', subject: 'google-race', email: 'old@example.test',
-    displayName: 'Old', linkedAtMs: 200,
+    displayName: 'Old', linkedAtMs: 200, newAccountId: 'new-social-account',
   }), SocialAccountAdoptionError);
   assert.equal(db.prepare('SELECT count(*) AS count FROM social_accounts').get()?.count, 0);
   assert.equal(db.prepare('SELECT email FROM accounts WHERE id=?').get('existing')?.email, 'new@example.test');
@@ -281,7 +303,7 @@ test('verified account adoption rejects verification being cleared between looku
     const repository = new SocialAccountsRepository(database);
     await assert.rejects(repository.resolve({
       provider: 'google', subject: 'google-race', email: 'verified@example.test',
-      displayName: 'Verified', linkedAtMs: 200,
+      displayName: 'Verified', linkedAtMs: 200, newAccountId: 'new-social-account',
     }), SocialAccountAdoptionError);
     assert.equal(db.prepare('SELECT count(*) AS count FROM social_accounts').get()?.count, 0);
     assert.equal(db.prepare('SELECT email_verified_at_ms AS value FROM accounts WHERE id=?').get('existing')?.value, null);
@@ -321,6 +343,7 @@ test('verified account adoption rechecks account ID and provider email atomicall
     email: 'old@example.test',
     displayName: 'Old',
     linkedAtMs: 200,
+    newAccountId: 'new-social-account',
   }), SocialAccountAdoptionError);
 });
 
@@ -350,6 +373,7 @@ test('unverified existing accounts cannot be adopted by Google social login', as
     email: 'victim@example.test',
     displayName: 'Victim',
     linkedAtMs: 200,
+    newAccountId: 'new-social-account',
   }), SocialAccountAdoptionError);
 });
 
@@ -392,6 +416,7 @@ test('OAuth callback rejects a state cookie mismatch and clears the browser bind
     { async resolve() { throw new Error('must not resolve'); } },
     new SessionService({ insert: async () => {}, insertForCredential: async () => false,
       findActive: async () => null, remove: async () => {} }, { now: () => 100 }, new WebCryptoSessionTokenSecurity()), new SystemClock(),
+    { generate: () => 'generated-account-id' },
   );
   const stateSecurity = new WebCryptoOAuthStateSecurity();
   const startSocialAuth = new StartSocialAuthService(oauthStates, google, stateSecurity, new SystemClock());

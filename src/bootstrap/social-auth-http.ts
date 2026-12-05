@@ -8,6 +8,7 @@ import { OAuthStatesRepository } from '../adapters/persistence/d1/oauth-states-r
 import { GoogleSocialAuth } from '../adapters/infrastructure/social-auth/google-social-auth.ts';
 import { WebCryptoOAuthStateSecurity } from '../adapters/infrastructure/crypto/web-crypto-oauth-state-security.ts';
 import { SystemClock } from '../adapters/infrastructure/runtime/system-clock.ts';
+import { UuidGenerator } from '../adapters/infrastructure/runtime/uuid-generator.ts';
 import { handleSocialAuthRequest } from '../adapters/http/social-auth-routes.ts';
 
 export interface SocialAuthHttpSettings {
@@ -31,7 +32,7 @@ export function handleSocialAuthHttp(
   });
   const states = new OAuthStatesRepository(settings.DB);
   const stateSecurity = new WebCryptoOAuthStateSecurity();
-  const socialAuth = new SocialAuthService(new SocialAccountsRepository(settings.DB), sessions, new SystemClock());
+  const socialAuth = new SocialAuthService(new SocialAccountsRepository(settings.DB), sessions, new SystemClock(), new UuidGenerator());
   return handleSocialAuthRequest(request, {
     startSocialAuth: new StartSocialAuthService(states, provider, stateSecurity, new SystemClock()),
     completeSocialAuth: new CompleteSocialAuthService(states, provider, stateSecurity, socialAuth, new SystemClock()),

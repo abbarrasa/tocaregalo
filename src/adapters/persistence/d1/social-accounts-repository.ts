@@ -15,6 +15,7 @@ export class SocialAccountsRepository implements SocialIdentityStore {
     email: string;
     displayName: string;
     linkedAtMs: number;
+    newAccountId: string;
   }): Promise<Account> {
     let email: string;
     let displayName: string;
@@ -69,17 +70,16 @@ export class SocialAccountsRepository implements SocialIdentityStore {
       return linked;
     }
 
-    const id = crypto.randomUUID();
     await this.db.batch([
       this.db.prepare(`INSERT INTO accounts
         (id, email, display_name, last_name, phone, created_at_ms, email_verified_at_ms)
         VALUES (?, ?, ?, NULL, NULL, ?, ?)`)
-        .bind(id, email, displayName, input.linkedAtMs, input.linkedAtMs),
+        .bind(input.newAccountId, email, displayName, input.linkedAtMs, input.linkedAtMs),
       this.db.prepare(`INSERT INTO social_accounts
         (provider, subject, account_id, email, linked_at_ms) VALUES (?, ?, ?, ?, ?)`)
-        .bind(input.provider, input.subject, id, email, input.linkedAtMs),
+        .bind(input.provider, input.subject, input.newAccountId, email, input.linkedAtMs),
     ]);
-    return { id, email, displayName, lastName: null, phone: null, createdAtMs: input.linkedAtMs,
+    return { id: input.newAccountId, email, displayName, lastName: null, phone: null, createdAtMs: input.linkedAtMs,
       emailVerifiedAtMs: input.linkedAtMs };
   }
 }
