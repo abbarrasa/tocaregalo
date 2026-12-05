@@ -78,6 +78,9 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
   assert.ok(await sessions.authenticate(oldSession.token));
   assert.equal((await credentials.findCredential('alice@example.test'))?.passwordHash, aliceHash);
   const repository = new PasswordRecoveriesRepository(db);
+  let consumptionSequence = 0;
+  const consume = (hash: string, passwordHash: string, nowMs: number) =>
+    repository.consume(hash, passwordHash, nowMs, `consumption-${++consumptionSequence}`);
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) => mf.dispatchFetch(origin + path, {
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body),
   });
@@ -162,10 +165,10 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     const hash = await hashPasswordRecoveryToken(token);
     assert.equal(await repository.isActive(hash, 999), false);
     assert.equal(await repository.isActive(hash, 1999), true);
-    assert.equal(await repository.consume(hash, 'new-hash', 2000), false);
+    assert.equal(await consume(hash, 'new-hash', 2000), false);
     const changedToken = await issue('changed');
     await db.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind('new@example.test', 'changed').run();
-    assert.equal(await repository.consume(await hashPasswordRecoveryToken(changedToken), 'new-hash', 1500), false);
+    assert.equal(await consume(await hashPasswordRecoveryToken(changedToken), 'new-hash', 1500), false);
     const verification = createEmailVerificationToken();
     await db.prepare(`INSERT INTO email_verifications (account_id,email,token_hash,created_at_ms,expires_at_ms)
       VALUES (?,?,?,?,?)`).bind('race', 'race@example.test', await hashEmailVerificationToken(verification), 0, Date.now() + 10000).run();
@@ -178,12 +181,12 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     await db.prepare(`CREATE TRIGGER reject_reset BEFORE UPDATE OF password_hash ON password_credentials
       WHEN NEW.account_id = 'rollback' BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END`).run();
     const hash = await hashPasswordRecoveryToken(token);
-    await assert.rejects(repository.consume(hash, 'new-hash', 1500), /synthetic rollback/);
+    await assert.rejects(consume(hash, 'new-hash', 1500), /synthetic rollback/);
     assert.equal(await repository.isActive(hash, 1500), true);
     assert.ok(await sessions.authenticate(session.token));
     assert.equal((await credentials.findCredential('rollback@example.test'))?.passwordHash, 'old-hash');
     await db.prepare('DROP TRIGGER reject_reset').run();
-    assert.equal(await repository.consume(hash, 'new-hash', 1500), true);
+    assert.equal(await consume(hash, 'new-hash', 1500), true);
   });
 
   await t.test('a login paused after checking an old password cannot create a session after reset', async () => {
@@ -191,7 +194,7 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     const auth = new AuthenticationService(credentials, {
       async hash() { return 'unused'; },
       async verify() {
-        assert.equal(await repository.consume(await hashPasswordRecoveryToken(token), 'new-hash', 1500), true);
+        assert.equal(await consume(await hashPasswordRecoveryToken(token), 'new-hash', 1500), true);
         return true;
       },
     }, sessions, new UuidGenerator(), new SystemClock());
@@ -204,7 +207,8 @@ test('password recovery runs through the bundled Worker and atomic D1 mutations'
     const service = new PasswordRecoveryService(repository, {
       async hash() { return 'unused'; }, async verify() { return false; },
     }, { async send() { replacement = await issue('send-race'); throw new Error('synthetic send failure'); } },
-      new WebCryptoRecoveryTokenSecurity(), { now: () => 1000 });
+      new WebCryptoRecoveryTokenSecurity(), { now: () => 1000 },
+      { generate: () => `service-consumption-${++consumptionSequence}` });
     await assert.rejects(service.request('send-race@example.test', 1000), /synthetic send failure/);
     assert.equal(await repository.isActive(await hashPasswordRecoveryToken(replacement), 1500), true);
   });

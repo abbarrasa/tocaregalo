@@ -7,6 +7,7 @@ import type { RecoverySender } from './ports/outgoing/message-senders.ts';
 import type { RecoveryTokenSecurity } from './ports/outgoing/recovery-token-security.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
 import type { PasswordRecoveryActions } from './ports/incoming/password-recovery.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 
 export type { PasswordRecoveryStore } from './ports/outgoing/recovery-store.ts';
 export type { RecoverySender } from './ports/outgoing/message-senders.ts';
@@ -17,9 +18,11 @@ export class PasswordRecoveryService implements PasswordRecoveryActions {
   private readonly sender: RecoverySender;
   private readonly tokens: RecoveryTokenSecurity;
   private readonly clock: Clock;
+  private readonly ids: IdGenerator;
   constructor(store: PasswordRecoveryStore, passwords: PasswordHasher, sender: RecoverySender,
-    tokens: RecoveryTokenSecurity, clock: Clock) {
-    this.store = store; this.passwords = passwords; this.sender = sender; this.tokens = tokens; this.clock = clock;
+    tokens: RecoveryTokenSecurity, clock: Clock, ids: IdGenerator) {
+    this.store = store; this.passwords = passwords; this.sender = sender; this.tokens = tokens;
+    this.clock = clock; this.ids = ids;
   }
 
   async request(identifier: string, lifetimeMs: number): Promise<void> {
@@ -42,6 +45,6 @@ export class PasswordRecoveryService implements PasswordRecoveryActions {
     const hash = await this.tokens.hash(token);
     // Avoid spending a KDF on invalid tokens; consumption rechecks after hashing.
     if (!await this.store.isActive(hash, this.clock.now())) return false;
-    return this.store.consume(hash, await this.passwords.hash(password), this.clock.now());
+    return this.store.consume(hash, await this.passwords.hash(password), this.clock.now(), this.ids.generate());
   }
 }

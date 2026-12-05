@@ -362,6 +362,9 @@ test('password recovery use case delegates time to its application clock port', 
   const source = readFileSync('src/application/password-recovery-service.ts', 'utf8');
   assert.doesNotMatch(source, /Date\.now/);
   assert.match(source, /Clock/);
+  assert.match(source, /IdGenerator/);
+  const repository = readFileSync('src/adapters/persistence/d1/password-recoveries-repository.ts', 'utf8');
+  assert.doesNotMatch(repository, /\bcrypto\.|randomUUID/);
 });
 
 test('session use case delegates time to its application clock port', () => {

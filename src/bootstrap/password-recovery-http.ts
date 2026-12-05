@@ -8,6 +8,7 @@ import { WebCryptoRecoveryTokenSecurity } from '../adapters/infrastructure/crypt
 import { RecoveryEmailSender } from '../adapters/infrastructure/mail/recovery-email-sender.ts';
 import { WebCryptoAuthRateKeyHasher } from '../adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 import { SystemClock } from '../adapters/infrastructure/runtime/system-clock.ts';
+import { UuidGenerator } from '../adapters/infrastructure/runtime/uuid-generator.ts';
 import { createMailDelivery, type MailSettings } from './configuration.ts';
 import { handlePasswordRecoveryRequest } from '../adapters/http/password-recovery-routes.ts';
 
@@ -30,6 +31,7 @@ export function handlePasswordRecoveryHttp(
       new RecoveryEmailSender(createMailDelivery(settings)),
       new WebCryptoRecoveryTokenSecurity(),
       new SystemClock(),
+      new UuidGenerator(),
     ),
     limiter: new AuthRateLimiter(
       new AuthCountersRepository(settings.DB),

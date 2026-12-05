@@ -35,8 +35,7 @@ export class PasswordRecoveriesRepository implements PasswordRecoveryStore {
       AND ${activeAccount}`).bind(tokenHash, nowMs, nowMs).first();
   }
 
-  async consume(tokenHash: string, passwordHash: string, nowMs: number): Promise<boolean> {
-    const operationId = crypto.randomUUID();
+  async consume(tokenHash: string, passwordHash: string, nowMs: number, operationId: string): Promise<boolean> {
     // The operation ID prevents a replay from using a previously consumed challenge.
     const scope = `SELECT account_id FROM password_recoveries WHERE token_hash = ? AND consumption_id = ?`;
     const result = await this.db.batch([

@@ -34,6 +34,7 @@ test('recovery rechecks expiry after hashing and cleans up only the failed deliv
   let issuedHash = '';
   let invalidated = '';
   let consumedAt = -1;
+  let consumptionId = '';
   const store: PasswordRecoveryStore = {
     async issue(_identifier, hash, created, expires) {
       issuedHash = hash; assert.equal(created, 0); assert.equal(expires, 1800000);
@@ -41,17 +42,18 @@ test('recovery rechecks expiry after hashing and cleans up only the failed deliv
     },
     async invalidate(hash) { invalidated = hash; },
     async isActive() { return true; },
-    async consume(_hash, passwordHash, time) { assert.equal(passwordHash, 'new-hash'); consumedAt = time; return false; },
+    async consume(_hash, passwordHash, time, id) { assert.equal(passwordHash, 'new-hash'); consumedAt = time; consumptionId = id; return false; },
   };
   const service = new PasswordRecoveryService(store, {
     async hash(password) { assert.equal(password, '      '); now = 1800000; return 'new-hash'; },
     async verify() { assert.fail('Recovery does not verify an old password'); },
   }, { async send(message) { assert.equal(message.email, 'stored@example.test'); throw new MailDeliveryError(); } },
-  new WebCryptoRecoveryTokenSecurity(), { now: () => now });
+  new WebCryptoRecoveryTokenSecurity(), { now: () => now }, { generate: () => 'application-consumption-id' });
   await assert.rejects(service.request('lookup@example.test', 1800000), MailDeliveryError);
   assert.equal(invalidated, issuedHash);
   assert.equal(await service.confirm(createPasswordRecoveryToken(), '      '), false);
   assert.equal(consumedAt, 1800000);
+  assert.equal(consumptionId, 'application-consumption-id');
   await assert.rejects(service.confirm(createPasswordRecoveryToken(), '12345'), AuthInputError);
 });
 
