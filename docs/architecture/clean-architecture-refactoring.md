@@ -7,10 +7,10 @@ TocaRegalo partially implements Clean Architecture. Its services already use num
 The approved architectural decisions are:
 
 1. Move HTTP, persistence, and infrastructure into a new `src/adapters/` hierarchy. Keep domain and application in `src/domain/` and `src/application/`, and place the composition root in `src/bootstrap/`.
-2. Deliver the work in two phases: the backend first, followed by extraction of frontend orchestration independent of Vue. The first phase preserves the frontend's organization and behavior.
+2. Limit the Clean Architecture refactoring to the backend. The existing frontend structure and behavior are outside its scope.
 3. Preserve existing behavior and limits. Do not introduce new product limits, queues, services, algorithm changes, or capacity increases during this refactoring.
 
-This report records the approved target and the completed backend phase in the current working tree. The initial audit below is historical context, not a description of current violations. The frontend extraction is still phase two.
+This report records the approved backend target and its implementation status. The initial audit below is historical context, not a description of current violations.
 
 Current OAuth refactoring makes the configured `SocialProvider.id` the provider namespace for state and social identity persistence. Provider claims no longer carry a storage namespace, and application failure outcomes expose only `invalid` or `unavailable`, without Google/JWKS/configuration stages. Google remains the only configured provider and the public `/api/auth/google/start` and `/callback` routes are unchanged. Migration `0015_social_provider_neutral.sql` removes Google-only D1 checks while preserving existing Google rows, uniqueness, indexes, and account cascades. It does not configure or expose an additional provider.
 
@@ -28,7 +28,6 @@ The initial audit covers commit `aeba3d3` on `dev`, with a clean working tree. V
 | Persistence | Strong SQL, batch, and trigger guarantees | Make those guarantees explicit obligations of the ports | Preserved and covered by integration/contract tests |
 | Legacy draw repository | Initial audit attributed cryptography and validation to persistence | Keep policy in core/application and persist protected envelopes | Repository persists protected envelopes; encryption happens before persistence in the lifecycle use case |
 | Email | `MailDelivery` already decoupled Resend | Preserve the contract and reorganize implementations | Resend transport and senders are infrastructure adapters |
-| Frontend | Separate transport; orchestration in Vue components and composables | Extract controllers in the second phase | Phase two remains pending |
 | Architecture enforcement | Type checking did not enforce dependency boundaries | Add isolated core compilation and architecture checks | Core typecheck and architecture checks run in CI |
 
 Existing services already implement use cases. A class per action, a dependency injection container, an ORM, and generic repositories are not required. Declaring an interface in a service file is not inherently a violation: extracting it improves organization, whereas removing external dependencies addresses coupling.
@@ -380,37 +379,12 @@ Required tests:
 
 After each delivery, run `npm test`, `npm run typecheck`, and `git diff --check`. Run `npm run build:site` when changing frontend, Worker, routing, or build configuration. If the Sites bundle graph changes, also run `npm run build:chatgpt-sites` and `npm run validate:chatgpt-sites`. Do not deploy, run migrations against persistent/remote databases, or send real email.
 
-## Frontend phase two
-
-The future structure will be:
-
-```text
-frontend/src/
-├── application/
-│   ├── models/
-│   ├── ports/
-│   └── controllers/
-├── adapters/
-│   ├── http/
-│   └── browser/
-├── presentation/
-│   └── vue/
-├── main.ts
-└── style.css
-```
-
-Extract models and ports from `api.ts` and the feature-specific clients into `application/`. Move client and transport implementations to `adapters/http/`. Separate navigation and `location.assign` into `adapters/browser/`. Keep client construction in the composition root for each app instance.
-
-Extract reusable orchestration from `App.vue`, `GroupDetail.vue`, `EventLifecycle.vue`, `PrivateRecipient.vue`, other forms, and `use-page.ts` into controllers. Vue retains rendering, reactivity, visual lifecycle management, accessibility, and focus. Controllers preserve stale-response invalidation, private-state clearing, exclusion of concurrent operations, and read-based reconciliation after uncertain outcomes.
-
-Controller tests must run without Vue or the DOM. Existing component and client tests retain integration coverage. React could replace presentation and reactive integration while reusing these controllers and the independent transport.
-
 ## Completion criteria and scope limits
 
-The backend phase is complete when all adapters are under `src/adapters/`, domain and application have no external technical dependencies, HTTP invokes use cases, transactional guarantees remain intact, checks enforce boundaries, and tests, type checking, and packaging pass. Frontend separation belongs to phase two and does not block backend completion.
+The backend refactoring is complete when all adapters are under `src/adapters/`, domain and application have no external technical dependencies, HTTP invokes use cases, transactional guarantees remain intact, checks enforce boundaries, and tests, type checking, and packaging pass.
 
 The work preserves the current cost of complete snapshots and batches that grow with participant count, bounded concurrent encryption, and Cron and email limits. It does not set new maximums or certify a 60-second closure latency or unlimited capacity. A subsequent capacity project will require measurable targets and load testing before changing these mechanisms.
 
 ## Backend phase status
 
-The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend orchestration extraction remains phase two.
+The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification.
