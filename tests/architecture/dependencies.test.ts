@@ -316,6 +316,9 @@ test('email verification use case delegates challenge time to the application cl
   const source = readFileSync('src/application/email-verification-service.ts', 'utf8');
   assert.doesNotMatch(source, /Date\.now/);
   assert.match(source, /Clock/);
+  assert.match(source, /IdGenerator/);
+  const repository = readFileSync('src/adapters/persistence/d1/email-verifications-repository.ts', 'utf8');
+  assert.doesNotMatch(repository, /\bcrypto\.|randomUUID/);
 });
 
 test('invitation use case delegates challenge time to the application clock port', () => {

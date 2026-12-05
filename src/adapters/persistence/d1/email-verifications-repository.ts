@@ -21,8 +21,7 @@ export class EmailVerificationsRepository implements EmailVerificationStore {
       .bind(accountId, tokenHash)]);
   }
 
-  async consume(tokenHash: string, nowMs: number): Promise<boolean> {
-    const operationId = crypto.randomUUID();
+  async consume(tokenHash: string, nowMs: number, operationId: string): Promise<boolean> {
     const result = await this.db.batch([
       this.db.prepare(`UPDATE email_verifications SET consumed_at_ms = ?, consumption_id = ?
         WHERE token_hash = ? AND consumed_at_ms IS NULL AND created_at_ms <= ? AND expires_at_ms > ?

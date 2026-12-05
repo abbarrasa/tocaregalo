@@ -8,6 +8,7 @@ import { WebCryptoVerificationTokenSecurity } from '../adapters/infrastructure/c
 import { WebCryptoAuthRateKeyHasher } from '../adapters/infrastructure/crypto/web-crypto-auth-rate-key-hasher.ts';
 import { VerificationEmailSender } from '../adapters/infrastructure/mail/verification-email-sender.ts';
 import { SystemClock } from '../adapters/infrastructure/runtime/system-clock.ts';
+import { UuidGenerator } from '../adapters/infrastructure/runtime/uuid-generator.ts';
 import { createMailDelivery, type MailSettings } from './configuration.ts';
 import { handleEmailVerificationRequest } from '../adapters/http/email-verification-routes.ts';
 
@@ -29,6 +30,7 @@ export function handleEmailVerificationHttp(
       new VerificationEmailSender(createMailDelivery(settings)),
       new WebCryptoVerificationTokenSecurity(),
       new SystemClock(),
+      new UuidGenerator(),
     ),
     limiter: new AuthRateLimiter(
       new AuthCountersRepository(settings.DB),
