@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
-import { OAuthStatesRepository } from '../src/persistence/oauth-states-repository.ts';
-import type { D1Statement, D1Value, PersistenceDatabase } from '../src/persistence/d1.ts';
+import { OAuthStatesRepository } from '../src/adapters/persistence/d1/oauth-states-repository.ts';
+import type { D1Statement, D1Value, PersistenceDatabase } from '../src/adapters/persistence/d1/d1.ts';
 
 class Statement implements D1Statement {
   private values: D1Value[] = [];

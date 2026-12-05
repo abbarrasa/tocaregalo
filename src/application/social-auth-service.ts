@@ -1,42 +1,35 @@
-import type { SessionService } from './session-service.ts';
-import type { RegisteredAccount } from './authentication-service.ts';
+import type { Account } from './models/account.ts';
+import type { SocialIdentityStore } from './ports/outgoing/social-identity-store.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import type { SessionIssuer } from './ports/outgoing/session-issuer.ts';
+import type { SocialIdentityLogin } from './ports/outgoing/social-identity-login.ts';
+import type { SocialProviderId } from '../domain/social-auth.ts';
 
-export class SocialAccountAdoptionError extends Error {
-  constructor() {
-    super('Account ownership must be recovered before linking.');
-    this.name = 'SocialAccountAdoptionError';
-  }
-}
+export { SocialAccountAdoptionError } from './errors/social-auth-errors.ts';
+export type { SocialIdentityStore } from './ports/outgoing/social-identity-store.ts';
 
-export interface SocialIdentityStore {
-  resolve(input: {
-    provider: 'google';
-    subject: string;
-    email: string;
-    displayName: string;
-    linkedAtMs: number;
-  }): Promise<RegisteredAccount>;
-}
-
-export class SocialAuthService {
+export class SocialAuthService implements SocialIdentityLogin {
   private readonly identities: SocialIdentityStore;
-  private readonly sessions: SessionService;
-  private readonly now: () => number;
-  constructor(identities: SocialIdentityStore, sessions: SessionService, now: () => number = Date.now) {
+  private readonly sessions: SessionIssuer;
+  private readonly clock: Clock;
+  private readonly ids: IdGenerator;
+  constructor(identities: SocialIdentityStore, sessions: SessionIssuer, clock: Clock, ids: IdGenerator) {
     this.identities = identities;
     this.sessions = sessions;
-    this.now = now;
+    this.clock = clock;
+    this.ids = ids;
   }
 
   async login(
-    provider: 'google',
+    provider: SocialProviderId,
     subject: string,
     email: string,
     displayName: string,
     lifetimeMs: number,
   ) {
     const account = await this.identities.resolve({
-      provider, subject, email, displayName, linkedAtMs: this.now(),
+      provider, subject, email, displayName, linkedAtMs: this.clock.now(), newAccountId: this.ids.generate(),
     });
     return this.sessions.issueForVerifiedAccount(account.id, lifetimeMs);
   }

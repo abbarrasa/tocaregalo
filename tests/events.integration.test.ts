@@ -1,3 +1,5 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -5,11 +7,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository } from '../src/persistence/groups-repository.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { eventCursor } from '../src/domain/events.ts';
 import { applyMigration } from './helpers/migrations.ts';
 
@@ -34,8 +37,8 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     }
   }
   const accounts = new AccountsRepository(db);
-  const groups = new GroupsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db));
+  const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const credentials = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'member', 'other']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
@@ -65,7 +68,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     assert.equal(event.closureAtMs, null);
     assert.ok(typeof event.createdAtMs === 'number' && event.createdAtMs >= before && event.createdAtMs <= Date.now());
     assert.equal(response.headers.get('Location'), '/api/events/' + eventId);
-    assert.deepEqual(await groups.findEventForAccount(eventId, 'owner'), event);
+    assert.deepEqual(await eventStore.findEventForAccount(eventId, 'owner'), event);
     const future = Date.now() + 60000;
     const scheduled = await create({ closureAtMs: future });
     assert.equal(scheduled.status, 201);
@@ -110,7 +113,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { 'X-CSRF-Token': headers('other')['X-CSRF-Token'] })).status, 403);
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { Origin: 'https://evil.example.test' })).status, 403);
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { Origin: '' })).status, 403);
-    const expired = await new SessionService(new SessionsRepository(db), () => 0).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await create({ closureAtMs: null }, 'owner', 'group', { Cookie: '__Host-tocaregalo_session=' + expired.token })).status, 401);
     const temporary = await sessions.issueForVerifiedAccount('owner', 86400000);
     await sessions.revoke(temporary.token);
@@ -144,7 +147,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     await groups.create('owner', { id: 'empty-group', name: 'Empty', createdAtMs: 0 });
     await groups.addMember('listing-group', 'owner', 'member', 1);
     for (let n = 55; n >= 1; n--) {
-      await groups.createEvent('owner', { id: 'list-' + String(n).padStart(2, '0'), groupId: 'listing-group',
+      await eventStore.createEvent('owner', { id: 'list-' + String(n).padStart(2, '0'), groupId: 'listing-group',
         closureAtMs: n % 2 === 0 ? null : 1000, createdAtMs: n === 2 ? 999 : 1000 - n });
     }
     const before = await db.prepare('SELECT * FROM events ORDER BY id').all();
@@ -226,9 +229,9 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     assert.equal(foreign.events.some(e => authObject(e).groupId !== 'group'), false);
     assert.equal(await groups.removeMember('listing-group', 'owner', 'member'), true);
     assert.equal((await list('listing-group', 'member', '?cursor=' + cursorQuery(999, 'list-02'))).status, 404);
-    assert.deepEqual(await groups.listEventsForAccount('empty-group', 'owner', 51, null), []);
-    assert.equal(await groups.listEventsForAccount('empty-group', 'other', 51, null), null);
-    await assert.rejects(groups.listEventsForAccount('listing-group', 'owner', 52, null), RangeError);
+    assert.deepEqual(await eventStore.listEventsForAccount('empty-group', 'owner', 51, null), []);
+    assert.equal(await eventStore.listEventsForAccount('empty-group', 'other', 51, null), null);
+    await assert.rejects(eventStore.listEventsForAccount('listing-group', 'owner', 52, null), RangeError);
   });
 
   await t.test('event list sessions and pagination inputs are enforced without exposing legacy events', async () => {
@@ -237,7 +240,7 @@ test('owner-created events and member-scoped reads run in the bundled Worker wit
     const issued = await sessions.issueForVerifiedAccount('owner', 86400000);
     await sessions.revoke(issued.token);
     assert.equal((await mf.dispatchFetch(path, { headers: { Cookie: '__Host-tocaregalo_session=' + issued.token } })).status, 401);
-    const expired = await new SessionService(new SessionsRepository(db), () => 0).issueForVerifiedAccount('owner', 1000);
+    const expired = await new SessionService(new SessionsRepository(db), { now: () => 0 }, new WebCryptoSessionTokenSecurity()).issueForVerifiedAccount('owner', 1000);
     assert.equal((await mf.dispatchFetch(path, { headers: { Cookie: '__Host-tocaregalo_session=' + expired.token } })).status, 401);
     for (const query of ['?limit=0', '?limit=51', '?limit=1.5', '?limit=01', '?limit=2&limit=3',
       '?cursor=', '?cursor=a&cursor=b', '?cursor=list-01', '?cursor=' + 'x'.repeat(513)]) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { escapeHtml, formatEmailDate, renderTransactionalEmail } from '../src/infrastructure/email-templates.ts';
+import { escapeHtml, formatEmailDate, renderTransactionalEmail } from '../src/adapters/infrastructure/mail/email-templates.ts';
 
 test('transactional email follows the app header and keeps HTML and plain-text alternatives', () => {
   const email = renderTransactionalEmail({

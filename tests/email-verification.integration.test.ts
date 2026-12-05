@@ -1,3 +1,5 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -5,13 +7,14 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, Response as MiniflareResponse, convertV4MiniflareOptions } from 'miniflare';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { EmailVerificationsRepository } from '../src/persistence/email-verifications-repository.ts';
+import { EmailVerificationsRepository } from '../src/adapters/persistence/d1/email-verifications-repository.ts';
 import { EmailVerificationService, VerificationDeliveryError } from '../src/application/email-verification-service.ts';
-import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/domain/email-verification.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { WebCryptoVerificationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 
 test('email verification uses the bundled Worker, atomic D1 consumption and simulated Resend only', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-email-'));
@@ -55,8 +58,10 @@ test('email verification uses the bundled Worker, atomic D1 consumption and simu
     }
   }
   const accounts = new AccountsRepository(db);
-  const sessions = new SessionService(new SessionsRepository(db));
+  const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const repository = new EmailVerificationsRepository(db);
+  let consumptionSequence = 0;
+  const consume = (hash: string, nowMs: number) => repository.consume(hash, nowMs, `consumption-${++consumptionSequence}`);
   assert.equal((await accounts.findSelf('legacy'))?.emailVerifiedAtMs, null);
   for (const id of ['alice', 'bob', 'failure', 'limited', 'expiry', 'changed', 'rollback', 'send-race']) {
     await accounts.create({ id, email: `${id}@example.test`, displayName: id, createdAtMs: 0 });
@@ -151,13 +156,13 @@ test('email verification uses the bundled Worker, atomic D1 consumption and simu
   await t.test('exact expiry boundaries and changed email snapshots cannot verify stale contacts', async () => {
     const token = createEmailVerificationToken(); const hash = await hashEmailVerificationToken(token);
     await repository.issue('expiry', hash, 1000, 2000);
-    assert.equal(await repository.consume(hash, 999), false);
-    assert.equal(await repository.consume(hash, 2000), false);
-    assert.equal(await repository.consume(hash, 1999), true);
+    assert.equal(await consume(hash, 999), false);
+    assert.equal(await consume(hash, 2000), false);
+    assert.equal(await consume(hash, 1999), true);
     const changed = await hashEmailVerificationToken(createEmailVerificationToken());
     await repository.issue('changed', changed, 1000, 2000);
     await db.prepare('UPDATE accounts SET email = ? WHERE id = ?').bind('new-changed@example.test', 'changed').run();
-    assert.equal(await repository.consume(changed, 1500), false);
+    assert.equal(await consume(changed, 1500), false);
     assert.equal((await accounts.findSelf('changed'))?.emailVerifiedAtMs, null);
   });
 
@@ -166,12 +171,12 @@ test('email verification uses the bundled Worker, atomic D1 consumption and simu
     await repository.issue('rollback', hash, 1000, 2000);
     await db.prepare(`CREATE TRIGGER fail_verification BEFORE UPDATE OF email_verified_at_ms ON accounts
       WHEN NEW.id = 'rollback' BEGIN SELECT RAISE(ABORT, 'injected failure'); END`).run();
-    await assert.rejects(repository.consume(hash, 1500));
+    await assert.rejects(consume(hash, 1500));
     assert.equal((await accounts.findSelf('rollback'))?.emailVerifiedAtMs, null);
     assert.equal(await db.prepare('SELECT consumed_at_ms FROM email_verifications WHERE account_id = ?')
       .bind('rollback').first('consumed_at_ms'), null);
     await db.prepare('DROP TRIGGER fail_verification').run();
-    assert.equal(await repository.consume(hash, 1500), true);
+    assert.equal(await consume(hash, 1500), true);
   });
 
   await t.test('a delayed failed send cannot erase a newer concurrently issued code', async () => {
@@ -183,7 +188,8 @@ test('email verification uses the bundled Worker, atomic D1 consumption and simu
     const service = new EmailVerificationService(repository, { async send(message) {
       tokens.push(message.token);
       if (tokens.length === 1) { entered(); await pending; }
-    } }, () => 1000);
+    } }, new WebCryptoVerificationTokenSecurity(), { now: () => 1000 },
+      { generate: () => `service-consumption-${++consumptionSequence}` });
     const firstResult = service.request('send-race', 1000).then(() => null, error => error);
     await firstEntered;
     assert.equal(await service.request('send-race', 1000), true);

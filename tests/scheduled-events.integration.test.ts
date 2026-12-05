@@ -1,19 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository } from '../src/persistence/groups-repository.ts';
-import { DrawRepository } from '../src/persistence/draw-repository.ts';
-import { EventLifecycleRepository } from '../src/persistence/event-lifecycle-repository.ts';
-import { EventProcessingRepository } from '../src/persistence/event-processing-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
+import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
+import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
+import { EventProcessingRepository } from '../src/adapters/persistence/d1/event-processing-repository.ts';
 import { EventLifecycleService, type EventLifecycleStore } from '../src/application/event-lifecycle-service.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
 import { ScheduledEventService } from '../src/application/scheduled-event-service.ts';
-import { loadRecipientDecryptionKey, loadRecipientKey } from '../src/infrastructure/recipient-key.ts';
-import { decryptRecipient } from '../src/domain/recipient-protection.ts';
+import { loadRecipientDecryptionKey, loadRecipientKey } from '../src/adapters/infrastructure/crypto/recipient-key.ts';
+import { recipientProtection } from './helpers/recipient-protection.ts';
+import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
 import { applyMigration } from './helpers/migrations.ts';
 
 test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe batches', async t => {
@@ -37,19 +41,20 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
   for (const name of ['0001_draws.sql', '0002_accounts_groups.sql', '0003_sessions.sql', '0004_public_auth.sql',
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql', '0010_event_draw_lifecycle.sql']) await applyMigration(db, name);
-  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db);
+  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
   const draws = new DrawRepository(db); const lifecycleStore = new EventLifecycleRepository(db);
   const processing = new EventProcessingRepository(db);
   let nowMs = 1000;
-  const lifecycle = new EventLifecycleService(lifecycleStore, () => loadRecipientKey(keys), () => nowMs);
-  const run = () => new ScheduledEventService(new EventProcessingRepository(db), lifecycle, () => nowMs).run();
+  const lifecycle = new EventLifecycleService(lifecycleStore,
+    recipientProtection(() => loadRecipientKey(keys), id => loadRecipientDecryptionKey(keys, id)), secureRandomIndex, new UuidGenerator(), { now: () => nowMs });
+  const run = () => new ScheduledEventService(new EventProcessingRepository(db), lifecycle, { now: () => nowMs }).run();
   for (const id of ['owner', 'a', 'b', 'c']) await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
   const group = async (id: string, size = 3) => {
     await groups.create('owner', { id, name: id, createdAtMs: 0 });
     for (const member of ['a', 'b', 'c'].slice(0, size - 1)) await groups.addMember(id, 'owner', member, 0);
   };
   const event = async (id: string, groupId: string, closureAtMs: number | null) => {
-    await groups.createEvent('owner', { id, groupId, closureAtMs, createdAtMs: 0 }); return id;
+    await eventStore.createEvent('owner', { id, groupId, closureAtMs, createdAtMs: 0 }); return id;
   };
   const state = (id: string) => lifecycle.state('owner', id);
   const count = async (id: string) => (await db.prepare('SELECT count(*) AS n FROM draws WHERE event_id = ?').bind(id).first<{ n: number }>())?.n;
@@ -69,7 +74,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
     assert.deepEqual(await draws.findRecipient(originalDrawId, 'owner'), encrypted);
     const readKey = await loadRecipientDecryptionKey(keys, encrypted.keyId);
     assert.ok(await decryptRecipient(new Map([[readKey.id, readKey]]), { drawId: originalDrawId, giverId: 'owner' }, encrypted));
-    assert.equal((await groups.findEventForAccount('upgrade-event', 'owner'))?.createdAtMs, 0);
+    assert.equal((await eventStore.findEventForAccount('upgrade-event', 'owner'))?.createdAtMs, 0);
     assert.ok(await job('upgrade-event')); assert.ok(await job('upgrade-event', 'redraw')); assert.equal(await job('unlinked'), null);
     const plan = await db.prepare(`EXPLAIN QUERY PLAN SELECT j.event_id FROM event_processing_jobs j
       JOIN events e ON e.id = j.event_id JOIN groups g ON g.id = e.group_id
@@ -110,7 +115,9 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
         async publish(...args) { if (mode === 'publish') await change(); return lifecycleStore.publish(...args); },
         async close(...args) { if (mode === 'close') await change(); return lifecycleStore.close(...args); },
       };
-      const result = await new EventLifecycleService(racing, () => loadRecipientKey(keys), () => 1000).closeScheduled('owner', id, 1000);
+      const result = await new EventLifecycleService(racing,
+        recipientProtection(() => loadRecipientKey(keys), keyId => loadRecipientDecryptionKey(keys, keyId)),
+        secureRandomIndex, new UuidGenerator(), { now: () => 1000 }).closeScheduled('owner', id, 1000);
       assert.equal(result.kind, 'not-due'); assert.equal((await state(id))?.closedAtMs, null);
       assert.equal(await count(id), mode === 'close' ? 1 : 0); assert.equal((await job(id))?.nextAt, 2000);
       // The authenticated owner's manual close still permits early closure.

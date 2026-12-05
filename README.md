@@ -20,14 +20,15 @@ Antes de ejecutar la suite completa, instalar las herramientas locales con
 npm test                  # Dominio, SQLite y D1 local (Miniflare)
 npm run test:unit         # Dominio y SQLite, sin iniciar workerd
 npm run test:integration  # Binding D1 local con Miniflare
-npm run typecheck         # Tipos de Node y Workers por separado
+npm run typecheck         # Core aislado, Node, Workers y frontend
 npm run test:frontend     # Cliente HTTP y formularios Vue en jsdom
 npm run build:frontend    # Assets estáticos en dist/frontend
 npm run build:site        # Frontend y dry run del Worker con assets; no despliega
 ```
 
 `npm test` incluye también las pruebas del frontend. `npm run typecheck` comprueba
-Node, Worker y componentes Vue con configuraciones independientes.
+dominio y aplicación sin globals de Node, DOM ni Cloudflare, y comprueba Node,
+Worker y componentes Vue con configuraciones independientes.
 
 ## Frontend: acceso, cuenta, grupos, invitaciones y eventos
 
@@ -347,6 +348,15 @@ previsto en un entorno publicado, sin tráfico de navegador ni sesión abierta.
 Si Sites no expone un programador con esa cadencia y latencia, el procesamiento
 necesitará un programador externo que invoque un endpoint autenticado e idempotente.
 
+## Arquitectura del backend
+
+Los adaptadores HTTP, D1 e infraestructura están en `src/adapters/`; los servicios
+de aplicación y las reglas de dominio permanecen en `src/application/` y
+`src/domain/`. La composición de dependencias está en `src/bootstrap/` y
+`src/worker.ts` conserva los puntos de entrada `fetch` y `scheduled` de Cloudflare.
+El informe de arquitectura documenta el alcance y el estado de la refactorización
+del backend en [el informe de arquitectura](docs/architecture/clean-architecture-refactoring.md).
+
 ## Persistencia D1
 
 La migración [0001_draws.sql](migrations/0001_draws.sql) prepara eventos,
@@ -355,9 +365,12 @@ Los tiempos se guardan como milisegundos UTC. La migración
 [0002_accounts_groups.sql](migrations/0002_accounts_groups.sql) añade cuentas,
 grupos, membresías y la relación opcional de eventos con grupos.
 
-[DrawRepository](src/persistence/draw-repository.ts) recibe el binding D1 del
-Worker. `save` valida la permutación completa, cifra todos los destinatarios y
-guarda el sorteo mediante un único `DB.batch`, que D1 ejecuta atómicamente.
+[EventLifecycleService](src/application/event-lifecycle-service.ts) genera la
+permutación y cifra los destinatarios mediante el puerto `RecipientProtection`
+antes de solicitar su publicación. El adaptador D1 de ciclo de vida persiste los
+sobres protegidos mediante un único `DB.batch`, que D1 ejecuta atómicamente;
+[DrawRepository](src/adapters/persistence/d1/draw-repository.ts) conserva las
+operaciones internas de persistencia histórica y no cifra asignaciones.
 La migración inicial permite un solo sorteo por evento. Desde la migración
 [0010_event_draw_lifecycle.sql](migrations/0010_event_draw_lifecycle.sql), se conservan
 versiones por revisión de membresía. El método interno `save` sigue rechazando
@@ -398,13 +411,13 @@ La validación en un D1 remoto queda pendiente.
 
 ## Cuentas, grupos y permisos de persistencia
 
-[AccountsRepository](src/persistence/accounts-repository.ts) permite provisionar
+[AccountsRepository](src/adapters/persistence/d1/accounts-repository.ts) permite provisionar
 cuentas con correo único normalizado (espacios exteriores eliminados y minúsculas)
 y nombre visible. El registro público añade credenciales en una tabla separada;
 la provisión interna existente sigue sin asignar contraseñas. La creación de una
 cuenta no inicia una sesión ni demuestra que el solicitante controle ese correo.
 
-[GroupsRepository](src/persistence/groups-repository.ts) crea el grupo y la
+[GroupsRepository](src/adapters/persistence/d1/groups-repository.ts) crea el grupo y la
 membresía de su propietario en un único batch. La política inicial permite solo
 al propietario añadir o retirar miembros y crear eventos. El propietario no se
 puede retirar mediante este repositorio. No se implementan todavía transferencia
@@ -568,7 +581,7 @@ Se confía en `CF-Connecting-IP` establecido por Cloudflare; sin cabecera todos
 comparten el contador `unknown`. Un proxy alternativo deberá conservar esa
 frontera de confianza y no aceptar direcciones elegidas por el cliente.
 
-[Argon2PasswordHasher](src/infrastructure/argon2-password-hasher.ts) utiliza
+[Argon2PasswordHasher](src/adapters/infrastructure/crypto/argon2-password-hasher.ts) utiliza
 `@noble/hashes` con Argon2id v19, memoria de 19 MiB, dos iteraciones, paralelismo
 uno, salt aleatorio de 16 bytes y salida de 32 bytes, en formato PHC. Los
 parámetros están fijados y el verificador rechaza formatos no soportados; no
