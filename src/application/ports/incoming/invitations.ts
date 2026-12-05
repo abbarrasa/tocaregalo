@@ -1,0 +1,21 @@
+import type { PageInput } from '../../../domain/pagination.ts';
+
+export interface InvitationActions {
+  request(actorAccountId: string, groupId: string, email: string): Promise<'sent' | 'not-found' | 'limited'>;
+  accept(actorAccountId: string, token: string): Promise<boolean>;
+}
+
+export type InvitationSummary = Readonly<{
+  email: string;
+  createdAtMs: number;
+  expiresAtMs: number;
+  status: 'accepted' | 'expired' | 'pending';
+}>;
+
+export interface InvitationManagementActions {
+  list(actorAccountId: string, groupId: string, page: PageInput): Promise<Readonly<{
+    invitations: readonly InvitationSummary[];
+    nextCursor: string | null;
+  }> | null>;
+  revoke(actorAccountId: string, groupId: string, email: string): Promise<boolean>;
+}

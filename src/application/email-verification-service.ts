@@ -1,36 +1,36 @@
-import { createEmailVerificationToken, hashEmailVerificationToken, isEmailVerificationToken } from '../domain/email-verification.ts';
+import { isEmailVerificationToken } from '../domain/email-verification.ts';
 import { requireId, requireTimestamp } from '../domain/validation.ts';
+import type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
+import type { VerificationSender } from './ports/outgoing/verification-sender.ts';
+import type { VerificationTokenSecurity } from './ports/outgoing/verification-token-security.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
+import type { EmailVerificationActions } from './ports/incoming/email-verification.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 
-export interface EmailVerificationStore {
-  issue(accountId: string, tokenHash: string, createdAtMs: number, expiresAtMs: number): Promise<{ email: string } | null>;
-  invalidate(accountId: string, tokenHash: string): Promise<void>;
-  consume(tokenHash: string, nowMs: number): Promise<boolean>;
-}
+export { VerificationDeliveryError } from './errors/verification-errors.ts';
+export type { EmailVerificationStore } from './ports/outgoing/email-verification-store.ts';
+export type { VerificationMessage, VerificationSender } from './ports/outgoing/verification-sender.ts';
 
-export type VerificationMessage = Readonly<{ email: string; token: string; expiresAtMs: number }>;
-export interface VerificationSender { send(message: VerificationMessage): Promise<void> }
-
-export class VerificationDeliveryError extends Error {
-  constructor() { super('Verification delivery unavailable.'); this.name = 'VerificationDeliveryError'; }
-}
-
-export class EmailVerificationService {
+export class EmailVerificationService implements EmailVerificationActions {
   private readonly store: EmailVerificationStore;
   private readonly sender: VerificationSender;
-  private readonly now: () => number;
-  constructor(store: EmailVerificationStore, sender: VerificationSender, now = Date.now) {
-    this.store = store; this.sender = sender; this.now = now;
+  private readonly tokens: VerificationTokenSecurity;
+  private readonly clock: Clock;
+  private readonly ids: IdGenerator;
+  constructor(store: EmailVerificationStore, sender: VerificationSender, tokens: VerificationTokenSecurity,
+    clock: Clock, ids: IdGenerator) {
+    this.store = store; this.sender = sender; this.tokens = tokens; this.clock = clock; this.ids = ids;
   }
 
   async request(accountId: string, lifetimeMs: number): Promise<boolean> {
     requireId(accountId);
-    const createdAtMs = this.now();
+    const createdAtMs = this.clock.now();
     requireTimestamp(createdAtMs);
     if (!Number.isSafeInteger(lifetimeMs) || lifetimeMs < 1000) throw new RangeError('Invalid verification lifetime.');
     const expiresAtMs = createdAtMs + lifetimeMs;
     requireTimestamp(expiresAtMs);
-    const token = createEmailVerificationToken();
-    const tokenHash = await hashEmailVerificationToken(token);
+    const token = this.tokens.create();
+    const tokenHash = await this.tokens.hash(token);
     const target = await this.store.issue(accountId, tokenHash, createdAtMs, expiresAtMs);
     if (!target) return false;
     try {
@@ -45,8 +45,8 @@ export class EmailVerificationService {
 
   async confirm(token: string): Promise<boolean> {
     if (!isEmailVerificationToken(token)) return false;
-    const nowMs = this.now();
+    const nowMs = this.clock.now();
     requireTimestamp(nowMs);
-    return this.store.consume(await hashEmailVerificationToken(token), nowMs);
+    return this.store.consume(await this.tokens.hash(token), nowMs, this.ids.generate());
   }
 }

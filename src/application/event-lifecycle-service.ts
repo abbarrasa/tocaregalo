@@ -1,23 +1,24 @@
-import { drawRecipients } from '../domain/draw.ts';
+import { drawRecipients, type RandomIndex } from '../domain/draw.ts';
 import { drawState, type EventSnapshot, type EventDrawState, type LifecycleResult } from '../domain/event-lifecycle.ts';
-import { encryptRecipient, type RecipientEnvelope, type RecipientKey } from '../domain/recipient-protection.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { EventLifecycleActions, EventRedraws, ScheduledEventLifecycle } from './ports/incoming/events.ts';
+import type { EventLifecycleStore, ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
+import type { RecipientProtection } from './ports/outgoing/recipient-protection.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
+import { EventRedrawIncompleteError } from './errors/event-redraw-errors.ts';
 
-export type ProtectedAssignment = Readonly<{ giverId: string; envelope: RecipientEnvelope }>;
-export interface EventLifecycleStore {
-  snapshot(eventId: string, actorAccountId: string, ownerOnly: boolean): Promise<EventSnapshot | null>;
-  publish(snapshot: EventSnapshot, actorAccountId: string, drawId: string,
-    assignments: readonly ProtectedAssignment[], nowMs: number, close: boolean, dueAtMs?: number | null): Promise<boolean>;
-  close(snapshot: EventSnapshot, actorAccountId: string, nowMs: number, dueAtMs?: number | null): Promise<boolean>;
-  pendingRedraws(groupId: string, actorAccountId: string, afterId: string | null): Promise<string[]>;
-}
+export type { ProtectedAssignment } from './ports/outgoing/event-lifecycle-store.ts';
+export type { EventLifecycleStore } from './ports/outgoing/event-lifecycle-store.ts';
 
-export class EventLifecycleService {
+export class EventLifecycleService implements EventLifecycleActions, EventRedraws, ScheduledEventLifecycle {
   private readonly store: EventLifecycleStore;
-  private readonly key: () => Promise<RecipientKey>;
-  private readonly now: () => number;
-  constructor(store: EventLifecycleStore, key: () => Promise<RecipientKey>, now = Date.now) {
-    this.store = store; this.key = key; this.now = now;
+  private readonly protection: RecipientProtection;
+  private readonly randomIndex: RandomIndex;
+  private readonly ids: IdGenerator;
+  private readonly clock: Clock;
+  constructor(store: EventLifecycleStore, protection: RecipientProtection, randomIndex: RandomIndex, ids: IdGenerator, clock: Clock) {
+    this.store = store; this.protection = protection; this.randomIndex = randomIndex; this.ids = ids; this.clock = clock;
   }
 
   async state(actorAccountId: string, eventId: string): Promise<EventDrawState | null> {
@@ -43,7 +44,7 @@ export class EventLifecycleService {
       if (!snapshot) return { kind: 'not-found' };
       if (snapshot.closedAtMs !== null) return { kind: 'closed' };
       if (snapshot.memberIds.length < 3) return { kind: 'insufficient-members' };
-      const nowMs = this.now(); requireTimestamp(nowMs);
+      const nowMs = this.clock.now(); requireTimestamp(nowMs);
       const cutoff = dueAtMs === null ? null : Math.min(nowMs, dueAtMs);
       if (cutoff !== null && (snapshot.closureAtMs === null || snapshot.closureAtMs > cutoff)) return { kind: 'not-due' };
       if (drawState(snapshot).status === 'ready') {
@@ -53,15 +54,14 @@ export class EventLifecycleService {
         }
         continue;
       }
-      const key = await this.key();
-      const drawId = crypto.randomUUID();
+      const drawId = this.ids.generate();
       const assignments: ProtectedAssignment[] = [];
       // Bound concurrent crypto work without imposing a new product participant limit.
-      const permutation = drawRecipients(snapshot.memberIds);
+      const permutation = drawRecipients(snapshot.memberIds, this.randomIndex);
       for (let start = 0; start < permutation.length; start += 16) {
         assignments.push(...await Promise.all(permutation.slice(start, start + 16).map(async assignment => ({
           giverId: assignment.giverId,
-          envelope: await encryptRecipient(key, { drawId, giverId: assignment.giverId }, assignment.recipientId),
+          envelope: await this.protection.encrypt({ drawId, giverId: assignment.giverId }, assignment.recipientId),
         }))));
       }
       if (await this.store.publish(snapshot, actorAccountId, drawId, assignments, nowMs, close, cutoff)) {
@@ -75,12 +75,12 @@ export class EventLifecycleService {
     const ids = await this.store.pendingRedraws(groupId, actorAccountId, null);
     for (const id of ids) {
       const result = await this.execute(actorAccountId, id);
-      if (result.kind === 'conflict') throw new Error('Concurrent membership changes prevented redraw.');
+      if (result.kind === 'conflict') throw new EventRedrawIncompleteError('conflict');
     }
     // Bound events processed per invocation, not the number of events in a group.
     // A retry of the idempotent removal resumes flags not cleared by successful publication.
     if (ids.length > 0 && (await this.store.pendingRedraws(groupId, actorAccountId, ids[ids.length - 1])).length > 0) {
-      throw new Error('More event redraws remain pending.');
+      throw new EventRedrawIncompleteError('more-pending');
     }
   }
 }

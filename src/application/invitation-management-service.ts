@@ -2,19 +2,19 @@ import { normalizeEmail } from '../domain/authentication.ts';
 import { invitationStatus, type InvitationRecord } from '../domain/invitations.ts';
 import type { PageInput } from '../domain/pagination.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { InvitationManagementStore } from './ports/outgoing/invitation-store.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
+import type { InvitationManagementActions } from './ports/incoming/invitations.ts';
 
-export interface InvitationManagementStore {
-  listForOwner(groupId: string, actorAccountId: string, limit: number, afterEmail: string | null): Promise<InvitationRecord[] | null>;
-  revokeForOwner(groupId: string, actorAccountId: string, email: string, nowMs: number): Promise<boolean>;
-}
+export type { InvitationManagementStore } from './ports/outgoing/invitation-store.ts';
 
-export class InvitationManagementService {
+export class InvitationManagementService implements InvitationManagementActions {
   private readonly store: InvitationManagementStore;
-  private readonly now: () => number;
-  constructor(store: InvitationManagementStore, now = Date.now) { this.store = store; this.now = now; }
+  private readonly clock: Clock;
+  constructor(store: InvitationManagementStore, clock: Clock) { this.store = store; this.clock = clock; }
 
   async list(actorAccountId: string, groupId: string, page: PageInput) {
-    const nowMs = this.now(); requireTimestamp(nowMs);
+    const nowMs = this.clock.now(); requireTimestamp(nowMs);
     const rows = await this.store.listForOwner(groupId, actorAccountId, page.limit + 1, page.cursor);
     if (rows === null) return null;
     const invitations = rows.slice(0, page.limit).map(row => ({
@@ -25,7 +25,7 @@ export class InvitationManagementService {
   }
 
   async revoke(actorAccountId: string, groupId: string, email: string): Promise<boolean> {
-    const nowMs = this.now(); requireTimestamp(nowMs);
+    const nowMs = this.clock.now(); requireTimestamp(nowMs);
     return this.store.revokeForOwner(groupId, actorAccountId, normalizeEmail(email), nowMs);
   }
 }

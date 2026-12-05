@@ -1,0 +1,49 @@
+import type { EventLifecycleActions } from '../../application/ports/incoming/events.ts';
+import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
+import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
+import { applicationOrigin, hasTrustedOrigin } from './security/application-origin.ts';
+import { hasValidSessionCsrf } from './security/session-csrf.ts';
+import { readSessionCookie } from './session-cookie.ts';
+import { decodePathSegment } from './validation/path-segment.ts';
+import { noStoreJson as json } from './presenters/json-response.ts';
+
+interface Dependencies {
+  lifecycle: EventLifecycleActions;
+  sessions: SessionActions;
+  applicationOrigin: string;
+}
+
+export async function handleEventLifecycleRequest(request: Request, dependencies: Dependencies): Promise<Response> {
+  const route = /^\/api\/events\/([^/]+)\/(draw|close)$/.exec(new URL(request.url).pathname);
+  if (!route) return json({ error: 'Not found' }, 404);
+  const allowed = route[2] === 'draw' ? 'GET, POST' : 'POST';
+  if (request.method !== 'POST' && !(route[2] === 'draw' && request.method === 'GET')) {
+    return json({ error: 'Method not allowed' }, 405, { Allow: allowed });
+  }
+  const token = readSessionCookie(request.headers.get('Cookie'));
+  const session = await dependencies.sessions.authenticate(token);
+  if (!session || !token) return json({ error: 'Unauthorized' }, 401);
+  let eventId: string;
+  try { eventId = decodePathSegment(route[1]); }
+  catch (error) { if (error instanceof URIError) return json({ error: 'Invalid event ID' }, 400); throw error; }
+  if (!eventId.trim()) return json({ error: 'Invalid event ID' }, 400);
+  if (request.method === 'GET') {
+    const state = await dependencies.lifecycle.state(session.accountId, eventId);
+    return state ? json({ event: state }, 200) : json({ error: 'Not found' }, 404);
+  }
+  const origin = applicationOrigin(dependencies.applicationOrigin);
+  if (!origin) return json({ error: 'Event operation unavailable' }, 503);
+  if (!hasTrustedOrigin(request, dependencies.applicationOrigin)
+    || !await hasValidSessionCsrf(request, token, dependencies.sessions)) {
+    return json({ error: 'Forbidden' }, 403);
+  }
+  try {
+    const result = await dependencies.lifecycle.execute(session.accountId, eventId, route[2] === 'close');
+    if (result.kind === 'ok') return json({ event: result.state }, 200);
+    if (result.kind === 'not-found') return json({ error: 'Not found' }, 404);
+    return json({ error: result.kind }, 409);
+  } catch (error) {
+    if (error instanceof RecipientKeyUnavailable) return json({ error: 'Event operation unavailable' }, 503);
+    throw error;
+  }
+}

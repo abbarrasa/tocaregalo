@@ -1,28 +1,31 @@
-import { createInvitationToken, hashInvitationToken, invitationLifetimeMs, isInvitationToken } from '../domain/invitations.ts';
+import { invitationLifetimeMs, isInvitationToken } from '../domain/invitations.ts';
 import { normalizeEmail } from '../domain/authentication.ts';
 import { requireTimestamp } from '../domain/validation.ts';
+import type { InvitationStore } from './ports/outgoing/invitation-store.ts';
+import type { InvitationSender } from './ports/outgoing/message-senders.ts';
+import type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
+import type { InvitationTokenSecurity } from './ports/outgoing/invitation-token-security.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
+import type { InvitationActions } from './ports/incoming/invitations.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import { InvitationDeliveryError } from './errors/invitation-errors.ts';
 
-export interface InvitationStore {
-  isOwner(groupId: string, actorAccountId: string): Promise<boolean>;
-  issue(groupId: string, actorAccountId: string, email: string, tokenHash: string, createdAtMs: number, expiresAtMs: number): Promise<{ groupName: string } | null>;
-  invalidate(tokenHash: string): Promise<void>;
-  consume(tokenHash: string, actorAccountId: string, nowMs: number): Promise<boolean>;
-}
-export type InvitationMessage = Readonly<{ email: string; groupName: string; token: string; expiresAtMs: number }>;
-export interface InvitationSender { send(message: InvitationMessage): Promise<void> }
-export interface InvitationLimiter { allowInvitation(ownerId: string, groupId: string, email: string): Promise<boolean> }
+export { InvitationDeliveryError } from './errors/invitation-errors.ts';
+export type { InvitationMessage, InvitationSender } from './ports/outgoing/message-senders.ts';
+export type { InvitationStore } from './ports/outgoing/invitation-store.ts';
+export type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
 
-export class InvitationDeliveryError extends Error {
-  constructor() { super('Invitation delivery unavailable.'); this.name = 'InvitationDeliveryError'; }
-}
-
-export class InvitationService {
+export class InvitationService implements InvitationActions {
   private readonly store: InvitationStore;
   private readonly sender: InvitationSender;
   private readonly limiter: InvitationLimiter;
-  private readonly now: () => number;
-  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, now = Date.now) {
-    this.store = store; this.sender = sender; this.limiter = limiter; this.now = now;
+  private readonly tokens: InvitationTokenSecurity;
+  private readonly clock: Clock;
+  private readonly ids: IdGenerator;
+  constructor(store: InvitationStore, sender: InvitationSender, limiter: InvitationLimiter, tokens: InvitationTokenSecurity,
+    clock: Clock, ids: IdGenerator) {
+    this.store = store; this.sender = sender; this.limiter = limiter; this.tokens = tokens;
+    this.clock = clock; this.ids = ids;
   }
 
   async request(actorAccountId: string, groupId: string, email: string): Promise<'sent' | 'not-found' | 'limited'> {
@@ -30,11 +33,11 @@ export class InvitationService {
     // Non-owners must not be able to exhaust a group's recipient quota.
     if (!await this.store.isOwner(groupId, actorAccountId)) return 'not-found';
     if (!await this.limiter.allowInvitation(actorAccountId, groupId, recipient)) return 'limited';
-    const createdAtMs = this.now();
+    const createdAtMs = this.clock.now();
     const expiresAtMs = createdAtMs + invitationLifetimeMs;
     requireTimestamp(createdAtMs); requireTimestamp(expiresAtMs);
-    const token = createInvitationToken();
-    const tokenHash = await hashInvitationToken(token);
+    const token = this.tokens.create();
+    const tokenHash = await this.tokens.hash(token);
     // Recheck ownership in the write itself, even after the quota preflight.
     const target = await this.store.issue(groupId, actorAccountId, recipient, tokenHash, createdAtMs, expiresAtMs);
     if (!target) return 'not-found';
@@ -45,7 +48,7 @@ export class InvitationService {
 
   async accept(actorAccountId: string, token: string): Promise<boolean> {
     if (!isInvitationToken(token)) return false;
-    const nowMs = this.now(); requireTimestamp(nowMs);
-    return this.store.consume(await hashInvitationToken(token), actorAccountId, nowMs);
+    const nowMs = this.clock.now(); requireTimestamp(nowMs);
+    return this.store.consume(await this.tokens.hash(token), actorAccountId, nowMs, this.ids.generate());
   }
 }

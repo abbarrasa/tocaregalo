@@ -1,19 +1,20 @@
 import type { Group, GroupPageInput } from '../domain/groups.ts';
 import { normalizedName } from '../domain/validation.ts';
+import type { GroupStore } from './ports/outgoing/group-store.ts';
+import type { Clock } from './ports/outgoing/clock.ts';
+import type { IdGenerator } from './ports/outgoing/id-generator.ts';
+import type { GroupActions } from './ports/incoming/group-events.ts';
 
-export interface GroupStore {
-  create(actorAccountId: string, group: Omit<Group, 'ownerAccountId'>): Promise<void>;
-  findForAccount(groupId: string, actorAccountId: string): Promise<Group | null>;
-  listForAccount(actorAccountId: string, limit: number, afterId: string | null): Promise<Group[]>;
-}
+export type { GroupStore } from './ports/outgoing/group-store.ts';
 
-export class GroupService {
+export class GroupService implements GroupActions {
   private readonly store: GroupStore;
-  private readonly now: () => number;
-  constructor(store: GroupStore, now = Date.now) { this.store = store; this.now = now; }
+  private readonly clock: Clock;
+  private readonly ids: IdGenerator;
+  constructor(store: GroupStore, ids: IdGenerator, clock: Clock) { this.store = store; this.ids = ids; this.clock = clock; }
 
   async create(actorAccountId: string, name: string): Promise<Group> {
-    const group = { id: crypto.randomUUID(), name: normalizedName(name), createdAtMs: this.now(), ownerAccountId: actorAccountId };
+    const group = { id: this.ids.generate(), name: normalizedName(name), createdAtMs: this.clock.now(), ownerAccountId: actorAccountId };
     await this.store.create(actorAccountId, group);
     return group;
   }

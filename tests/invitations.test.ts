@@ -1,25 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createInvitationToken, hashInvitationToken, invitationEmailInput, invitationLifetimeMs, invitationPageInput, invitationStatus } from '../src/domain/invitations.ts';
-import { hashSessionToken } from '../src/domain/session.ts';
-import { hashEmailVerificationToken } from '../src/domain/email-verification.ts';
-import { hashPasswordRecoveryToken } from '../src/domain/password-recovery.ts';
-import { AuthInputError } from '../src/domain/authentication.ts';
-import { InvitationEmailSender } from '../src/infrastructure/invitation-email-sender.ts';
+import { invitationLifetimeMs, invitationStatus } from '../src/domain/invitations.ts';
+import { createInvitationToken, hashInvitationToken, WebCryptoInvitationTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
+import { hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { hashPasswordRecoveryToken } from '../src/adapters/infrastructure/crypto/web-crypto-recovery-token-security.ts';
+import { InvitationEmailSender } from '../src/adapters/infrastructure/mail/invitation-email-sender.ts';
 import { InvitationService, InvitationDeliveryError, type InvitationStore } from '../src/application/invitation-service.ts';
 import { InvitationManagementService, type InvitationManagementStore } from '../src/application/invitation-management-service.ts';
-import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 
 test('invitation tokens are random, purpose-separated and addressed with normalized email', async () => {
   const token = createInvitationToken();
   assert.notEqual(token, createInvitationToken());
   const hash = await hashInvitationToken(token);
   assert.notEqual(hash, token);
-  for (const other of [hashSessionToken, hashEmailVerificationToken, hashPasswordRecoveryToken]) assert.notEqual(hash, await other(token));
+  assert.equal(await hashInvitationToken('a'.repeat(64)), '376dc388eeb63c48f1b33cc6859cf947780b71ece29d29f9d443c4ff99cd4617');
+  await assert.rejects(hashInvitationToken('invalid'), RangeError);
+  const sessionSecurity = new WebCryptoSessionTokenSecurity();
+  for (const other of [sessionSecurity.hash.bind(sessionSecurity), hashEmailVerificationToken, hashPasswordRecoveryToken]) assert.notEqual(hash, await other(token));
   assert.equal(invitationLifetimeMs, 604800000);
-  assert.equal(invitationEmailInput({ email: ' Alice@EXAMPLE.TEST ' }), 'alice@example.test');
-  for (const value of [null, [], {}, { email: 1 }, { email: 'invalid' }]) assert.throws(() => invitationEmailInput(value), AuthInputError);
 });
 
 test('invitation use case authorizes before quotas and invalidates only the failed token', async () => {
@@ -40,7 +41,7 @@ test('invitation use case authorizes before quotas and invalidates only the fail
   };
   const service = new InvitationService(store, { async send() { throw new Error('provider details'); } }, {
     async allowInvitation() { quotaCalls++; return allowed; },
-  }, () => 1000);
+  }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 }, { generate: () => 'application-consumption-id' });
   assert.equal(await service.request('owner', 'group', 'Alice@example.test'), 'not-found');
   assert.equal(quotaCalls, 0);
   owner = true; allowed = false;
@@ -79,10 +80,6 @@ test('invitation administration validates email cursors and derives states at th
   assert.equal(invitationStatus(false, 1000, 999), 'pending');
   assert.equal(invitationStatus(false, 1000, 1000), 'expired');
   assert.equal(invitationStatus(true, 1000, 2000), 'accepted');
-  assert.deepEqual(invitationPageInput(null, null), { limit: 20, cursor: null });
-  assert.deepEqual(invitationPageInput('50', ' A@EXAMPLE.TEST '), { limit: 50, cursor: 'a@example.test' });
-  for (const size of ['0', '51', '1.5', '01']) assert.throws(() => invitationPageInput(size, null), AuthInputError);
-  for (const cursor of ['', 'invalid', 'x'.repeat(513)]) assert.throws(() => invitationPageInput(null, cursor), AuthInputError);
 });
 
 test('management service keeps inaccessible and empty results distinct and emits a bounded page', async () => {
@@ -101,7 +98,7 @@ test('management service keeps inaccessible and empty results distinct and emits
       return actor === 'owner';
     },
   };
-  const service = new InvitationManagementService(store, () => 1000);
+  const service = new InvitationManagementService(store, { now: () => 1000 });
   assert.equal(await service.list('other', 'group', { limit: 1, cursor: null }), null);
   assert.deepEqual(await service.list('owner', 'empty', { limit: 1, cursor: null }), { invitations: [], nextCursor: null });
   assert.deepEqual(await service.list('owner', 'group', { limit: 1, cursor: null }), {

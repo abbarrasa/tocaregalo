@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/domain/email-verification.ts';
-import { hashSessionToken } from '../src/domain/session.ts';
+import { createEmailVerificationToken, hashEmailVerificationToken } from '../src/adapters/infrastructure/crypto/web-crypto-verification-token-security.ts';
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
 import { VerificationDeliveryError } from '../src/application/email-verification-service.ts';
-import { authObject } from '../src/domain/authentication.ts';
-import { VerificationEmailSender } from '../src/infrastructure/verification-email-sender.ts';
-import { ResendTransport } from '../src/infrastructure/resend-transport.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
+import { VerificationEmailSender } from '../src/adapters/infrastructure/mail/verification-email-sender.ts';
+import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
 
 test('verification tokens are random, hashed and separated from session token hashes', async () => {
   const token = createEmailVerificationToken();
@@ -13,7 +13,8 @@ test('verification tokens are random, hashed and separated from session token ha
   assert.notEqual(token, createEmailVerificationToken());
   const hash = await hashEmailVerificationToken(token);
   assert.notEqual(hash, token);
-  assert.notEqual(hash, await hashSessionToken(token));
+  assert.equal(await hashEmailVerificationToken('a'.repeat(64)), 'f8cf0bbae5a6057ab57df80e51aa0adb5f45bcc44f3d06859bece32e8eb54f81');
+  assert.notEqual(hash, await new WebCryptoSessionTokenSecurity().hash(token));
   assert.equal(hash, await hashEmailVerificationToken(token));
   await assert.rejects(hashEmailVerificationToken('invalid'), RangeError);
 });

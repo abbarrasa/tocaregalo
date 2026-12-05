@@ -1,22 +1,29 @@
+import { WebCryptoSessionTokenSecurity } from '../src/adapters/infrastructure/crypto/web-crypto-session-token-security.ts';
+import { SystemClock } from '../src/adapters/infrastructure/runtime/system-clock.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { protectionForKey } from './helpers/recipient-protection.ts';
+import { secureRandomIndex } from '../src/adapters/infrastructure/crypto/secure-random-index.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
-import { AccountsRepository } from '../src/persistence/accounts-repository.ts';
-import { GroupsRepository } from '../src/persistence/groups-repository.ts';
-import { DrawRepository } from '../src/persistence/draw-repository.ts';
-import { EventLifecycleRepository } from '../src/persistence/event-lifecycle-repository.ts';
+import { AccountsRepository } from '../src/adapters/persistence/d1/accounts-repository.ts';
+import { GroupsRepository } from '../src/adapters/persistence/d1/groups-repository.ts';
+import { EventsRepository } from '../src/adapters/persistence/d1/events-repository.ts';
+import { DrawRepository } from '../src/adapters/persistence/d1/draw-repository.ts';
+import { EventLifecycleRepository } from '../src/adapters/persistence/d1/event-lifecycle-repository.ts';
 import { EventLifecycleService, type EventLifecycleStore } from '../src/application/event-lifecycle-service.ts';
-import { SessionsRepository } from '../src/persistence/sessions-repository.ts';
+import { UuidGenerator } from '../src/adapters/infrastructure/runtime/uuid-generator.ts';
+import { SessionsRepository } from '../src/adapters/persistence/d1/sessions-repository.ts';
 import { SessionService } from '../src/application/session-service.ts';
-import { InvitationsRepository } from '../src/persistence/invitations-repository.ts';
-import { createInvitationToken, hashInvitationToken } from '../src/domain/invitations.ts';
-import { decryptRecipient } from '../src/domain/recipient-protection.ts';
-import { authObject } from '../src/domain/authentication.ts';
+import { InvitationsRepository } from '../src/adapters/persistence/d1/invitations-repository.ts';
+import { createInvitationToken, hashInvitationToken } from '../src/adapters/infrastructure/crypto/web-crypto-invitation-token-security.ts';
+import { decryptRecipient } from '../src/adapters/infrastructure/crypto/web-crypto-recipient-protection.ts';
+import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { applyMigration } from './helpers/migrations.ts';
+import { protectDraw } from './helpers/recipient-protection.ts';
 
 test('event lifecycle versions complete draws atomically in the Worker and D1', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-lifecycle-'));
@@ -35,8 +42,8 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
   for (const name of ['0001_draws.sql', '0002_accounts_groups.sql', '0003_sessions.sql', '0004_public_auth.sql',
     '0005_email_verification.sql', '0006_password_recovery.sql', '0007_event_listing_index.sql',
     '0008_event_creation_order.sql', '0009_group_invitations.sql']) await applyMigration(db, name);
-  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db);
-  const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db));
+  const accounts = new AccountsRepository(db); const groups = new GroupsRepository(db); const eventStore = new EventsRepository(db);
+  const draws = new DrawRepository(db); const sessions = new SessionService(new SessionsRepository(db), new SystemClock(), new WebCryptoSessionTokenSecurity());
   const headers = new Map<string, Record<string, string>>();
   for (const id of ['owner', 'a', 'b', 'c', 'outsider']) {
     await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
@@ -45,7 +52,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
   }
   await groups.create('owner', { id: 'group', name: 'Gifts', createdAtMs: 0 });
   await groups.addMember('group', 'owner', 'a', 0); await groups.addMember('group', 'owner', 'b', 0);
-  const createEvent = (id: string, closureAtMs: number | null = null) => groups.createEvent('owner', {
+  const createEvent = (id: string, closureAtMs: number | null = null) => eventStore.createEvent('owner', {
     id, groupId: 'group', closureAtMs, createdAtMs: 0,
   });
   await createEvent('legacy');
@@ -55,11 +62,11 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
     index: await crypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, false, ['sign']),
   };
   const legacyAssignments = [{ giverId: 'owner', recipientId: 'a' }, { giverId: 'a', recipientId: 'b' }, { giverId: 'b', recipientId: 'owner' }];
-  await draws.save({ id: 'legacy-draw', eventId: 'legacy', createdAtMs: 10, assignments: legacyAssignments }, legacyKey);
+  await draws.save(await protectDraw({ id: 'legacy-draw', eventId: 'legacy', createdAtMs: 10, assignments: legacyAssignments }, legacyKey));
   await createEvent('mismatched');
-  await draws.save({ id: 'mismatched-draw', eventId: 'mismatched', createdAtMs: 11, assignments: [
+  await draws.save(await protectDraw({ id: 'mismatched-draw', eventId: 'mismatched', createdAtMs: 11, assignments: [
     { giverId: 'owner', recipientId: 'a' }, { giverId: 'a', recipientId: 'absent' }, { giverId: 'absent', recipientId: 'owner' },
-  ] }, legacyKey);
+  ] }, legacyKey));
   const before = await draws.findRecipient('legacy-draw', 'owner'); assert.ok(before);
   await applyMigration(db, '0010_event_draw_lifecycle.sql');
   const repository = new EventLifecycleRepository(db);
@@ -78,10 +85,10 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
     assert.equal((await state('legacy')).drawId, 'legacy-draw');
     assert.equal((await state('mismatched')).drawId, null);
     assert.equal(await count('mismatched'), 1);
-    assert.equal((await groups.findEventForAccount('legacy', 'owner'))?.createdAtMs, 0);
+    assert.equal((await eventStore.findEventForAccount('legacy', 'owner'))?.createdAtMs, 0);
     assert.deepEqual((await db.prepare('PRAGMA foreign_key_check').all()).results, []);
     await assert.rejects(db.prepare('UPDATE events SET created_at_ms = 1 WHERE id = ?').bind('legacy').run());
-    await assert.rejects(draws.save({ id: 'replace', eventId: 'legacy', createdAtMs: 20, assignments: legacyAssignments }, legacyKey));
+    await assert.rejects(draws.save(await protectDraw({ id: 'replace', eventId: 'legacy', createdAtMs: 20, assignments: legacyAssignments }, legacyKey)));
   });
 
   await t.test('manual draw is idempotent for unchanged membership and manual closing can precede the schedule', async () => {
@@ -100,7 +107,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
   await t.test('invitation acceptance invalidates only open events and several joins need only one explicit draw', async () => {
     const invitation = new InvitationsRepository(db); const token = createInvitationToken();
     await invitation.issue('group', 'owner', 'c@example.test', await hashInvitationToken(token), Date.now(), Date.now() + 100000);
-    assert.equal(await invitation.consume(await hashInvitationToken(token), 'c', Date.now()), true);
+    assert.equal(await invitation.consume(await hashInvitationToken(token), 'c', Date.now(), 'event-lifecycle-consumption'), true);
     assert.equal((await state('legacy')).status, 'pending'); assert.equal((await state('legacy')).drawId, null);
     assert.equal(await count('legacy'), 1); assert.equal((await state('scheduled')).status, 'closed');
     await groups.addMember('group', 'owner', 'outsider', 1);
@@ -136,7 +143,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.publish(...args);
       },
     };
-    const service = new EventLifecycleService(racing, async () => legacyKey);
+    const service = new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex, new UuidGenerator(), { now: () => 1000 });
     assert.equal((await service.execute('owner', 'race', true)).kind, 'ok');
     assert.equal(await count('race'), 1);
     const current = await state('race');
@@ -195,7 +202,7 @@ test('event lifecycle versions complete draws atomically in the Worker and D1', 
         return repository.close(...args);
       },
     };
-    const result = await new EventLifecycleService(racing, async () => legacyKey).execute('owner', 'ready-close-race', true);
+    const result = await new EventLifecycleService(racing, protectionForKey(legacyKey), secureRandomIndex, new UuidGenerator(), { now: () => 1000 }).execute('owner', 'ready-close-race', true);
     assert.equal(result.kind, 'ok'); assert.equal(await count('ready-close-race'), 2);
     assert.equal((await state('ready-close-race')).status, 'closed');
     if (result.kind !== 'ok') assert.fail();
