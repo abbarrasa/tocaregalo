@@ -3,7 +3,7 @@ import { createClients } from '../src/clients.ts';
 import { eventClientFor } from '../src/event-client.ts';
 import { createHttpClient } from '../src/http-client.ts';
 import { localClosureTime } from '../src/event-time.ts';
-import { privateHash, privatePage } from '../src/navigation.ts';
+import { privateHash, privatePage } from '../src/application/models/navigation.ts';
 const event = { id: 'e /#', groupId: 'g /?', createdAtMs: 1000, closureAtMs: null };
 describe('event client and browser contracts', () => {
   it('shares CSRF, uses encoded fixed routes and sends only a nullable closure', async () => {

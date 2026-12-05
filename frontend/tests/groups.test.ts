@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
 import App from '../src/App.vue';
+import { createTestNavigation } from './helpers/navigation.ts';
 import GroupDetail from '../src/GroupDetail.vue';
 import { ApiError, type Account, type AuthClient } from '../src/api.ts';
 import type { Group, GroupClient, Member, Page } from '../src/group-client.ts';
@@ -26,7 +27,7 @@ const auth: AuthClient = {
 };
 async function mount(groups: GroupClient, invitationList = vi.fn().mockResolvedValue({ items: [], nextCursor: null })) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { client: auth, groupClient: groups, invitationClient: {
+  app = createApp(App, { navigation: createTestNavigation(), client: auth, groupClient: groups, invitationClient: {
     list: invitationList, async send() {}, async revoke() {}, async accept() {},
   } }); app.mount(host);
   await vi.waitFor(() => expect(document.querySelector('.loading-state')).toBeNull()); await nextTick();

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
 import App from '../src/App.vue';
+import { createTestNavigation } from './helpers/navigation.ts';
 import { ApiError, type AuthClient } from '../src/api.ts';
 import type { EventClient, GroupEvent } from '../src/event-client.ts';
 import type { GroupClient } from '../src/group-client.ts';
@@ -25,7 +26,7 @@ function stubs() {
 let app: VueApp | undefined;
 async function mount(clients: ReturnType<typeof stubs>) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { client: auth, groupClient: clients.groups, eventClient: clients.events, lifecycleClient: {
+  app = createApp(App, { navigation: createTestNavigation(), client: auth, groupClient: clients.groups, eventClient: clients.events, lifecycleClient: {
     async state(eventId: string) { return { eventId, status: 'pending', drawId: null, closedAtMs: null }; },
     async draw(eventId: string) { return { eventId, status: 'ready', drawId: 'draw', closedAtMs: null }; },
     async close(eventId: string) { return { eventId, status: 'closed', drawId: 'draw', closedAtMs: 1000 }; },

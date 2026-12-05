@@ -382,14 +382,25 @@ After each delivery, run `npm test`, `npm run typecheck`, and `git diff --check`
 
 ## Frontend phase two (in progress)
 
-The first frontend slice extracts the shared pagination coordinator to
+The first frontend slice extracts shared pagination coordination to
 `frontend/src/application/controllers/page-controller.ts` and the `Page<T>`
 model to `frontend/src/application/models/pagination.ts`. The Vue composable in
 `frontend/src/use-page.ts` remains the presentation adapter: it owns reactive
 state, lifecycle invalidation, and the existing 401/404 messaging while using
 the framework-independent controller to fence stale page results. Four tests
 exercise the controller under the Node environment without Vue or a DOM.
-Feature-specific ports and HTTP/browser adapter relocation remain outstanding.
+
+The second slice moves hash-route models and serialization to
+`frontend/src/application/models/navigation.ts`, coordinates route transitions
+in `frontend/src/application/controllers/navigation-controller.ts`, and defines
+the browser port in `frontend/src/application/ports/outgoing/browser-navigation.ts`.
+`frontend/src/adapters/browser/hash-navigation.ts` implements hash observation
+and replacement, composed from `frontend/src/main.ts`. `App.vue` consumes the
+controller and keeps rendering, focus, notices, and child lifecycle in Vue.
+Controller tests run under Node; existing jsdom screen tests cover route
+integration, busy-operation navigation fences, session exit, and invitation
+acceptance. Feature-specific HTTP client contracts and implementations remain
+to be separated into their application and adapter layers.
 
 The future structure will be:
 
@@ -422,4 +433,4 @@ The work preserves the current cost of complete snapshots and batches that grow 
 
 ## Backend phase status
 
-The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend phase two is underway; shared pagination coordination is the first extracted controller, while the feature client boundaries and remaining controllers are pending.
+The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend phase two is underway: pagination and hash navigation have framework-independent controllers; feature client boundaries and remaining controllers are pending.

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
 import App from '../src/App.vue';
+import { createTestNavigation } from './helpers/navigation.ts';
 import { ApiError, type AuthClient } from '../src/api.ts';
 import type { EventLifecycleClient, EventState } from '../src/event-lifecycle-client.ts';
 import type { RecipientClient, OwnRecipient } from '../src/recipient-client.ts';
@@ -28,7 +29,7 @@ function stubs() {
 let app: VueApp | undefined;
 async function mount(clients: ReturnType<typeof stubs>) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { client: auth, groupClient: clients.groups, recipientClient: clients.recipients, lifecycleClient: clients.lifecycle, eventClient: {
+  app = createApp(App, { navigation: createTestNavigation(), client: auth, groupClient: clients.groups, recipientClient: clients.recipients, lifecycleClient: clients.lifecycle, eventClient: {
     async find(id: string) { return { id, groupId: 'g', createdAtMs: 1000, closureAtMs: null }; }, async list() { return { items: [], nextCursor: null }; },
     async create() { return { id: 'e', groupId: 'g', createdAtMs: 1000, closureAtMs: null }; },
   } }); app.mount(host); await vi.waitFor(() => expect(text()).toContain('Ver mi destinatario'));

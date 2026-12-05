@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, nextTick, type App as VueApp } from 'vue';
 import App from '../src/App.vue';
+import { createTestNavigation } from './helpers/navigation.ts';
 import { ApiError, type Account, type AuthClient } from '../src/api.ts';
 import type { GroupClient } from '../src/group-client.ts';
 import type { Invitation, InvitationClient } from '../src/invitation-client.ts';
@@ -29,7 +30,7 @@ function clients() {
 type Clients = ReturnType<typeof clients>;
 async function mount(value: Clients) {
   const host = document.createElement('div'); document.body.append(host);
-  app = createApp(App, { client: value.auth, groupClient: value.groups, invitationClient: value.invitations }); app.mount(host);
+  app = createApp(App, { navigation: createTestNavigation(), client: value.auth, groupClient: value.groups, invitationClient: value.invitations }); app.mount(host);
   await vi.waitFor(() => expect(document.querySelector('.loading-state')).toBeNull()); await nextTick();
 }
 const text = () => document.body.textContent ?? '';

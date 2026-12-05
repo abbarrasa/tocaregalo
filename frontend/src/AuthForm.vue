@@ -2,8 +2,9 @@
 import { computed, nextTick, reactive, ref } from 'vue';
 import { ApiError, errorMessage, type AuthClient } from './api.ts';
 import { fieldError } from './form-errors.ts';
+import type { EntryPage } from './application/models/navigation.ts';
 
-export type EntryPage = 'login' | 'register' | 'recover' | 'recover-social' | 'reset';
+export type { EntryPage } from './application/models/navigation.ts';
 const props = defineProps<{ page: EntryPage; client: AuthClient }>();
 const emit = defineEmits<{ authenticated: []; registered: []; reset: []; busy: [value: boolean] }>();
 const values = reactive<Record<string, string>>({ identifier: '', name: '', lastName: '', email: '', phone: '', password: '', confirm: '', token: '' });

@@ -2,10 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ApiError, errorMessage, type Account, type AuthClient } from './api.ts';
 import { createClients } from './clients.ts';
+import type { NavigationController } from './application/controllers/navigation-controller.ts';
+import type { EntryPage, PrivatePage } from './application/models/navigation.ts';
 import type { GroupClient } from './group-client.ts';
 import type { InvitationClient } from './invitation-client.ts';
 import AcceptInvitation from './AcceptInvitation.vue';
-import { privateHash, privatePage } from './navigation.ts';
 import type { EventClient } from './event-client.ts';
 import type { EventLifecycleClient } from './event-lifecycle-client.ts';
 import type { RecipientClient } from './recipient-client.ts';
@@ -13,10 +14,10 @@ import EventList from './EventList.vue';
 import EventDetail from './EventDetail.vue';
 import GroupList from './GroupList.vue';
 import GroupDetail from './GroupDetail.vue';
-import AuthForm, { type EntryPage } from './AuthForm.vue';
+import AuthForm from './AuthForm.vue';
 import AccountPanel from './AccountPanel.vue';
 import BrandMark from './BrandMark.vue';
-const props = defineProps<{ client?: AuthClient; groupClient?: GroupClient; invitationClient?: InvitationClient; eventClient?: EventClient; lifecycleClient?: EventLifecycleClient; recipientClient?: RecipientClient }>();
+const props = defineProps<{ navigation: NavigationController; client?: AuthClient; groupClient?: GroupClient; invitationClient?: InvitationClient; eventClient?: EventClient; lifecycleClient?: EventLifecycleClient; recipientClient?: RecipientClient }>();
 const defaults = createClients();
 const client = props.client ?? defaults.auth;
 const groupClient = props.groupClient ?? defaults.groups;
@@ -26,35 +27,24 @@ const lifecycleClient = props.lifecycleClient ?? defaults.lifecycle;
 const recipientClient = props.recipientClient ?? defaults.recipients;
 const account = ref<Account | null>(null); const loading = ref(true); const busy = ref(false);
 const notice = ref(''); const error = ref(''); const heading = ref<HTMLElement>();
-function readPage(): EntryPage {
-  const hash = location.hash.slice(1);
-  return hash === 'register' || hash === 'recover' || hash === 'recover-social' || hash === 'reset' ? hash : 'login';
-}
-const page = ref<EntryPage>(readPage());
-const privateRoute = ref(privatePage(location.hash));
-let handledHash = location.hash;
+const navigationState = ref(props.navigation.state);
+const page = computed(() => navigationState.value.entryPage);
+const privateRoute = computed((): PrivatePage => navigationState.value.privatePage);
 const captions = computed(() => page.value === 'register' ? 'Haz sitio a una nueva tradición.' : 'Descubre a quién te toca sorprender.');
 async function focusContent() { await nextTick(); heading.value?.focus(); }
-function navigate() {
-  // A queued hashchange can arrive after replaceState or a previous handler.
-  if (location.hash === handledHash) return;
-  if (busy.value) {
-    const hash = account.value ? privateHash(privateRoute.value) : '#' + page.value;
-    history.replaceState(null, '', hash); handledHash = hash; return;
-  }
-  handledHash = location.hash;
-  privateRoute.value = privatePage(location.hash);
-  page.value = readPage(); error.value = ''; notice.value = ''; void focusContent();
+function navigate(hash: string) {
+  const result = props.navigation.handleHashChange(hash, busy.value, account.value !== null);
+  navigationState.value = result.state;
+  if (result.kind !== 'navigated') return;
+  error.value = ''; notice.value = ''; void focusContent();
 }
 function loginScreen(message: string) {
   busy.value = false;
-  account.value = null; page.value = 'login';
-  privateRoute.value = { kind: 'account' };
-  history.replaceState(null, '', '#login'); handledHash = '#login'; notice.value = message; error.value = ''; void focusContent();
+  account.value = null; navigationState.value = props.navigation.showLogin();
+  notice.value = message; error.value = ''; void focusContent();
 }
 function acceptedInvitation() {
-  busy.value = false; privateRoute.value = { kind: 'groups' };
-  history.replaceState(null, '', '#groups'); handledHash = '#groups';
+  busy.value = false; navigationState.value = props.navigation.showGroups();
   notice.value = 'Invitación aceptada. Ya puedes consultar el grupo en tu listado.'; void focusContent();
 }
 async function refresh() {
@@ -65,8 +55,9 @@ async function refresh() {
     else { account.value = null; error.value = errorMessage(failure); }
   } finally { loading.value = false; void focusContent(); }
 }
-onMounted(() => { window.addEventListener('hashchange', navigate); void refresh(); });
-onBeforeUnmount(() => window.removeEventListener('hashchange', navigate));
+let unsubscribeNavigation: (() => void) | undefined;
+onMounted(() => { unsubscribeNavigation = props.navigation.subscribe(navigate); void refresh(); });
+onBeforeUnmount(() => unsubscribeNavigation?.());
 </script>
 
 <template>
