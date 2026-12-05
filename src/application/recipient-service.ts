@@ -1,9 +1,12 @@
-import type { RecipientResult, RecipientStore } from './ports/outgoing/recipient-store.ts';
+import type { RecipientResult } from './models/recipient.ts';
+import type { RecipientStore } from './ports/outgoing/recipient-store.ts';
 import type { RecipientProtection } from './ports/outgoing/recipient-protection.ts';
+import type { RecipientActions } from './ports/incoming/recipient.ts';
 
-export type { RecipientResult, RecipientSelection, RecipientStore } from './ports/outgoing/recipient-store.ts';
+export type { RecipientResult } from './models/recipient.ts';
+export type { RecipientSelection, RecipientStore } from './ports/outgoing/recipient-store.ts';
 
-export class RecipientService {
+export class RecipientService implements RecipientActions {
   private readonly store: RecipientStore;
   private readonly protection: RecipientProtection;
   constructor(store: RecipientStore, protection: RecipientProtection) {

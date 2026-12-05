@@ -213,6 +213,12 @@ test('member HTTP handler depends on its incoming port and neutral application e
   assert.match(members, /application\/errors\/member-errors\.ts/);
 });
 
+test('recipient HTTP handler depends on its incoming application port', () => {
+  const recipient = readFileSync('src/adapters/http/recipient-routes.ts', 'utf8');
+  assert.doesNotMatch(recipient, /application\/recipient-service\.ts/);
+  assert.match(recipient, /RecipientActions/);
+});
+
 test('HTTP handlers use the incoming session contract instead of SessionService', () => {
   const http = files('src/adapters/http');
   const violations = http.filter(path => imports(path).some(specifier =>

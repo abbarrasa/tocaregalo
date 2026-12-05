@@ -1,13 +1,11 @@
-import type { GroupMember } from '../../../domain/members.ts';
 import type { RecipientEnvelope } from '../../models/protected-assignment.ts';
+import type { RecipientResult } from '../../models/recipient.ts';
 
 export type RecipientSelection =
   | { kind: 'not-found' | 'pending' }
   | { kind: 'ready'; drawId: string; envelope: RecipientEnvelope };
 
-export type RecipientResult =
-  | { kind: 'not-found' | 'pending' }
-  | { kind: 'ok'; drawId: string; recipient: Pick<GroupMember, 'accountId' | 'displayName'> };
+export type { RecipientResult } from '../../models/recipient.ts';
 
 export interface RecipientStore {
   select(eventId: string, actorAccountId: string): Promise<RecipientSelection>;

@@ -1,11 +1,11 @@
-import type { RecipientService } from '../../application/recipient-service.ts';
+import type { RecipientActions } from '../../application/ports/incoming/recipient.ts';
 import type { SessionActions } from '../../application/ports/incoming/sessions.ts';
 import { RecipientKeyUnavailable } from '../../application/errors/recipient-protection-errors.ts';
 import { readSessionCookie } from './session-cookie.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
 
-interface Dependencies { recipients: RecipientService; sessions: SessionActions }
+interface Dependencies { recipients: RecipientActions; sessions: SessionActions }
 
 export async function handleRecipientRequest(request: Request, dependencies: Dependencies): Promise<Response> {
   const route = /^\/api\/events\/([^/]+)\/recipient$/.exec(new URL(request.url).pathname);
