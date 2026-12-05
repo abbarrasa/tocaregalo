@@ -10,7 +10,7 @@ The approved architectural decisions are:
 2. Deliver the work in two phases: the backend first, followed by extraction of frontend orchestration independent of Vue. The first phase preserves the frontend's organization and behavior.
 3. Preserve existing behavior and limits. Do not introduce new product limits, queues, services, algorithm changes, or capacity increases during this refactoring.
 
-This report records the approved target and the completed backend phase in the current working tree. The initial audit below is historical context, not a description of current violations. The frontend extraction is still phase two.
+This report records the approved target, the completed backend phase, and the frontend phase now in progress. The initial audit below is historical context, not a description of current violations.
 
 Current OAuth refactoring makes the configured `SocialProvider.id` the provider namespace for state and social identity persistence. Provider claims no longer carry a storage namespace, and application failure outcomes expose only `invalid` or `unavailable`, without Google/JWKS/configuration stages. Google remains the only configured provider and the public `/api/auth/google/start` and `/callback` routes are unchanged. Migration `0015_social_provider_neutral.sql` removes Google-only D1 checks while preserving existing Google rows, uniqueness, indexes, and account cascades. It does not configure or expose an additional provider.
 
@@ -380,7 +380,16 @@ Required tests:
 
 After each delivery, run `npm test`, `npm run typecheck`, and `git diff --check`. Run `npm run build:site` when changing frontend, Worker, routing, or build configuration. If the Sites bundle graph changes, also run `npm run build:chatgpt-sites` and `npm run validate:chatgpt-sites`. Do not deploy, run migrations against persistent/remote databases, or send real email.
 
-## Frontend phase two
+## Frontend phase two (in progress)
+
+The first frontend slice extracts the shared pagination coordinator to
+`frontend/src/application/controllers/page-controller.ts` and the `Page<T>`
+model to `frontend/src/application/models/pagination.ts`. The Vue composable in
+`frontend/src/use-page.ts` remains the presentation adapter: it owns reactive
+state, lifecycle invalidation, and the existing 401/404 messaging while using
+the framework-independent controller to fence stale page results. Four tests
+exercise the controller under the Node environment without Vue or a DOM.
+Feature-specific ports and HTTP/browser adapter relocation remain outstanding.
 
 The future structure will be:
 
@@ -413,4 +422,4 @@ The work preserves the current cost of complete snapshots and batches that grow 
 
 ## Backend phase status
 
-The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend orchestration extraction remains phase two.
+The backend architecture phase is implemented in the current working tree: adapters are under `src/adapters/`, composition is in `src/bootstrap/`, use cases depend on application ports, core dependency and import-cycle checks are active, and expected application outcomes use neutral typed errors. Draw protection occurs before D1 persistence. Existing routes, transaction guarantees, limits, and behavior are preserved by the implementation and regression suite. This status describes local source and test evidence only; it is not a deployment or production certification. Frontend phase two is underway; shared pagination coordination is the first extracted controller, while the feature client boundaries and remaining controllers are pending.

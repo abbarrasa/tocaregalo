@@ -1,6 +1,7 @@
 import { ApiError, isRecord } from './http-client.ts';
+import type { Page } from './application/models/pagination.ts';
 
-export type Page<T> = Readonly<{ items: readonly T[]; nextCursor: string | null }>;
+export type { Page } from './application/models/pagination.ts';
 export const pageSize = 20;
 export function pageQuery(cursor: string | null): string {
   const params = new URLSearchParams({ limit: String(pageSize) });
