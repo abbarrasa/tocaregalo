@@ -122,8 +122,35 @@ describe('invitation screens', () => {
     await mount(value); await vi.waitFor(() => expect(text()).toContain(pending.email));
     expect(text()).toContain('Caducada'); expect(text()).toContain('Aceptada');
     expect([...document.querySelectorAll('button')].filter(item => item.textContent?.startsWith('Revocar'))).toHaveLength(1);
+    expect([...document.querySelectorAll('button')].filter(item => item.textContent?.startsWith('Reenviar'))).toHaveLength(1);
+    expect([...document.querySelectorAll('button')].filter(item => item.textContent?.startsWith('Reinvitar'))).toHaveLength(1);
     button('Siguiente página').click(); await vi.waitFor(() => expect(text()).toContain('No hay invitaciones en esta página'));
     expect(value.invitations.list).toHaveBeenLastCalledWith('g', 'next@example.test'); expect(text()).not.toContain(pending.email);
+  });
+  it('resends pending invitations and reinvites expired ones through the existing send flow', async () => {
+    const value = clients();
+    const expired = { ...pending, email: 'expired@example.test', status: 'expired' as const };
+    value.invitations.list.mockResolvedValue({ items: [pending, expired,
+      { ...pending, email: 'accepted@example.test', status: 'accepted' }], nextCursor: null });
+    await mount(value); await vi.waitFor(() => expect(text()).toContain(expired.email));
+
+    button('Reenviar').click();
+    await vi.waitFor(() => expect(text()).toContain('para reenviar la invitación'));
+    expect(value.invitations.send).toHaveBeenCalledExactlyOnceWith('g', pending.email);
+    expect(text()).toContain(expired.email);
+
+    button('Reinvitar').click();
+    await vi.waitFor(() => expect(text()).toContain('para reinvitar'));
+    expect(value.invitations.send).toHaveBeenNthCalledWith(2, 'g', expired.email);
+    expect([...document.querySelectorAll('button')].some(item => item.textContent?.includes('accepted@example.test'))).toBe(false);
+  });
+  it('keeps an invitation visible and reports errors when resend is rejected', async () => {
+    const value = clients(); value.invitations.send.mockRejectedValue(new ApiError(429));
+    await mount(value); await vi.waitFor(() => expect(text()).toContain(pending.email));
+    button('Reenviar').click();
+    await vi.waitFor(() => expect(text()).toContain('quince minutos'));
+    await vi.waitFor(() => expect(text()).toContain(pending.email));
+    expect(value.invitations.send).toHaveBeenCalledExactlyOnceWith('g', pending.email);
   });
   it('validates email, blocks duplicate sends and describes provider acceptance without claiming inbox delivery', async () => {
     const value = clients(); const send = deferred<void>(); value.invitations.send.mockReturnValue(send.promise);
