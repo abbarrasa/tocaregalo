@@ -29,7 +29,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
   const keys = { DRAW_KEY_ID: 'synthetic', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
   const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: 'scheduled-test', modules: true,
     script: await readFile(join(output, 'worker.js'), 'utf8'), compatibilityDate: '2026-11-19', d1Databases: ['DB'],
-    bindings: { APP_ORIGIN: 'https://app.example.test', ...keys,
+    bindings: { APP_ORIGIN: 'https://app.example.test', APP_PUBLIC_URL: 'https://app.example.test/app/', ...keys,
       RESEND_API_KEY: 'synthetic-only', RESEND_FROM_EMAIL: 'sender@example.test', APP_ENV: 'development', RESEND_TEST_MODE: 'false' },
     outboundService: async request => {
       assert.equal(new URL(request.url).hostname, 'api.resend.com');

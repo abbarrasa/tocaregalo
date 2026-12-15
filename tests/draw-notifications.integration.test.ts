@@ -24,7 +24,7 @@ import { notificationLeaseMs } from '../src/domain/draw-notifications.ts';
 import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { applyMigration } from './helpers/migrations.ts';
 
-test('durable closure notifications enqueue atomically and recover fenced leases in D1/workerd', async t => {
+test('durable draw-result notifications enqueue atomically and recover fenced leases in D1/workerd', async t => {
   const output = await mkdtemp(join(tmpdir(), 'tocaregalo-notifications-')); t.after(() => rm(output, { recursive: true, force: true }));
   execFileSync(process.execPath, ['node_modules/wrangler/bin/wrangler.js', 'deploy', '--dry-run', '--outdir', output], {
     env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, stdio: 'pipe',
@@ -33,13 +33,13 @@ test('durable closure notifications enqueue atomically and recover fenced leases
   const keys = { DRAW_KEY_ID: 'synthetic', DRAW_CIPHER_KEY_HEX: '01'.repeat(32), DRAW_INDEX_KEY_HEX: '02'.repeat(32) };
   const mf = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: 'notification-test', modules: true,
     script: await readFile(join(output, 'worker.js'), 'utf8'), compatibilityDate: '2026-11-19', d1Databases: ['DB'],
-    bindings: { APP_ORIGIN: origin, ...keys, RESEND_API_KEY: 'synthetic-only', RESEND_FROM_EMAIL: 'sender@example.test', APP_ENV: 'development', RESEND_TEST_MODE: 'false' },
+    bindings: { APP_ORIGIN: origin, APP_PUBLIC_URL: 'https://tocaregalo.es/app/', ...keys, RESEND_API_KEY: 'synthetic-only', RESEND_FROM_EMAIL: 'sender@example.test', APP_ENV: 'development', RESEND_TEST_MODE: 'false' },
     outboundService: async request => {
       assert.equal(request.url, 'https://api.resend.com/emails');
-      const payload = authObject(await request.json()); assert.equal(payload.subject, 'El sorteo ya no está disponible · TocaRegalo');
+      const payload = authObject(await request.json()); assert.equal(payload.subject, 'Ya puedes ver a quién te toca regalar · TocaRegalo');
       const text = payload.text;
-      assert.ok(typeof text === 'string'); assert.match(text, /Inicia sesión/);
-      assert.ok(typeof payload.html === 'string');
+      assert.ok(typeof text === 'string'); assert.match(text, /https:\/\/tocaregalo\.es\/app\/#events\//);
+      assert.ok(typeof payload.html === 'string' && payload.html.includes('Ver a quién me toca'));
       assert.deepEqual(Object.keys(payload).sort(), ['from', 'html', 'subject', 'text', 'to']);
       outbound++; return new Response(null, { status: 202 });
     },
@@ -68,14 +68,40 @@ test('durable closure notifications enqueue atomically and recover fenced leases
   await create('historical'); await close('historical');
   await create('existing-open'); assert.equal((await lifecycle.execute('owner', 'existing-open')).kind, 'ok');
   await applyMigration(db, '0012_draw_notifications.sql');
+  await applyMigration(db, '0016_draw_result_notifications.sql');
 
-  await t.test('upgrade sends no historical mail; only new closure queues one private notice per participant', async () => {
+  await t.test('upgrade sends no historical mail; new draw publication queues one private notice per participant', async () => {
     assert.equal((await count('historical'))?.n, 0); assert.equal((await count('existing-open'))?.n, 0);
-    await close('existing-open'); assert.equal((await count('existing-open'))?.n, 3);
-    assert.equal((await lifecycle.execute('owner', 'existing-open', true)).kind, 'closed'); assert.equal((await count('existing-open'))?.n, 3);
+    assert.equal((await lifecycle.execute('owner', 'existing-open', true)).kind, 'ok'); assert.equal((await count('existing-open'))?.n, 0);
+    await create('new-open-draw');
+    assert.equal((await lifecycle.execute('owner', 'new-open-draw')).kind, 'ok');
+    assert.equal((await count('new-open-draw'))?.n, 3);
+    assert.equal((await row('new-open-draw'))?.status, 'pending');
     const columns = (await db.prepare('PRAGMA table_info(draw_notifications)').all<{ name: string }>()).results.map(c => c.name);
     for (const forbidden of ['email', 'recipient_id', 'recipient_name', 'password_hash']) assert.equal(columns.includes(forbidden), false);
+    const before = delivered.length; await deliver();
+    assert.equal(delivered.length - before, 3);
+    assert.equal((await row('new-open-draw'))?.status, 'accepted');
+    assert.equal((await lifecycle.execute('owner', 'new-open-draw', true)).kind, 'ok');
+    assert.equal((await count('new-open-draw'))?.n, 3);
     await deliver();
+  });
+
+  await t.test('publishing a replacement draw requeues the current members without duplicating event rows', async () => {
+    await create('redraw-notice');
+    await lifecycle.execute('owner', 'redraw-notice');
+    assert.equal((await count('redraw-notice'))?.n, 3);
+    await deliver();
+    await accounts.create({ id: 'extra', email: 'extra@example.test', displayName: 'extra', createdAtMs: now });
+    await groups.addMember('redraw-notice', 'owner', 'extra', now);
+    // The added member invalidates the current draw. The owner's next draw publishes a new version.
+    assert.equal((await lifecycle.execute('owner', 'redraw-notice')).kind, 'ok');
+    assert.equal((await count('redraw-notice'))?.n, 4);
+    assert.equal((await row('redraw-notice'))?.status, 'pending');
+    assert.equal((await row('redraw-notice', 'extra'))?.status, 'pending');
+    await deliver();
+    assert.equal((await row('redraw-notice'))?.status, 'accepted');
+    assert.equal((await row('redraw-notice', 'extra'))?.status, 'accepted');
   });
 
   await t.test('enqueue failure rolls back closure, draw and every notification; successful close does not send synchronously', async () => {
@@ -116,7 +142,7 @@ test('durable closure notifications enqueue atomically and recover fenced leases
     await store.accept(late, now); assert.equal((await row('lease', 'a'))?.status, 'accepted'); await deliver();
   });
 
-  await t.test('removal cancels pending and leased notices, and rejoining does not reactivate a closed-event notice', async () => {
+  await t.test('removal cancels pending and leased notices, and rejoining does not reactivate an old-draw notice', async () => {
     await create('removed'); await close('removed');
     const leased = await store.claim({ eventId: 'removed', accountId: 'b' }, 'in-flight', now, now + notificationLeaseMs); assert.ok(leased);
     await groups.removeMember('removed', 'owner', 'a'); await groups.removeMember('removed', 'owner', 'b');

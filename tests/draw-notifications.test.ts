@@ -6,17 +6,19 @@ import { authObject } from '../src/adapters/http/validation/json-object.ts';
 import { ResendTransport } from '../src/adapters/infrastructure/mail/resend-transport.ts';
 import type { IdGenerator } from '../src/application/ports/outgoing/id-generator.ts';
 
-test('closed-event email uses the unavailable title and keeps assignment details private', async () => {
+test('draw-ready email contains an absolute event link and keeps assignment details private', async () => {
   const sender = new DrawNotificationEmailSender(new ResendTransport({ apiKey: 'synthetic-key', fromEmail: 'sender@example.test' }, async (url, options) => {
     assert.equal(url, 'https://api.resend.com/emails'); assert.equal(options?.redirect, 'manual');
     const body = authObject(JSON.parse(String(options?.body)));
     assert.deepEqual(body.to, ['participant@example.test']);
-    assert.equal(body.subject, 'El sorteo ya no está disponible · TocaRegalo');
+    assert.equal(body.subject, 'Ya puedes ver a quién te toca regalar · TocaRegalo');
     assert.ok(typeof body.text === 'string'); const text = body.text;
-    assert.ok(typeof text === 'string'); assert.match(text, /evento-1/); assert.match(text, /Inicia sesión/);
-    assert.ok(typeof body.html === 'string' && body.html.includes('El sorteo ya no está disponible'));
+    assert.ok(typeof text === 'string'); assert.match(text, /El sorteo está listo/);
+    assert.match(text, /Ver a quién me toca: https:\/\/localhost:5173\/app\/#events\/evento-1/);
+    assert.ok(typeof body.html === 'string' && body.html.includes('¡El sorteo está listo!'));
+    assert.ok(body.html.includes('href="https://localhost:5173/app/#events/evento-1"'));
     return new Response(null, { status: 202 });
-  }));
+  }), 'https://localhost:5173/app');
   await sender.send({ eventId: 'evento-1', email: 'participant@example.test' });
 });
 

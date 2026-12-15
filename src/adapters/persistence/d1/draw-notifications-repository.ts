@@ -16,19 +16,23 @@ export class DrawNotificationsRepository implements DrawNotificationStore {
     return this.db.prepare(`UPDATE draw_notifications SET status = 'sending', lease_token = ?, available_at_ms = ?
       WHERE event_id = ? AND account_id = ? AND status IN ('pending', 'sending')
       AND available_at_ms <= ? AND failed_attempts < 6
-      AND EXISTS (SELECT 1 FROM events e JOIN group_members m ON m.group_id = e.group_id
+      AND EXISTS (SELECT 1 FROM events e JOIN groups g ON g.id = e.group_id
+        JOIN group_members m ON m.group_id = e.group_id
         WHERE e.id = draw_notifications.event_id AND m.account_id = draw_notifications.account_id
-        AND e.closed_at_ms IS NOT NULL AND e.current_draw_id = draw_notifications.draw_id)
+        AND e.current_draw_id = draw_notifications.draw_id
+        AND (e.closed_at_ms IS NOT NULL OR e.draw_membership_revision = g.membership_revision))
       RETURNING event_id AS eventId, account_id AS accountId, lease_token AS token, failed_attempts AS failedAttempts`)
       .bind(token, expiresAtMs, id.eventId, id.accountId, nowMs).first<NotificationLease>();
   }
 
   async message(lease: NotificationLease, nowMs: number): Promise<DrawNotificationMessage | null> {
     return this.db.prepare(`SELECT n.event_id AS eventId, a.email FROM draw_notifications n
-      JOIN events e ON e.id = n.event_id JOIN group_members m ON m.group_id = e.group_id AND m.account_id = n.account_id
+      JOIN events e ON e.id = n.event_id JOIN groups g ON g.id = e.group_id
+      JOIN group_members m ON m.group_id = e.group_id AND m.account_id = n.account_id
       JOIN accounts a ON a.id = n.account_id
       WHERE n.event_id = ? AND n.account_id = ? AND n.status = 'sending' AND n.lease_token = ?
-      AND n.available_at_ms > ? AND e.closed_at_ms IS NOT NULL AND e.current_draw_id = n.draw_id`)
+      AND n.available_at_ms > ? AND e.current_draw_id = n.draw_id
+      AND (e.closed_at_ms IS NOT NULL OR e.draw_membership_revision = g.membership_revision)`)
       .bind(lease.eventId, lease.accountId, lease.token, nowMs).first<DrawNotificationMessage>();
   }
 

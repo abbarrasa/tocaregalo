@@ -4,19 +4,29 @@ import { renderTransactionalEmail } from './email-templates.ts';
 
 export class DrawNotificationEmailSender implements DrawNotificationSender {
   private readonly delivery: MailDelivery;
-  constructor(delivery: MailDelivery) { this.delivery = delivery; }
+  private readonly appPublicUrl: string;
+  constructor(delivery: MailDelivery, appPublicUrl: string) {
+    this.delivery = delivery;
+    const base = new URL(appPublicUrl);
+    if (!['http:', 'https:'].includes(base.protocol) || base.search || base.hash) {
+      throw new TypeError('Invalid public application URL');
+    }
+    if (!base.pathname.endsWith('/')) base.pathname += '/';
+    this.appPublicUrl = base.toString();
+  }
 
   async send(message: DrawNotificationMessage): Promise<void> {
+    const eventUrl = new URL('#events/' + encodeURIComponent(message.eventId), this.appPublicUrl).toString();
     await this.delivery.send(renderTransactionalEmail({
       to: message.email,
-      subject: 'El sorteo ya no está disponible · TocaRegalo',
-      title: 'El sorteo ya no está disponible',
+      subject: 'Ya puedes ver a quién te toca regalar · TocaRegalo',
+      title: '¡El sorteo está listo!',
       paragraphs: [
-        'El evento en el que participabas se ha cerrado.',
-        'Inicia sesión en TocaRegalo para consultar el estado de tus eventos. Este correo no contiene la identidad de ningún destinatario ni permite acceder a asignaciones.',
-        `Referencia del evento: ${message.eventId}`,
+        'Ya se ha realizado el sorteo de tu evento en TocaRegalo.',
+        'Entra para descubrir a quién te toca sorprender. Tu asignación solo se mostrará dentro de tu cuenta.',
       ],
-      footerNote: 'Este aviso es informativo y no requiere ninguna acción por correo.',
+      action: { label: 'Ver a quién me toca', url: eventUrl },
+      footerNote: 'Si no esperabas este aviso, puedes ignorar este correo.',
     }));
   }
 }
