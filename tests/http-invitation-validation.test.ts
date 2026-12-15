@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuthInputError } from '../src/domain/authentication.ts';
-import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput, memberInvitationInput } from '../src/adapters/http/validation/invitations.ts';
+import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput, memberDestinationIdsInput, memberInvitationInput } from '../src/adapters/http/validation/invitations.ts';
 
 test('invitation email parser checks the JSON field and delegates normalization to the domain', () => {
   assert.equal(invitationEmailInput({ email: ' Alice@EXAMPLE.TEST ' }), 'alice@example.test');
@@ -28,6 +28,15 @@ test('member invitation parser accepts only bounded non-empty group and account 
     { sourceGroupId: 'source', memberAccountId: 'member', destinationGroupId: 'x'.repeat(257) }]) {
     assert.throws(() => memberInvitationInput(value), AuthInputError);
   }
+});
+
+test('member destination parser accepts unique bounded member IDs only', () => {
+  assert.deepEqual(memberDestinationIdsInput(new URLSearchParams('memberId=first&memberId=second')), ['first', 'second']);
+  for (const value of ['', 'memberId=', 'memberId=a&memberId=a', 'memberId=a&other=x', 'memberId=' + 'x'.repeat(257)]) {
+    assert.throws(() => memberDestinationIdsInput(new URLSearchParams(value)), AuthInputError);
+  }
+  const maximum = new URLSearchParams(); for (let index = 0; index < 51; index++) maximum.append('memberId', 'member-' + index);
+  assert.throws(() => memberDestinationIdsInput(maximum), AuthInputError);
 });
 
 test('invitation page parser preserves defaults, maximum size and normalized email cursors', () => {

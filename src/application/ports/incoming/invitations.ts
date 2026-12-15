@@ -1,4 +1,5 @@
 import type { PageInput } from '../../../domain/pagination.ts';
+import type { MemberInvitationDestinations } from '../../models/invitation-destinations.ts';
 
 export interface InvitationActions {
   request(actorAccountId: string, groupId: string, email: string): Promise<'sent' | 'not-found' | 'limited'>;
@@ -15,6 +16,8 @@ export type InvitationSummary = Readonly<{
 }>;
 
 export interface InvitationManagementActions {
+  listMemberDestinations(actorAccountId: string, sourceGroupId: string, memberAccountIds: readonly string[]):
+    Promise<readonly MemberInvitationDestinations[] | null>;
   list(actorAccountId: string, groupId: string, page: PageInput): Promise<Readonly<{
     invitations: readonly InvitationSummary[];
     nextCursor: string | null;

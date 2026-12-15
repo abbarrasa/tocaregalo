@@ -33,6 +33,14 @@ export function memberInvitationInput(value: unknown): MemberInvitationInput {
   return { sourceGroupId, memberAccountId, destinationGroupId };
 }
 
+export function memberDestinationIdsInput(params: URLSearchParams): string[] {
+  const memberAccountIds = params.getAll('memberId');
+  if ([...params.keys()].some(key => key !== 'memberId') || memberAccountIds.length < 1 || memberAccountIds.length > 50
+    || memberAccountIds.some(id => !id.trim() || id.length > 256)
+    || new Set(memberAccountIds).size !== memberAccountIds.length) throw new AuthInputError();
+  return memberAccountIds;
+}
+
 export function invitationPageInput(limit: string | null, cursor: string | null): PageInput {
   try {
     const page = pageInput(limit, cursor);

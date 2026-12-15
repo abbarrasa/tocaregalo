@@ -1,4 +1,5 @@
 import type { InvitationRecord } from '../../../domain/invitations.ts';
+import type { MemberInvitationDestinations } from '../../models/invitation-destinations.ts';
 
 export interface InvitationStore {
   isOwner(groupId: string, actorAccountId: string): Promise<boolean>;
@@ -14,6 +15,8 @@ export interface InvitationStore {
 }
 
 export interface InvitationManagementStore {
+  listMemberDestinations(sourceGroupId: string, actorAccountId: string, memberAccountIds: readonly string[]):
+    Promise<readonly MemberInvitationDestinations[] | null>;
   listForOwner(groupId: string, actorAccountId: string, limit: number,
     afterEmail: string | null): Promise<InvitationRecord[] | null>;
   revokeForOwner(groupId: string, actorAccountId: string, email: string, nowMs: number): Promise<boolean>;

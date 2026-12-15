@@ -67,6 +67,9 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   await groups.create('owner', { id: 'member-source', name: 'Shared source', createdAtMs: 0 });
   await groups.addMember('member-source', 'owner', 'recipient', 0);
   await groups.create('owner', { id: 'member-destination', name: 'Shared destination', createdAtMs: 0 });
+  await groups.create('owner', { id: 'member-destination-two', name: 'Already joined', createdAtMs: 0 });
+  await groups.addMember('member-destination-two', 'owner', 'recipient', 0);
+  await groups.create('owner', { id: 'member-destination-eligible', name: 'Eligible destination', createdAtMs: 0 });
   await eventStore.createEvent('owner', { id: 'existing-event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
   const before = await db.prepare('SELECT * FROM group_members ORDER BY group_id, account_id').all();
   await applyMigration(db, '0009_group_invitations.sql');
@@ -77,6 +80,12 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   const consume = (hash: string, actorAccountId: string, nowMs: number) =>
     repository.consume(hash, actorAccountId, nowMs, `consumption-${++consumptionSequence}`);
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
+  const memberDestinations = (source: string, ids: readonly string[], actor = 'owner') => {
+    const query = new URLSearchParams(); for (const id of ids) query.append('memberId', id);
+    return mf.dispatchFetch(origin + '/api/groups/' + encodeURIComponent(source) + '/invitation-destinations?' + query, {
+      headers: headers(actor),
+    });
+  };
   const post = (path: string, body: unknown, actor = 'owner', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + path, {
     method: 'POST', headers: { ...headers(actor), Origin: origin, 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body),
   });
@@ -132,6 +141,36 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     assert.equal(alreadyMember.status, 409);
     assert.deepEqual(await alreadyMember.json(), { error: 'This person already belongs to the destination group', code: 'already_member' });
     assert.equal(messages.length, mailCount);
+  });
+
+  await t.test('lists only owned destination groups the requested source members have not joined', async () => {
+    assert.deepEqual(await repository.listMemberDestinations('member-source', 'owner', ['recipient', 'owner']), [
+      { memberAccountId: 'recipient', destinations: [
+        { id: 'group', name: 'Friends' }, { id: 'member-destination-eligible', name: 'Eligible destination' },
+      ] },
+      { memberAccountId: 'owner', destinations: [] },
+    ]);
+    const available = await memberDestinations('member-source', ['recipient', 'owner']);
+    assert.equal(available.status, 200, await available.clone().text());
+    assert.deepEqual(await available.json(), { members: [
+      { memberAccountId: 'recipient', destinations: [
+        { id: 'group', name: 'Friends' }, { id: 'member-destination-eligible', name: 'Eligible destination' },
+      ] },
+      { memberAccountId: 'owner', destinations: [] },
+    ] });
+    assert.equal(JSON.stringify(await (await memberDestinations('member-source', ['recipient'])).clone().json()).includes('recipient@example.test'), false);
+    await groups.addMember('member-destination-eligible', 'owner', 'recipient', 0);
+    await groups.addMember('group', 'owner', 'recipient', 0);
+    assert.deepEqual(await (await memberDestinations('member-source', ['recipient'])).json(), {
+      members: [{ memberAccountId: 'recipient', destinations: [] }],
+    });
+    await groups.removeMember('group', 'owner', 'recipient');
+    assert.equal((await memberDestinations('member-source', ['outsider'])).status, 404);
+    assert.equal((await memberDestinations('missing', ['recipient'])).status, 404);
+    assert.equal((await memberDestinations('member-source', ['recipient'], 'outsider')).status, 404);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/member-source/invitation-destinations', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/member-source/invitation-destinations?memberId=recipient&memberId=recipient', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/member-source/invitation-destinations?memberId=recipient', { method: 'POST' })).status, 405);
   });
 
   await t.test('member invitations require source membership and destination ownership with session CSRF', async () => {

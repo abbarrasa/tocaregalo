@@ -166,6 +166,9 @@ y revocar las pendientes mediante confirmación explícita. El listado contiene 
 correo, fechas y estado: pendiente, caducada o aceptada. No es un historial de envíos.
 Las invitaciones caducan a los siete días; otro envío al mismo correo sustituye el
 código anterior. La revocación es idempotente y nunca retira miembros ya inscritos.
+En el listado de miembros, «Invitar» aparece solo si el usuario tiene algún grupo
+propio al que la persona todavía no pertenece; el selector muestra únicamente esos
+destinos disponibles.
 
 «Aceptar invitación» (`#invitations`) requiere sesión. Introducir el código del
 correo: la dirección almacenada en la cuenta debe coincidir con la invitada.
@@ -971,6 +974,13 @@ iniciando sesión antes si hace falta. En la interfaz, el propietario elige
 explícitamente el grupo destino incluso si solo tiene uno; después del envío se
 abre ese grupo y se muestra el resultado. No requiere migración ni una plantilla
 de correo nueva.
+
+Para mostrar solo destinos válidos, `GET /api/groups/<sourceGroupId>/invitation-destinations?memberId=<id>`
+acepta de 1 a 50 IDs de miembros de la página visible y devuelve, para cada uno,
+los grupos propiedad del actor a los que aún no pertenece. Actor y destinatarios
+deben pertenecer al grupo de origen; las combinaciones inaccesibles responden 404.
+La respuesta contiene IDs y nombres de grupos, nunca correos. El envío vuelve a
+comprobar la membresía, porque puede cambiar después de esta lectura.
 
 ### Administrar invitaciones
 
