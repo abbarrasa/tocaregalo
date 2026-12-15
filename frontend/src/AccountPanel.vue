@@ -62,7 +62,7 @@ async function saveProfile() {
       throw new Error('Invalid last name');
     }
     const normalizedPhone = normalizeInternationalPhone(profile.phone);
-    if (normalizedPhone && !phoneIsValid.value) {
+    if (normalizedPhone && normalizedPhone !== props.account.phone && !phoneIsValid.value) {
       profileFieldErrors.value.phone = 'Introduce un número de teléfono válido.';
       throw new Error('Invalid phone');
     }
