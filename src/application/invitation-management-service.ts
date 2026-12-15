@@ -6,13 +6,26 @@ import type { InvitationManagementStore } from './ports/outgoing/invitation-stor
 import type { Clock } from './ports/outgoing/clock.ts';
 import type { InvitationManagementActions } from './ports/incoming/invitations.ts';
 import type { MemberInvitationDestinations } from './models/invitation-destinations.ts';
+import type { InvitationLimiter } from './ports/outgoing/invitation-limiter.ts';
 
 export type { InvitationManagementStore } from './ports/outgoing/invitation-store.ts';
 
 export class InvitationManagementService implements InvitationManagementActions {
   private readonly store: InvitationManagementStore;
   private readonly clock: Clock;
-  constructor(store: InvitationManagementStore, clock: Clock) { this.store = store; this.clock = clock; }
+  private readonly limiter: InvitationLimiter;
+  constructor(store: InvitationManagementStore, clock: Clock, limiter: InvitationLimiter) {
+    this.store = store; this.clock = clock; this.limiter = limiter;
+  }
+
+  async searchAccounts(actorAccountId: string, groupId: string, prefix: string) {
+    const normalized = prefix.trim().toLowerCase();
+    if (!actorAccountId.trim() || !groupId.trim() || normalized.length < 3 || normalized.length > 254) return { kind: 'not-found' as const };
+    if (!await this.store.isOwner(groupId, actorAccountId)) return { kind: 'not-found' as const };
+    if (!await this.limiter.allowInvitationSearch(actorAccountId)) return { kind: 'limited' as const };
+    const emails = await this.store.searchAccountEmails(groupId, actorAccountId, normalized, 8);
+    return emails === null ? { kind: 'not-found' as const } : { kind: 'results' as const, emails };
+  }
 
   async listMemberDestinations(actorAccountId: string, sourceGroupId: string, memberAccountIds: readonly string[])
     : Promise<readonly MemberInvitationDestinations[] | null> {

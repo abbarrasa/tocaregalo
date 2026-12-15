@@ -19,6 +19,7 @@ function clients() {
     removeMember: vi.fn<GroupClient['removeMember']>().mockResolvedValue(undefined),
   };
   const invitations = {
+    searchEmails: vi.fn<InvitationClient['searchEmails']>().mockResolvedValue([]),
     list: vi.fn<InvitationClient['list']>().mockResolvedValue({ items: [pending], nextCursor: null }),
     destinationsForMembers: vi.fn<InvitationClient['destinationsForMembers']>().mockImplementation(async (_source, ids) => ids.map(memberAccountId => ({
       memberAccountId, destinations: memberAccountId === 'member' ? [{ id: 'g', name: 'Friends' }] : [],
@@ -194,6 +195,24 @@ describe('invitation screens', () => {
     expect(value.invitations.send).toHaveBeenCalledTimes(1); expect(value.invitations.send).toHaveBeenCalledWith('g', pending.email);
     send.resolve(); await vi.waitFor(() => expect(text()).toContain('no confirma la entrega en el buzón'));
     expect(value.invitations.list).toHaveBeenCalledTimes(2); expect(text()).toContain('sustituye el código anterior');
+  });
+  it('shows prefix suggestions, supports keyboard selection and still sends an unregistered email', async () => {
+    const value = clients(); value.invitations.searchEmails.mockResolvedValue(['anna@example.test', 'annabelle@example.test']);
+    await mount(value); await input('invitation-email', 'ann');
+    await vi.waitFor(() => expect(value.invitations.searchEmails).toHaveBeenCalledWith('g', 'ann'), { timeout: 1000 });
+    await vi.waitFor(() => expect(text()).toContain('anna@example.test'));
+    const field = document.querySelector('#invitation-email'); if (!(field instanceof HTMLInputElement)) throw new Error('Missing input');
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await nextTick();
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await nextTick();
+    expect(field.value).toBe('anna@example.test');
+    await input('invitation-email', 'newperson@example.test'); await submit('invitation-email');
+    await vi.waitFor(() => expect(value.invitations.send).toHaveBeenCalledWith('g', 'newperson@example.test'));
+  });
+  it('announces no matches and does not prevent free-form invitation', async () => {
+    const value = clients(); value.invitations.searchEmails.mockResolvedValue([]);
+    await mount(value); await input('invitation-email', 'someone@example.test');
+    await vi.waitFor(() => expect(text()).toContain('Sin coincidencias'), { timeout: 1000 });
+    await submit('invitation-email'); await vi.waitFor(() => expect(value.invitations.send).toHaveBeenCalledWith('g', 'someone@example.test'));
   });
   it('requires explicit revocation confirmation, restores focus on cancel and refreshes after DELETE', async () => {
     const value = clients(); await mount(value); await vi.waitFor(() => expect(text()).toContain(pending.email));

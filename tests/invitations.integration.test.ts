@@ -263,7 +263,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     let replacement = '';
     const service = new InvitationService(repository, { async send() {
       replacement = await issue('late@example.test'); throw new Error('synthetic provider failure');
-    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 },
+    } }, { async allowInvitation() { return true; }, async allowInvitationSearch() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 },
       { generate: () => `service-consumption-${++consumptionSequence}` });
     await assert.rejects(service.request('owner', 'group', 'late@example.test'), InvitationDeliveryError);
     assert.equal(await db.prepare('SELECT token_hash FROM group_invitations WHERE email = ?').bind('late@example.test').first('token_hash'), await hashInvitationToken(replacement));
@@ -293,6 +293,29 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     assert.equal(ownerResults.filter(Boolean).length, 30);
     const recipientResults = await Promise.all(Array.from({ length: 10 }, () => limiter.allowInvitation('other-owner', 'other-group', 'same@example.test')));
     assert.equal(recipientResults.filter(Boolean).length, 5);
+  });
+
+  await t.test('registered-account suggestions require group ownership and are capped and rate limited', async () => {
+    for (let index = 0; index < 10; index++) {
+      await accounts.create({ id: `suggestion-${index}`, email: `suggestion-${index}@example.test`, displayName: `Suggestion ${index}`, createdAtMs: 0 });
+    }
+    await accounts.create({ id: 'prefix-match', email: 'abba@example.test', displayName: 'Prefix', createdAtMs: 0 });
+    await accounts.create({ id: 'infix-match', email: 'myabba@example.test', displayName: 'Infix', createdAtMs: 0 });
+    const url = origin + '/api/groups/group/invitation-suggestions?prefix=REC';
+    const find = (actor = 'owner', extra: Record<string, string> = {}) => mf.dispatchFetch(url, { headers: { ...headers(actor), ...extra } });
+    const found = await find(); assert.equal(found.status, 200); assert.equal(found.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await found.json(), { emails: ['recipient@example.test'] });
+    assert.equal((await find('outsider')).status, 404);
+    assert.deepEqual(await (await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=zzz', { headers: headers('owner') })).json(), { emails: [] });
+    const capped = await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=suggestion', { headers: headers('owner') });
+    assert.deepEqual(authObject(await capped.json()).emails, Array.from({ length: 8 }, (_, index) => `suggestion-${index}@example.test`));
+    assert.deepEqual(await (await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=abba', { headers: headers('owner') })).json(), { emails: ['abba@example.test'] });
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=ab', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=abc&prefix=def', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=rec', { method: 'POST' })).status, 405);
+    for (let index = 0; index < 26; index++) assert.equal((await find()).status, 200);
+    const limited = await find(); assert.equal(limited.status, 429); assert.equal(limited.headers.get('Retry-After'), '900');
+    assert.equal((await invite('unregistered-before@example.test')).status, 202);
   });
 
   await t.test('owner lists paginate safely without leaking tokens and include pending, expired and accepted states', async () => {

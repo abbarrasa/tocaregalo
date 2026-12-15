@@ -6,7 +6,7 @@ import { applicationOrigin, hasTrustedOrigin } from './security/application-orig
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
-import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput, memberDestinationIdsInput, memberInvitationInput } from './validation/invitations.ts';
+import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput, invitationSearchPrefixInput, memberDestinationIdsInput, memberInvitationInput } from './validation/invitations.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
@@ -23,11 +23,12 @@ export async function handleInvitationRequest(request: Request, dependencies: In
   const path = url.pathname;
   const collection = /^\/api\/groups\/([^/]+)\/invitations$/.exec(path);
   const destinations = /^\/api\/groups\/([^/]+)\/invitation-destinations$/.exec(path);
+  const suggestions = /^\/api\/groups\/([^/]+)\/invitation-suggestions$/.exec(path);
   const memberInvitation = path === '/api/invitations/member';
   const acceptance = path === '/api/invitations/accept';
-  if (!collection && !destinations && !acceptance && !memberInvitation) return json({ error: 'Not found' }, 404);
-  const allowed = collection ? 'GET, POST, DELETE' : destinations ? 'GET' : 'POST';
-  const methodAllowed = destinations ? request.method === 'GET'
+  if (!collection && !destinations && !suggestions && !acceptance && !memberInvitation) return json({ error: 'Not found' }, 404);
+  const allowed = collection ? 'GET, POST, DELETE' : destinations || suggestions ? 'GET' : 'POST';
+  const methodAllowed = destinations || suggestions ? request.method === 'GET'
     : collection ? request.method === 'GET' || request.method === 'POST' || request.method === 'DELETE'
       : request.method === 'POST';
   if (!methodAllowed) {
@@ -52,6 +53,16 @@ export async function handleInvitationRequest(request: Request, dependencies: In
       const memberAccountIds = memberDestinationIdsInput(url.searchParams);
       const result = await dependencies.management.listMemberDestinations(session.accountId, sourceGroupId, memberAccountIds);
       return result === null ? json({ error: 'Not found' }, 404) : json({ members: result }, 200);
+    }
+    if (suggestions) {
+      let groupId: string;
+      try { groupId = decodePathSegment(suggestions[1]); }
+      catch (error) { if (error instanceof URIError) throw new AuthInputError(); throw error; }
+      const prefix = invitationSearchPrefixInput(url.searchParams);
+      const result = await dependencies.management.searchAccounts(session.accountId, groupId, prefix);
+      if (result.kind === 'not-found') return json({ error: 'Not found' }, 404);
+      if (result.kind === 'limited') return json({ error: 'Too many attempts' }, 429, { 'Retry-After': '900' });
+      return json({ emails: result.emails }, 200);
     }
     if (memberInvitation) {
       const input = memberInvitationInput(await readAuthBody(request));

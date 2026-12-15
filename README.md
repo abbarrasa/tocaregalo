@@ -904,8 +904,15 @@ estado de verificación, no cambia contraseñas ni inicia una nueva sesión.
 - `POST /api/groups/<groupId>/invitations`, JSON `{ "email": "persona@example.test" }`:
   requiere sesión del propietario, Origin HTTPS configurado y `X-CSRF-Token`.
   El correo se normaliza igual que en el registro. No se consulta si ya existe
-  una cuenta con esa dirección ni se expone esa información. Se envía el código
-  al correo solicitado y se toma el nombre del grupo desde D1. Los campos del
+  una cuenta durante el envío ni se expone esa información en su respuesta. El
+  formulario puede consultar sugerencias mediante `GET
+  /api/groups/<groupId>/invitation-suggestions?prefix=<texto>` a partir de tres
+  caracteres. Solo se devuelven hasta ocho correos que empiezan por el prefijo;
+  requiere sesión y propiedad del grupo, y limita las consultas a treinta por
+  propietario cada quince minutos. Esta búsqueda puede revelar si una dirección
+  está registrada. El campo sigue permitiendo invitar cualquier correo válido,
+  aunque no haya sugerencias. Se envía el código al correo solicitado y se toma
+  el nombre del grupo desde D1. Los campos del
   cuerpo de identidad, grupo o destinatario alternativo no permiten sobrescribir
   esos datos. Devuelve 202 cuando Resend acepta el envío, sin devolver el código;
   esto no garantiza entrega en el buzón.

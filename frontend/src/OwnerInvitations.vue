@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { ApiError, errorMessage } from './api.ts';
 import type { Invitation, InvitationClient } from './invitation-client.ts';
 import { usePage } from './use-page.ts';
@@ -8,13 +8,49 @@ const props = defineProps<{ groupId: string; client: InvitationClient }>();
 const emit = defineEmits<{ expired: []; unavailable: []; busy: [value: boolean] }>();
 const { data, loading, error, cursor, fetchPage, clear, invalidate } = usePage(after => props.client.list(props.groupId, after), () => emit('expired'), () => emit('unavailable'));
 const email = ref(''); const busy = ref(false); const formError = ref(''); const notice = ref('');
+const suggestions = ref<readonly string[]>([]); const searchLoading = ref(false); const searchMessage = ref('');
+const suggestionsOpen = ref(false); const activeSuggestion = ref(-1);
+let searchTimer: ReturnType<typeof setTimeout> | null = null; let searchSequence = 0;
+let chosenSuggestion: string | null = null;
+const activeSuggestionId = computed(() => activeSuggestion.value >= 0 ? `invitation-suggestion-${activeSuggestion.value}` : undefined);
 const selected = ref<string | null>(null); const errorElement = ref<HTMLElement>();
 const confirmationElement = ref<HTMLElement>();
 let revokeTrigger: HTMLElement | null = null;
 let active = true;
-onBeforeUnmount(() => { active = false; selected.value = null; email.value = ''; });
+onBeforeUnmount(() => { active = false; selected.value = null; email.value = ''; searchSequence++; if (searchTimer) clearTimeout(searchTimer); });
 onMounted(() => { void fetchPage(); });
 const labels = { pending: 'Pendiente', expired: 'Caducada', accepted: 'Aceptada' };
+watch([email, () => props.groupId] as const, ([value, groupId]) => {
+  if (searchTimer) clearTimeout(searchTimer);
+  const prefix = value.trim().toLowerCase(); const sequence = ++searchSequence;
+  if (chosenSuggestion === value) { chosenSuggestion = null; searchLoading.value = false; suggestionsOpen.value = false; return; }
+  suggestions.value = []; activeSuggestion.value = -1; searchMessage.value = '';
+  if (prefix.length < 3) { searchLoading.value = false; suggestionsOpen.value = false; return; }
+  suggestionsOpen.value = true; searchLoading.value = true;
+  searchTimer = setTimeout(() => {
+    void props.client.searchEmails(groupId, prefix).then(results => {
+      if (!active || sequence !== searchSequence) return;
+      suggestions.value = results; searchLoading.value = false;
+      searchMessage.value = results.length ? '' : 'Sin coincidencias';
+    }).catch(() => {
+      if (!active || sequence !== searchSequence) return;
+      searchLoading.value = false; searchMessage.value = 'No se pudieron cargar sugerencias. Puedes enviar el correo igualmente.';
+    });
+  }, 250);
+});
+function chooseSuggestion(address: string) {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchSequence++; chosenSuggestion = address; email.value = address; suggestions.value = []; suggestionsOpen.value = false;
+  searchLoading.value = false; searchMessage.value = ''; activeSuggestion.value = -1;
+}
+function handleSuggestionKey(event: KeyboardEvent) {
+  if (event.key === 'Escape' && suggestionsOpen.value) { suggestionsOpen.value = false; activeSuggestion.value = -1; event.preventDefault(); return; }
+  if (!suggestionsOpen.value || !suggestions.value.length) return;
+  if (event.key === 'ArrowDown') { activeSuggestion.value = (activeSuggestion.value + 1) % suggestions.value.length; event.preventDefault(); }
+  else if (event.key === 'ArrowUp') { activeSuggestion.value = activeSuggestion.value <= 0 ? suggestions.value.length - 1 : activeSuggestion.value - 1; event.preventDefault(); }
+  else if (event.key === 'Enter' && activeSuggestion.value >= 0) { chooseSuggestion(suggestions.value[activeSuggestion.value]); event.preventDefault(); }
+}
+function closeSuggestionsSoon() { setTimeout(() => { suggestionsOpen.value = false; activeSuggestion.value = -1; }, 120); }
 async function askRevoke(address: string, event: Event) {
   revokeTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
   selected.value = address; await nextTick(); confirmationElement.value?.focus();
@@ -68,7 +104,13 @@ async function revoke() {
       <p class="form-text">Caducan a los siete días. Enviar otra al mismo correo sustituye el código anterior. Límite: cinco por grupo y correo y treinta por propietario cada quince minutos.</p>
       <form class="invitation-send-form" @submit.prevent="send"><fieldset :disabled="busy">
         <label for="invitation-email" class="form-label">Correo de la persona invitada</label>
-        <input id="invitation-email" v-model="email" name="email" class="form-control" type="email" required maxlength="254" autocomplete="off">
+        <div class="invitation-email-autocomplete">
+          <input id="invitation-email" v-model="email" name="email" class="form-control" type="email" required maxlength="254" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-controls="suggestionsOpen ? 'invitation-email-suggestions' : undefined" :aria-expanded="suggestionsOpen" :aria-activedescendant="activeSuggestionId" @keydown="handleSuggestionKey" @blur="closeSuggestionsSoon">
+          <div v-if="suggestionsOpen && (searchLoading || searchMessage)" id="invitation-email-suggestions" class="invitation-suggestions invitation-suggestion-state" role="status" aria-live="polite">{{ searchLoading ? 'Buscando…' : searchMessage }}</div>
+          <ul v-else-if="suggestionsOpen && suggestions.length" id="invitation-email-suggestions" class="invitation-suggestions list-unstyled" role="listbox" aria-label="Cuentas registradas">
+            <li v-for="(address, index) in suggestions" :id="`invitation-suggestion-${index}`" :key="address" role="option" :aria-selected="activeSuggestion === index" :class="{ active: activeSuggestion === index }" @mousedown.prevent="chooseSuggestion(address)" @mouseenter="activeSuggestion = index">{{ address }}</li>
+          </ul>
+        </div>
         <button type="submit" class="btn btn-primary mt-3">{{ busy ? 'Procesando…' : 'Enviar invitación' }}</button>
       </fieldset></form>
       <p v-if="notice" class="alert alert-success mt-3" role="status">{{ notice }}</p>

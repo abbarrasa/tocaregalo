@@ -15,6 +15,8 @@ export interface InvitationStore {
 }
 
 export interface InvitationManagementStore {
+  isOwner(groupId: string, actorAccountId: string): Promise<boolean>;
+  searchAccountEmails(groupId: string, actorAccountId: string, prefix: string, limit: number): Promise<readonly string[] | null>;
   listMemberDestinations(sourceGroupId: string, actorAccountId: string, memberAccountIds: readonly string[]):
     Promise<readonly MemberInvitationDestinations[] | null>;
   listForOwner(groupId: string, actorAccountId: string, limit: number,

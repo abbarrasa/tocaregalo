@@ -119,6 +119,19 @@ export class InvitationsRepository implements InvitationStore, InvitationManagem
     return memberAccountIds.map(memberAccountId => ({ memberAccountId, destinations: destinations.get(memberAccountId) ?? [] }));
   }
 
+  async searchAccountEmails(groupId: string, actorAccountId: string, prefix: string, limit: number): Promise<readonly string[] | null> {
+    if (!Number.isSafeInteger(limit) || limit !== 8) throw new RangeError('Invalid invitation suggestion limit.');
+    const upperBound = emailPrefixUpperBound(prefix);
+    const range = upperBound === null ? 'a.email >= ?' : 'a.email >= ? AND a.email < ?';
+    const result = await this.db.prepare(`SELECT a.email FROM groups g
+      JOIN accounts a ON ${range}
+      WHERE g.id = ? AND g.owner_account_id = ? ORDER BY a.email LIMIT ?`)
+      .bind(...(upperBound === null ? [prefix, groupId, actorAccountId, limit] : [prefix, upperBound, groupId, actorAccountId, limit]))
+      .all<{ email: string }>();
+    const owner = await this.isOwner(groupId, actorAccountId);
+    return owner ? result.results.map(row => row.email) : null;
+  }
+
   async listForOwner(groupId: string, actorAccountId: string, limit: number, afterEmail: string | null): Promise<InvitationRecord[] | null> {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 51) throw new RangeError('Invalid invitation page size.');
     const after = afterEmail === null ? '' : 'AND i.email > ?';
@@ -164,4 +177,15 @@ export class InvitationsRepository implements InvitationStore, InvitationManagem
     ]);
     return result[0].results.length === 1;
   }
+}
+
+function emailPrefixUpperBound(prefix: string): string | null {
+  const points = [...prefix];
+  for (let index = points.length - 1; index >= 0; index--) {
+    const point = points[index].codePointAt(0);
+    if (point !== undefined && point < 0x10ffff) {
+      return points.slice(0, index).join('') + String.fromCodePoint(point + 1);
+    }
+  }
+  return null;
 }

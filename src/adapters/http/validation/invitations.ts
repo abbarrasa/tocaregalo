@@ -41,6 +41,13 @@ export function memberDestinationIdsInput(params: URLSearchParams): string[] {
   return memberAccountIds;
 }
 
+export function invitationSearchPrefixInput(params: URLSearchParams): string {
+  if ([...params.keys()].some(key => key !== 'prefix') || params.getAll('prefix').length !== 1) throw new AuthInputError();
+  const prefix = params.get('prefix');
+  if (prefix === null || prefix.trim().length < 3 || prefix.trim().length > 254) throw new AuthInputError();
+  return prefix.trim().toLowerCase();
+}
+
 export function invitationPageInput(limit: string | null, cursor: string | null): PageInput {
   try {
     const page = pageInput(limit, cursor);

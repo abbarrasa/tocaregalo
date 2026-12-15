@@ -16,6 +16,8 @@ export type InvitationSummary = Readonly<{
 }>;
 
 export interface InvitationManagementActions {
+  searchAccounts(actorAccountId: string, groupId: string, prefix: string): Promise<
+    { kind: 'results'; emails: readonly string[] } | { kind: 'not-found' } | { kind: 'limited' }>;
   listMemberDestinations(actorAccountId: string, sourceGroupId: string, memberAccountIds: readonly string[]):
     Promise<readonly MemberInvitationDestinations[] | null>;
   list(actorAccountId: string, groupId: string, page: PageInput): Promise<Readonly<{

@@ -7,6 +7,7 @@ export type Invitation = Readonly<{
 export type InvitationDestination = Readonly<{ id: string; name: string }>;
 export type MemberInvitationDestinations = Readonly<{ memberAccountId: string; destinations: readonly InvitationDestination[] }>;
 export interface InvitationClient {
+  searchEmails(groupId: string, prefix: string): Promise<readonly string[]>;
   list(groupId: string, cursor: string | null): Promise<Page<Invitation>>;
   destinationsForMembers(sourceGroupId: string, memberAccountIds: readonly string[]): Promise<readonly MemberInvitationDestinations[]>;
   send(groupId: string, email: string): Promise<void>;
@@ -38,6 +39,18 @@ export function invitationClientFor(http: HttpClient): InvitationClient {
     const response = await http.request(url, body, true, method); await response.body?.cancel();
   }
   return {
+    async searchEmails(id, prefix) {
+      const query = new URLSearchParams({ prefix });
+      const value = await readJson(await http.request('/api/groups/' + encodeURIComponent(id) + '/invitation-suggestions?' + query));
+      if (!isRecord(value) || !Array.isArray(value.emails) || value.emails.length > 8) throw new ApiError(502);
+      const emails: string[] = [];
+      for (const item of value.emails) {
+        if (typeof item !== 'string' || item.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(item)) throw new ApiError(502);
+        emails.push(item);
+      }
+      if (new Set(emails).size !== emails.length) throw new ApiError(502);
+      return emails;
+    },
     async list(id, cursor) { return parsePage(await readJson(await http.request(path(id) + pageQuery(cursor))), 'invitations', invitation, cursor); },
     async destinationsForMembers(sourceGroupId, memberAccountIds) {
       const query = new URLSearchParams(); for (const id of memberAccountIds) query.append('memberId', id);

@@ -19,6 +19,21 @@ describe('invitation HTTP contract', () => {
     expect(requests[1].options.method).toBe('GET');
     expect(new Headers(requests[1].options.headers).has('X-CSRF-Token')).toBe(false);
   });
+  it('searches registered invitation addresses by prefix without CSRF and validates the bounded response', async () => {
+    const requests: Array<{ path: string; options: RequestInit }> = [];
+    let response: unknown = { emails: ['abba@example.test'] };
+    const clients = createClients(async (path, options = {}) => {
+      requests.push({ path: String(path), options }); return Response.json(response);
+    });
+    expect(await clients.invitations.searchEmails('group /?', 'AbB')).toEqual(['abba@example.test']);
+    expect(requests[0].path).toBe('/api/groups/group%20%2F%3F/invitation-suggestions?prefix=AbB');
+    expect(requests[0].options.cache).toBe('no-store');
+    expect(new Headers(requests[0].options.headers).has('X-CSRF-Token')).toBe(false);
+    response = { emails: Array(9).fill('a@example.test') };
+    await expect(clients.invitations.searchEmails('g', 'abc')).rejects.toMatchObject({ status: 502 });
+    response = { emails: ['not-an-email'] };
+    await expect(clients.invitations.searchEmails('g', 'abc')).rejects.toMatchObject({ status: 502 });
+  });
   it('shares the authenticated CSRF proof and uses fixed POST/DELETE bodies without identity overrides', async () => {
     const requests: Array<{ path: string; options: RequestInit }> = [];
     const clients = createClients(async (path, options = {}) => {

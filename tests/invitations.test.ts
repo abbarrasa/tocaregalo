@@ -42,7 +42,7 @@ test('invitation use case authorizes before quotas and invalidates only the fail
     async consume() { return false; },
   };
   const service = new InvitationService(store, { async send() { throw new Error('provider details'); } }, {
-    async allowInvitation() { quotaCalls++; return allowed; },
+    async allowInvitation() { quotaCalls++; return allowed; }, async allowInvitationSearch() { return true; },
   }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 }, { generate: () => 'application-consumption-id' });
   assert.equal(await service.request('owner', 'group', 'Alice@example.test'), 'not-found');
   assert.equal(quotaCalls, 0);
@@ -75,6 +75,7 @@ test('member invitations authorize source and destination, apply quota and reuse
     mailCalls++; assert.equal(message.email, 'member@example.test'); assert.equal(message.groupName, 'Destination');
   } }, { async allowInvitation(actor, group, email) {
     quotaCalls++; assert.deepEqual([actor, group, email], ['owner', 'destination', 'member@example.test']); return true;
+  }, async allowInvitationSearch() { return true;
   } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 }, { generate: () => 'unused' });
   assert.equal(await service.inviteMember('owner', 'source', 'owner', 'destination'), 'not-found');
   assert.equal(await service.inviteMember('owner', 'source', 'member', 'destination'), 'sent');
@@ -123,6 +124,10 @@ test('invitation administration validates email cursors and derives states at th
 
 test('management service keeps inaccessible and empty results distinct and emits a bounded page', async () => {
   const store: InvitationManagementStore = {
+    async isOwner(group, actor) { return group === 'group' && actor === 'owner'; },
+    async searchAccountEmails(group, actor, prefix, limit) {
+      assert.deepEqual([group, actor, prefix, limit], ['group', 'owner', 'ann', 8]); return ['anna@example.test'];
+    },
     async listMemberDestinations(source, actor, memberIds) {
       if (source !== 'group' || actor !== 'owner') return null;
       return memberIds.map(memberAccountId => ({ memberAccountId,
@@ -143,7 +148,16 @@ test('management service keeps inaccessible and empty results distinct and emits
       return actor === 'owner';
     },
   };
-  const service = new InvitationManagementService(store, { now: () => 1000 });
+  let searchQuotaAllowed = true;
+  const service = new InvitationManagementService(store, { now: () => 1000 }, {
+    async allowInvitation() { return true; }, async allowInvitationSearch() { return searchQuotaAllowed; },
+  });
+  assert.deepEqual(await service.searchAccounts('owner', 'group', ' Ann '), { kind: 'results', emails: ['anna@example.test'] });
+  assert.deepEqual(await service.searchAccounts('other', 'group', 'ann'), { kind: 'not-found' });
+  searchQuotaAllowed = false;
+  assert.deepEqual(await service.searchAccounts('owner', 'group', 'ann'), { kind: 'limited' });
+  searchQuotaAllowed = true;
+  assert.deepEqual(await service.searchAccounts('owner', 'group', 'a'), { kind: 'not-found' });
   assert.equal(await service.listMemberDestinations('other', 'group', ['member']), null);
   assert.deepEqual(await service.listMemberDestinations('owner', 'group', ['member', 'joined-everywhere']), [
     { memberAccountId: 'member', destinations: [{ id: 'destination', name: 'Destination' }] },

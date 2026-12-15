@@ -25,6 +25,11 @@ export class AuthRateLimiter implements AuthenticationRateLimit {
     return this.consume('invitation:recipient:' + JSON.stringify([groupId, email]), 5, window);
   }
 
+  async allowInvitationSearch(ownerId: string): Promise<boolean> {
+    const window = Math.floor(this.clock.now() / authWindowMs) * authWindowMs;
+    return this.consume('invitation:search:owner:' + ownerId, 30, window);
+  }
+
   async allow(operation: 'register' | 'login' | 'verification-request' | 'verification-confirm' | 'recovery-request' | 'recovery-confirm', ip: string, identifier?: string): Promise<boolean> {
     const windowStartMs = Math.floor(this.clock.now() / authWindowMs) * authWindowMs;
     if (!await this.consume(operation + ':ip:' + ip, operation === 'register' ? 10 : 30, windowStartMs)) return false;

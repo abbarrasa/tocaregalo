@@ -26,6 +26,11 @@ body{margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.0
 .acceptance-screen { max-width: 760px; }
 .acceptance-screen h1 { font-size: clamp(2rem, 4vw, 3.3rem); }
 .invitation-send-form { max-width: 540px; }
+.invitation-email-autocomplete { position: relative; }
+.invitation-suggestions { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); box-shadow: 0 8px 24px rgb(34 20 30 / 16%); }
+.invitation-suggestions li { padding: 9px 12px; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.invitation-suggestions li[role="option"].active, .invitation-suggestions li[role="option"]:hover { background: var(--soft); }
+.invitation-suggestions .invitation-suggestion-state { color: var(--muted); cursor: default; }
 .invitation-list h3 { font-size: 1rem; }
 .owner-invitations h2 { font-size: 1.85rem; }
 .revocation-confirmation { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); overflow-wrap: anywhere; }
