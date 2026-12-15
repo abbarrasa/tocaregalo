@@ -1,5 +1,6 @@
 import type { InvitationStore, InvitationManagementStore } from '../../../application/ports/outgoing/invitation-store.ts';
 import type { InvitationRecord } from '../../../domain/invitations.ts';
+import type { MemberInvitationDestinations } from '../../../application/models/invitation-destinations.ts';
 import type { PersistenceDatabase } from './d1.ts';
 
 export class InvitationsRepository implements InvitationStore, InvitationManagementStore {
@@ -82,6 +83,40 @@ export class InvitationsRepository implements InvitationStore, InvitationManagem
   async invalidate(tokenHash: string): Promise<void> {
     // A late failed send cannot delete a newer invitation to the same recipient.
     await this.db.batch([this.db.prepare('DELETE FROM group_invitations WHERE token_hash = ?').bind(tokenHash)]);
+  }
+
+  async listMemberDestinations(sourceGroupId: string, actorAccountId: string, memberAccountIds: readonly string[])
+    : Promise<readonly MemberInvitationDestinations[] | null> {
+    if (memberAccountIds.length < 1 || memberAccountIds.length > 50) return null;
+    const requested = memberAccountIds.map(() => '(?)').join(', ');
+    const rows = await this.db.prepare(`WITH requested(member_account_id) AS (VALUES ${requested}),
+      authorized AS (
+        SELECT 1 FROM groups source
+        JOIN group_members actor ON actor.group_id = source.id AND actor.account_id = ?
+        WHERE source.id = ? AND NOT EXISTS (
+          SELECT 1 FROM requested r WHERE NOT EXISTS (
+            SELECT 1 FROM group_members target WHERE target.group_id = source.id AND target.account_id = r.member_account_id
+          )
+        )
+      )
+      SELECT r.member_account_id AS memberAccountId, destination.id, destination.name
+      FROM requested r
+      JOIN group_members source_member ON source_member.group_id = ? AND source_member.account_id = r.member_account_id
+      JOIN authorized ON 1 = 1
+      LEFT JOIN groups destination ON destination.owner_account_id = ? AND r.member_account_id <> ?
+        AND NOT EXISTS (SELECT 1 FROM group_members joined
+          WHERE joined.group_id = destination.id AND joined.account_id = r.member_account_id)
+      ORDER BY r.member_account_id, destination.id`)
+      .bind(...memberAccountIds, actorAccountId, sourceGroupId, sourceGroupId, actorAccountId, actorAccountId)
+      .all<{ memberAccountId: string; id: string | null; name: string | null }>();
+    const returnedMembers = new Set(rows.results.map(row => row.memberAccountId));
+    if (memberAccountIds.some(id => !returnedMembers.has(id))) return null;
+    const destinations = new Map<string, { id: string; name: string }[]>();
+    for (const id of memberAccountIds) destinations.set(id, []);
+    for (const row of rows.results) {
+      if (row.id !== null && row.name !== null) destinations.get(row.memberAccountId)?.push({ id: row.id, name: row.name });
+    }
+    return memberAccountIds.map(memberAccountId => ({ memberAccountId, destinations: destinations.get(memberAccountId) ?? [] }));
   }
 
   async listForOwner(groupId: string, actorAccountId: string, limit: number, afterEmail: string | null): Promise<InvitationRecord[] | null> {

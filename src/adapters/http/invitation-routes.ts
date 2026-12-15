@@ -6,7 +6,7 @@ import { applicationOrigin, hasTrustedOrigin } from './security/application-orig
 import { hasValidSessionCsrf } from './security/session-csrf.ts';
 import { AuthBodyError, readAuthBody } from './validation/auth-body.ts';
 import { readSessionCookie } from './session-cookie.ts';
-import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput, memberInvitationInput } from './validation/invitations.ts';
+import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput, memberDestinationIdsInput, memberInvitationInput } from './validation/invitations.ts';
 import { decodePathSegment } from './validation/path-segment.ts';
 import { hasDuplicatePaginationParameter } from './validation/query-parameters.ts';
 import { noStoreJson as json } from './presenters/json-response.ts';
@@ -22,11 +22,15 @@ export async function handleInvitationRequest(request: Request, dependencies: In
   const url = new URL(request.url);
   const path = url.pathname;
   const collection = /^\/api\/groups\/([^/]+)\/invitations$/.exec(path);
+  const destinations = /^\/api\/groups\/([^/]+)\/invitation-destinations$/.exec(path);
   const memberInvitation = path === '/api/invitations/member';
   const acceptance = path === '/api/invitations/accept';
-  if (!collection && !acceptance && !memberInvitation) return json({ error: 'Not found' }, 404);
-  const allowed = collection ? 'GET, POST, DELETE' : 'POST';
-  if (request.method !== 'POST' && !(collection && (request.method === 'GET' || request.method === 'DELETE'))) {
+  if (!collection && !destinations && !acceptance && !memberInvitation) return json({ error: 'Not found' }, 404);
+  const allowed = collection ? 'GET, POST, DELETE' : destinations ? 'GET' : 'POST';
+  const methodAllowed = destinations ? request.method === 'GET'
+    : collection ? request.method === 'GET' || request.method === 'POST' || request.method === 'DELETE'
+      : request.method === 'POST';
+  if (!methodAllowed) {
     return json({ error: 'Method not allowed' }, 405, { Allow: allowed });
   }
   const token = readSessionCookie(request.headers.get('Cookie'));
@@ -41,6 +45,14 @@ export async function handleInvitationRequest(request: Request, dependencies: In
     }
   }
   try {
+    if (destinations) {
+      let sourceGroupId: string;
+      try { sourceGroupId = decodePathSegment(destinations[1]); }
+      catch (error) { if (error instanceof URIError) throw new AuthInputError(); throw error; }
+      const memberAccountIds = memberDestinationIdsInput(url.searchParams);
+      const result = await dependencies.management.listMemberDestinations(session.accountId, sourceGroupId, memberAccountIds);
+      return result === null ? json({ error: 'Not found' }, 404) : json({ members: result }, 200);
+    }
     if (memberInvitation) {
       const input = memberInvitationInput(await readAuthBody(request));
       const result = await dependencies.invitations.inviteMember(session.accountId, input.sourceGroupId,

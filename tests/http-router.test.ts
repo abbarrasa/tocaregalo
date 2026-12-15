@@ -11,6 +11,7 @@ test('HTTP router preserves route precedence for overlapping event and group pat
     ['/api/groups/g1/members', 'members'],
     ['/api/groups/g1/members/m1', 'members'],
     ['/api/groups/g1/invitations', 'invitations'],
+    ['/api/groups/g1/invitation-destinations', 'invitations'],
     ['/api/groups/g1/events', 'events'],
     ['/api/groups/g1', 'groups'],
   ] as const;

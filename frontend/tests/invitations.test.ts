@@ -20,6 +20,9 @@ function clients() {
   };
   const invitations = {
     list: vi.fn<InvitationClient['list']>().mockResolvedValue({ items: [pending], nextCursor: null }),
+    destinationsForMembers: vi.fn<InvitationClient['destinationsForMembers']>().mockImplementation(async (_source, ids) => ids.map(memberAccountId => ({
+      memberAccountId, destinations: memberAccountId === 'member' ? [{ id: 'g', name: 'Friends' }] : [],
+    }))),
     send: vi.fn<InvitationClient['send']>().mockResolvedValue(undefined),
     inviteMember: vi.fn<InvitationClient['inviteMember']>().mockResolvedValue(undefined),
     revoke: vi.fn<InvitationClient['revoke']>().mockResolvedValue(undefined),
@@ -70,6 +73,9 @@ describe('invitation screens', () => {
       { accountId: 'self', displayName: 'Self', joinedAtMs: 1, isOwner: false },
       { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false },
     ], nextCursor: null });
+    value.invitations.destinationsForMembers.mockImplementation(async (_source, ids) => ids.map(memberAccountId => ({
+      memberAccountId, destinations: memberAccountId === 'member' ? [{ id: destination.id, name: destination.name }] : [],
+    })));
     history.replaceState(null, '', '/#groups/source'); await mount(value);
     await vi.waitFor(() => expect(text()).toContain('Ana'));
     expect(text()).not.toContain('Invitar a Self');
@@ -89,6 +95,7 @@ describe('invitation screens', () => {
   it('keeps the destination selector open when the member already belongs to that group', async () => {
     const value = clients(); const member = { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false };
     value.groups.members.mockResolvedValue({ items: [member], nextCursor: null });
+    value.invitations.destinationsForMembers.mockResolvedValue([{ memberAccountId: 'member', destinations: [{ id: 'g', name: 'Friends' }] }]);
     value.groups.list.mockResolvedValue({ items: [{ id: 'g', name: 'Friends', ownerAccountId: 'self', createdAtMs: 1 }], nextCursor: null });
     value.invitations.inviteMember.mockRejectedValue(new ApiError(409, 'already_member'));
     await mount(value); await vi.waitFor(() => expect(text()).toContain('Ana'));
@@ -101,6 +108,7 @@ describe('invitation screens', () => {
   it('keeps the destination selector open and displays delivery errors without retrying', async () => {
     const value = clients(); const member = { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false };
     value.groups.members.mockResolvedValue({ items: [member], nextCursor: null });
+    value.invitations.destinationsForMembers.mockResolvedValue([{ memberAccountId: 'member', destinations: [{ id: 'g', name: 'Friends' }] }]);
     value.groups.list.mockResolvedValue({ items: [{ id: 'g', name: 'Friends', ownerAccountId: 'self', createdAtMs: 1 }], nextCursor: null });
     value.invitations.inviteMember.mockRejectedValue(new ApiError(503));
     await mount(value); await vi.waitFor(() => expect(text()).toContain('Ana'));
@@ -109,6 +117,32 @@ describe('invitation screens', () => {
     await vi.waitFor(() => expect(text()).toContain('servicio no está disponible'));
     expect(location.hash).toBe('#groups/g'); expect(document.querySelector('#member-invitation-destination')).not.toBeNull();
     expect(value.invitations.inviteMember).toHaveBeenCalledExactlyOnceWith('g', 'member', 'g');
+  });
+  it('hides invite actions when a member already belongs to every owned group', async () => {
+    const value = clients(); const member = { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false };
+    value.groups.members.mockResolvedValue({ items: [member], nextCursor: null });
+    value.invitations.destinationsForMembers.mockResolvedValue([{ memberAccountId: 'member', destinations: [] }]);
+    await mount(value); await vi.waitFor(() => expect(text()).toContain('Ana'));
+    await vi.waitFor(() => expect(value.invitations.destinationsForMembers).toHaveBeenCalledWith('g', ['member']));
+    expect([...document.querySelectorAll('button')].some(item => item.textContent?.startsWith('Invitar'))).toBe(false);
+  });
+  it('refreshes the member page when eligibility says a member or source access changed', async () => {
+    const value = clients(); const member = { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false };
+    value.groups.members.mockResolvedValueOnce({ items: [member], nextCursor: null })
+      .mockResolvedValue({ items: [], nextCursor: null });
+    value.invitations.destinationsForMembers.mockRejectedValueOnce(new ApiError(404));
+    await mount(value); await vi.waitFor(() => expect(text()).toContain('No hay miembros en esta página.'));
+    expect(text()).not.toContain('Ana'); expect(value.groups.members).toHaveBeenCalledTimes(2);
+  });
+  it('ignores destination eligibility responses after leaving the group', async () => {
+    const value = clients(); const member = { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false };
+    const delayed = deferred<readonly { memberAccountId: string; destinations: readonly { id: string; name: string }[] }[]>();
+    value.groups.members.mockResolvedValue({ items: [member], nextCursor: null });
+    value.invitations.destinationsForMembers.mockReturnValueOnce(delayed.promise);
+    await mount(value); await vi.waitFor(() => expect(value.invitations.destinationsForMembers).toHaveBeenCalled());
+    await go('#account'); delayed.resolve([{ memberAccountId: 'member', destinations: [{ id: 'g', name: 'Friends' }] }]);
+    await nextTick(); await nextTick();
+    expect(text()).toContain(account.email); expect(text()).not.toContain('Invitar a Ana');
   });
   it('does not render or query invitation administration for a participant', async () => {
     const value = clients(); value.groups.find.mockResolvedValue({ id: 'g', name: 'Friends', ownerAccountId: 'other', createdAtMs: 1 });

@@ -4,6 +4,21 @@ import { createClients } from '../src/clients.ts';
 const account = { id: 'self', email: 'self@example.test', displayName: 'Self', lastName: null, phone: null, emailVerifiedAtMs: null };
 const invitation = { email: 'guest@example.test', createdAtMs: 1, expiresAtMs: 1000, status: 'pending' };
 describe('invitation HTTP contract', () => {
+  it('loads inviteable destinations for the visible member page without requesting or returning emails', async () => {
+    const requests: Array<{ path: string; options: RequestInit }> = [];
+    const clients = createClients(async (path, options = {}) => {
+      requests.push({ path: String(path), options });
+      if (path === '/api/me') return Response.json({ account, csrfToken: 'proof' });
+      return Response.json({ members: [{ memberAccountId: 'member/1', destinations: [{ id: 'group', name: 'Friends' }] }] });
+    });
+    await clients.auth.me();
+    expect(await clients.invitations.destinationsForMembers('source group', ['member/1'])).toEqual([
+      { memberAccountId: 'member/1', destinations: [{ id: 'group', name: 'Friends' }] },
+    ]);
+    expect(requests[1].path).toBe('/api/groups/source%20group/invitation-destinations?memberId=member%2F1');
+    expect(requests[1].options.method).toBe('GET');
+    expect(new Headers(requests[1].options.headers).has('X-CSRF-Token')).toBe(false);
+  });
   it('shares the authenticated CSRF proof and uses fixed POST/DELETE bodies without identity overrides', async () => {
     const requests: Array<{ path: string; options: RequestInit }> = [];
     const clients = createClients(async (path, options = {}) => {

@@ -123,6 +123,12 @@ test('invitation administration validates email cursors and derives states at th
 
 test('management service keeps inaccessible and empty results distinct and emits a bounded page', async () => {
   const store: InvitationManagementStore = {
+    async listMemberDestinations(source, actor, memberIds) {
+      if (source !== 'group' || actor !== 'owner') return null;
+      return memberIds.map(memberAccountId => ({ memberAccountId,
+        destinations: memberAccountId === 'joined-everywhere' ? [] : [{ id: 'destination', name: 'Destination' }],
+      }));
+    },
     async listForOwner(group, actor, limit, after) {
       if (actor !== 'owner') return null;
       if (group === 'empty') return [];
@@ -138,6 +144,12 @@ test('management service keeps inaccessible and empty results distinct and emits
     },
   };
   const service = new InvitationManagementService(store, { now: () => 1000 });
+  assert.equal(await service.listMemberDestinations('other', 'group', ['member']), null);
+  assert.deepEqual(await service.listMemberDestinations('owner', 'group', ['member', 'joined-everywhere']), [
+    { memberAccountId: 'member', destinations: [{ id: 'destination', name: 'Destination' }] },
+    { memberAccountId: 'joined-everywhere', destinations: [] },
+  ]);
+  assert.equal(await service.listMemberDestinations('owner', 'group', []), null);
   assert.equal(await service.list('other', 'group', { limit: 1, cursor: null }), null);
   assert.deepEqual(await service.list('owner', 'empty', { limit: 1, cursor: null }), { invitations: [], nextCursor: null });
   assert.deepEqual(await service.list('owner', 'group', { limit: 1, cursor: null }), {
