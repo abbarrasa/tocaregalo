@@ -34,6 +34,14 @@ body{margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.0
 .event-id { overflow-wrap: anywhere; }
 .site-footer nav{display:flex;flex-wrap:wrap;gap:14px}.site-footer nav a{color:var(--plum);text-decoration:underline;text-underline-offset:3px;font-weight:650}
 
+/* Keep the intl-tel-input control visually identical to the app's other fields. */
+.phone-input{display:block;width:100%;min-width:0}
+.phone-input .iti{display:block!important;width:100%!important;min-width:0!important}
+.phone-input input[type="tel"]{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:46px!important;padding-top:.65rem!important;padding-right:.75rem!important;padding-bottom:.65rem!important;color:var(--ink)!important;background-color:var(--paper)!important;border:1px solid #cdbcc5!important;border-radius:9px!important;font:inherit!important;box-sizing:border-box!important}
+.phone-input input[type="tel"]:focus{border-color:var(--plum)!important;outline:0!important;box-shadow:0 0 0 .2rem #55254524!important;background-color:var(--paper)!important}
+.phone-input input[type="tel"].is-invalid{border-color:var(--bs-form-invalid-border-color,#dc3545)!important}
+.phone-input input[type="tel"].is-invalid:focus{box-shadow:0 0 0 .2rem var(--bs-form-invalid-shadow,rgb(220 53 69 / 25%))!important}
+
 /* Keep the application shell aligned with the public landing page header/footer. */
 .masthead{min-height:84px;gap:24px}
 .brand{gap:9px;font-size:1.35rem;white-space:nowrap}

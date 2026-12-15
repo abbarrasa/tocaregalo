@@ -1,5 +1,6 @@
 export type HttpRoute =
   | 'health'
+  | 'public-config'
   | 'recipient'
   | 'event-lifecycle'
   | 'members'
@@ -17,6 +18,7 @@ export type HttpRoute =
 export function resolveHttpRoute(request: Request): HttpRoute {
   const { pathname } = new URL(request.url);
   if (request.method === 'GET' && pathname === '/health') return 'health';
+  if (pathname === '/api/public-config') return 'public-config';
   if (/^\/api\/events\/[^/]+\/recipient$/.test(pathname)) return 'recipient';
   if (/^\/api\/events\/[^/]+\/(draw|close)$/.test(pathname)) return 'event-lifecycle';
   if (/^\/api\/groups\/[^/]+\/members(?:\/[^/]+)?$/.test(pathname)) return 'members';

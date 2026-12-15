@@ -8,6 +8,7 @@ export type Account = Readonly<{
 export type RegistrationInput = Readonly<{
   name: string; email: string; password: string; lastName?: string; phone?: string;
 }>;
+export type PublicConfiguration = Readonly<{ localCountryPhonePrefix: string }>;
 export type ProfileUpdateInput = Readonly<{
   name: string; email: string; lastName?: string; phone?: string;
   currentPassword?: string; newPassword?: string;
@@ -42,6 +43,14 @@ function account(value: unknown): value is Account {
 // Session cookie is HttpOnly; the CSRF proof stays in this instance's memory only.
 export function createAuthClient(send: typeof fetch = fetch.bind(globalThis)): AuthClient {
   return authClientFor(createHttpClient(send));
+}
+
+export async function fetchPublicConfiguration(send: typeof fetch = fetch.bind(globalThis)): Promise<PublicConfiguration> {
+  const response = await createHttpClient(send).request('/api/public-config');
+  const value = await readJson(response);
+  if (!object(value) || typeof value.localCountryPhonePrefix !== 'string'
+    || !/^\+\d{1,3}$/.test(value.localCountryPhonePrefix)) throw new ApiError(502);
+  return { localCountryPhonePrefix: value.localCountryPhonePrefix };
 }
 
 export function authClientFor(http: HttpClient): AuthClient {
