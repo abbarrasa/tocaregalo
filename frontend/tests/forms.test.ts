@@ -84,6 +84,31 @@ describe('authentication screens', () => {
     await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
     expect(client.publicConfiguration).toHaveBeenCalledOnce();
   });
+  it('normalizes a valid phone number before registering', async () => {
+    const client = clientStub(); await mount(client); await page('#register');
+    await input('name', 'Inés'); await input('email', account.email);
+    await input('phone', '+34 612 34 56 78');
+    element('#phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    await input('password', '123456'); await input('confirm', '123456');
+    await submit();
+    await vi.waitFor(() => expect(client.register).toHaveBeenCalled());
+    expect(client.register).toHaveBeenCalledWith({
+      name: 'Inés', email: account.email, password: '123456', phone: '+34612345678',
+    });
+  });
+  it('rejects an invalid phone number before registering', async () => {
+    const client = clientStub(); await mount(client); await page('#register');
+    await input('name', 'Inés'); await input('email', account.email);
+    await input('phone', '+34 12');
+    element('#phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    await input('password', '123456'); await input('confirm', '123456');
+    await submit();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('número de teléfono válido'));
+    expect(document.querySelector('#phone')?.getAttribute('aria-invalid')).toBe('true');
+    expect(client.register).not.toHaveBeenCalled();
+  });
   it('keeps the selected country when configuration resolves after the country selector is opened', async () => {
     let resolveConfiguration: ((configuration: { localCountryPhonePrefix: string }) => void) | undefined;
     const configuration = new Promise<{ localCountryPhonePrefix: string }>(resolve => { resolveConfiguration = resolve; });
