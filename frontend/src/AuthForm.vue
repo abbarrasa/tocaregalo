@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
-import { ApiError, errorMessage, fetchPublicConfiguration, type AuthClient } from './api.ts';
+import { ApiError, errorMessage, type AuthClient } from './api.ts';
 import { fieldError } from './form-errors.ts';
 import PhoneInput from './PhoneInput.vue';
 import { normalizeInternationalPhone } from './phone-number.ts';
@@ -38,7 +38,7 @@ const fields = computed<Field[]>(() => {
 });
 onMounted(() => {
   if (props.page !== 'register') return;
-  void fetchPublicConfiguration().then(configuration => {
+  void props.client.publicConfiguration().then(configuration => {
     localCountryPhonePrefix.value = configuration.localCountryPhonePrefix;
   }).catch(() => {
     // The Worker default is +34; keep the optional field usable if configuration is unavailable.

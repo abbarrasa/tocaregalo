@@ -19,6 +19,7 @@ function stub() {
   };
 }
 const auth: AuthClient = {
+  async publicConfiguration() { return { localCountryPhonePrefix: '+34' }; },
   async me() { return account; }, async login() {}, async register() {}, async recover() {}, async reset() {},
   startSocialLogin() {},
   async requestVerification() {}, async confirmVerification() {},

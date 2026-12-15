@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
-import { ApiError, errorMessage, fetchPublicConfiguration, type Account, type AuthClient } from './api.ts';
+import { ApiError, errorMessage, type Account, type AuthClient } from './api.ts';
 import { fieldError } from './form-errors.ts';
 import PhoneInput from './PhoneInput.vue';
 import { normalizeInternationalPhone } from './phone-number.ts';
@@ -23,7 +23,7 @@ const profile = reactive({
   confirmPassword: '',
 });
 const passwordChangeRequested = computed(() => profile.newPassword !== '' || profile.confirmPassword !== '' || profile.currentPassword !== '');
-void fetchPublicConfiguration().then(configuration => {
+void props.client.publicConfiguration().then(configuration => {
   localCountryPhonePrefix.value = configuration.localCountryPhonePrefix;
 }).catch(() => {
   // The Worker default is +34; keep the profile editor usable if configuration is unavailable.

@@ -15,6 +15,7 @@ export type ProfileUpdateInput = Readonly<{
 }>;
 export type ProfileUpdateResult = Readonly<{ account: Account; passwordChanged: boolean }>;
 export interface AuthClient {
+  publicConfiguration(): Promise<PublicConfiguration>;
   me(): Promise<Account>;
   startSocialLogin(provider: 'google'): void;
   login(identifier: string, password: string): Promise<void>;
@@ -45,19 +46,17 @@ export function createAuthClient(send: typeof fetch = fetch.bind(globalThis)): A
   return authClientFor(createHttpClient(send));
 }
 
-export async function fetchPublicConfiguration(send: typeof fetch = fetch.bind(globalThis)): Promise<PublicConfiguration> {
-  const response = await createHttpClient(send).request('/api/public-config');
-  const value = await readJson(response);
-  if (!object(value) || typeof value.localCountryPhonePrefix !== 'string'
-    || !/^\+\d{1,3}$/.test(value.localCountryPhonePrefix)) throw new ApiError(502);
-  return { localCountryPhonePrefix: value.localCountryPhonePrefix };
-}
-
 export function authClientFor(http: HttpClient): AuthClient {
   async function post(path: string, body: unknown, csrf = false): Promise<void> {
     const response = await http.request(path, body, csrf); await response.body?.cancel();
   }
   return {
+    async publicConfiguration() {
+      const value = await readJson(await http.request('/api/public-config'));
+      if (!object(value) || typeof value.localCountryPhonePrefix !== 'string'
+        || !/^\+\d{1,3}$/.test(value.localCountryPhonePrefix)) throw new ApiError(502);
+      return { localCountryPhonePrefix: value.localCountryPhonePrefix };
+    },
     startSocialLogin(provider) {
       globalThis.location.assign(socialLoginPath(provider));
     },

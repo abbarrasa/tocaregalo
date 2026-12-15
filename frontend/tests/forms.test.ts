@@ -9,6 +9,7 @@ const account: Account = { id: 'self', displayName: 'Inés', email: 'ines@exampl
 let app: VueApp | undefined;
 function clientStub() {
   return {
+    publicConfiguration: vi.fn<AuthClient['publicConfiguration']>().mockResolvedValue({ localCountryPhonePrefix: '+34' }),
     me: vi.fn<AuthClient['me']>().mockRejectedValue(new ApiError(401)),
     startSocialLogin: vi.fn<AuthClient['startSocialLogin']>(),
     login: vi.fn<AuthClient['login']>().mockResolvedValue(undefined),
@@ -76,10 +77,20 @@ describe('authentication screens', () => {
     expect(document.body.textContent).toContain('612345678');
     expect(document.body.textContent).toContain('+34612345678');
   });
+  it('uses the injected public phone configuration on registration', async () => {
+    const client = clientStub();
+    client.publicConfiguration.mockResolvedValue({ localCountryPhonePrefix: '+44' });
+    await mount(client); await page('#register');
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
+    expect(client.publicConfiguration).toHaveBeenCalledOnce();
+  });
   it('opens and validates the profile editor, including password confirmation', async () => {
-    const client = clientStub(); client.me.mockResolvedValue(account); await mount(client);
+    const client = clientStub(); client.me.mockResolvedValue(account);
+    client.publicConfiguration.mockResolvedValue({ localCountryPhonePrefix: '+44' });
+    await mount(client);
     const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Modificar datos');
     button?.click(); await nextTick();
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
     await input('profile-name', 'Inés Modificada');
     await input('profile-phone', '+34612345678');
     await input('profile-new-password', '123456');
