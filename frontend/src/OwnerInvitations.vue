@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ApiError, errorMessage } from './api.ts';
-import type { InvitationClient } from './invitation-client.ts';
+import type { Invitation, InvitationClient } from './invitation-client.ts';
 import { usePage } from './use-page.ts';
 import PageControls from './PageControls.vue';
 const props = defineProps<{ groupId: string; client: InvitationClient }>();
 const emit = defineEmits<{ expired: []; unavailable: []; busy: [value: boolean] }>();
-const { data, loading, error, cursor, fetchPage, clear } = usePage(after => props.client.list(props.groupId, after), () => emit('expired'), () => emit('unavailable'));
+const { data, loading, error, cursor, fetchPage, clear, invalidate } = usePage(after => props.client.list(props.groupId, after), () => emit('expired'), () => emit('unavailable'));
 const email = ref(''); const busy = ref(false); const formError = ref(''); const notice = ref('');
 const selected = ref<string | null>(null); const errorElement = ref<HTMLElement>();
 const confirmationElement = ref<HTMLElement>();
@@ -26,7 +26,7 @@ function date(ms: number) {
 }
 async function mutate(operation: () => Promise<void>, message: string) {
   if (busy.value) return;
-  busy.value = true; emit('busy', true); formError.value = ''; notice.value = ''; clear();
+  busy.value = true; emit('busy', true); formError.value = ''; notice.value = ''; invalidate();
   try {
     await operation();
     if (!active) return;
@@ -47,6 +47,13 @@ async function send() {
     formError.value = 'Introduce un correo electrónico válido.'; await nextTick(); errorElement.value?.focus(); return;
   }
   await mutate(() => props.client.send(props.groupId, address), 'Resend ha aceptado la solicitud de envío. Esto no confirma la entrega en el buzón.');
+}
+async function resend(invitation: Invitation) {
+  if (invitation.status === 'accepted') return;
+  const message = invitation.status === 'expired'
+    ? 'Resend ha aceptado la solicitud para reinvitar. Esto no confirma la entrega en el buzón.'
+    : 'Resend ha aceptado la solicitud para reenviar la invitación. Esto no confirma la entrega en el buzón.';
+  await mutate(() => props.client.send(props.groupId, invitation.email), message);
 }
 async function revoke() {
   const address = selected.value; if (!address) return;
@@ -80,6 +87,8 @@ async function revoke() {
         <ul v-else class="list-unstyled invitation-list"><li v-for="invitation in data.items" :key="invitation.email" class="member-row">
           <div><h3>{{ invitation.email }}</h3><p class="text-muted mb-0">Creada: {{ date(invitation.createdAtMs) }} · Caduca: {{ date(invitation.expiresAtMs) }}</p></div>
           <span class="status-pill" :class="{ verified: invitation.status === 'accepted' }">{{ labels[invitation.status] }}</span>
+          <button v-if="invitation.status === 'pending'" class="btn btn-outline-primary" :disabled="busy" @click="resend(invitation)">Reenviar<span class="visually-hidden"> {{ invitation.email }}</span></button>
+          <button v-if="invitation.status === 'expired'" class="btn btn-outline-primary" :disabled="busy" @click="resend(invitation)">Reinvitar<span class="visually-hidden"> {{ invitation.email }}</span></button>
           <button v-if="invitation.status === 'pending'" class="btn btn-outline-primary" :disabled="busy" @click="askRevoke(invitation.email, $event)">Revocar<span class="visually-hidden"> {{ invitation.email }}</span></button>
         </li></ul>
       </template>

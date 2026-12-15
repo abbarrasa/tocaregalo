@@ -8,6 +8,7 @@ export function usePage<T>(load: (cursor: string | null) => Promise<Page<T>>, ex
   const loading = ref(false); const error = ref(''); const cursor = ref<string | null>(null);
   let generation = 0;
   function clear() { generation++; data.value = null; error.value = ''; loading.value = false; cursor.value = null; }
+  function invalidate() { generation++; error.value = ''; loading.value = false; }
   async function fetchPage(after: string | null = null) {
     const request = ++generation;
     data.value = null; error.value = ''; loading.value = true; cursor.value = after;
@@ -21,5 +22,5 @@ export function usePage<T>(load: (cursor: string | null) => Promise<Page<T>>, ex
     } finally { if (request === generation) loading.value = false; }
   }
   onBeforeUnmount(clear);
-  return { data, loading, error, cursor, fetchPage, clear };
+  return { data, loading, error, cursor, fetchPage, clear, invalidate };
 }
