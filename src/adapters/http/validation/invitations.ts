@@ -14,6 +14,25 @@ export function invitationEmailInput(value: unknown): string {
   return normalizeEmail(value.email);
 }
 
+export type MemberInvitationInput = Readonly<{
+  sourceGroupId: string;
+  memberAccountId: string;
+  destinationGroupId: string;
+}>;
+
+export function memberInvitationInput(value: unknown): MemberInvitationInput {
+  const body = authObject(value);
+  const sourceGroupId = body.sourceGroupId;
+  const memberAccountId = body.memberAccountId;
+  const destinationGroupId = body.destinationGroupId;
+  if (typeof sourceGroupId !== 'string' || !sourceGroupId.trim() || sourceGroupId.length > 256
+    || typeof memberAccountId !== 'string' || !memberAccountId.trim() || memberAccountId.length > 256
+    || typeof destinationGroupId !== 'string' || !destinationGroupId.trim() || destinationGroupId.length > 256) {
+    throw new AuthInputError();
+  }
+  return { sourceGroupId, memberAccountId, destinationGroupId };
+}
+
 export function invitationPageInput(limit: string | null, cursor: string | null): PageInput {
   try {
     const page = pageInput(limit, cursor);

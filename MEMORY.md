@@ -1,6 +1,6 @@
 # TocaRegalo project memory
 
-Last updated: 2026-12-09. Dated handoff — verify current `git status` and files before editing. Supersedes earlier historical assumptions where newer migrations/features exist.
+Last updated: 2026-12-15. Dated handoff — verify current `git status` and files before editing. Supersedes earlier historical assumptions where newer migrations/features exist.
 
 ## Product & architectural baseline
 
@@ -15,6 +15,7 @@ Last updated: 2026-12-09. Dated handoff — verify current `git status` and file
 - **Pinned tools:** `@noble/hashes` 2.4.0; Miniflare 5.20261118.0-beta; TS 7 backend and TS 6 frontend via `frontend/typecheck.cjs`.
 - **Validation:** Latest backend close-out: `npm test` passed (294 backend/architecture and 119 frontend tests), `npm run typecheck` passed, `npm run build:site` completed its dry run, and the Sites artifact built and passed its validator in an isolated output directory. Direct validation in the workspace sees an extra `dist/worker-production` directory; preserve and inspect workspace artifacts before rerunning there. CI runs Sites build and validation.
 - **Security contracts:** Profile edits are session/CSRF scoped; password updates revoke every session; field errors use `{ code, fields }`; national phone prefix defaults to `+34`. Resend test mode/rerouting requires `APP_ENV=development`.
+- **Invitations to existing members:** `POST /api/invitations/member` accepts source group, member account and destination group IDs only. D1 verifies source membership and destination ownership, reads the member email internally, and rechecks authorization/membership while renewing the existing group/email invitation row. The email is never exposed in member-list or operation responses. Already-member is a 409 `already_member`; acceptance still uses the normal signed-in invitation flow. No migration is required.
 - **Registration phone input:** `frontend/src/PhoneInput.vue` wraps `@intl-tel-input/vue`, emits normalized international numbers, and validates on the client. `GET /api/public-config` exposes `LOCAL_COUNTRY_PHONE_PREFIX` (default `+34`) with `Cache-Control: no-store`; registration omits an empty optional phone.
 - **Email:** `MailDelivery` is provider-neutral; templates escape HTML and provide text alternatives. Resend configuration and routing stay in its adapter. Local test calls are intercepted; no real delivery has been certified.
 - Draw notification emails use `APP_PUBLIC_URL` (for example `https://localhost:5173/app/` locally and `https://tocaregalo.es/app/` in production) plus the private hash route `#events/<event-id>`. Separate durable notices cover new assignments, invalidated/closed draws and removed group members; emails never include assignment details. The scheduled processor handles at most 20 combined email notices per run, and assignment access still requires the authenticated application.

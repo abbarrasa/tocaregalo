@@ -11,6 +11,23 @@ export class InvitationsRepository implements InvitationStore, InvitationManagem
       .bind(groupId, actorAccountId).first();
   }
 
+  async memberInvitationTarget(sourceGroupId: string, actorAccountId: string, memberAccountId: string,
+    destinationGroupId: string): Promise<{ email: string } | { kind: 'already-member' } | null> {
+    const row = await this.db.prepare(`SELECT a.email,
+      EXISTS (SELECT 1 FROM group_members destination_member
+        WHERE destination_member.group_id = destination.id AND destination_member.account_id = source_member.account_id) AS alreadyMember
+      FROM groups source
+      JOIN group_members source_actor ON source_actor.group_id = source.id AND source_actor.account_id = ?
+      JOIN group_members source_member ON source_member.group_id = source.id AND source_member.account_id = ?
+      JOIN accounts a ON a.id = source_member.account_id
+      JOIN groups destination ON destination.id = ? AND destination.owner_account_id = ?
+      WHERE source.id = ? AND source_actor.account_id <> source_member.account_id`)
+      .bind(actorAccountId, memberAccountId, destinationGroupId, actorAccountId, sourceGroupId)
+      .first<{ email: string; alreadyMember: number }>();
+    if (!row) return null;
+    return row.alreadyMember === 1 ? { kind: 'already-member' } : { email: row.email };
+  }
+
   async issue(groupId: string, actorAccountId: string, email: string, tokenHash: string, createdAtMs: number, expiresAtMs: number) {
     return this.db.prepare(`INSERT INTO group_invitations
       (group_id, email, inviter_account_id, token_hash, created_at_ms, expires_at_ms, consumption_id)
@@ -20,6 +37,46 @@ export class InvitationsRepository implements InvitationStore, InvitationManagem
         expires_at_ms = excluded.expires_at_ms, consumption_id = NULL
       RETURNING (SELECT name FROM groups WHERE id = group_invitations.group_id) AS groupName`)
       .bind(email, tokenHash, createdAtMs, expiresAtMs, groupId, actorAccountId).first<{ groupName: string }>();
+  }
+
+  async issueForMember(sourceGroupId: string, destinationGroupId: string, actorAccountId: string,
+    memberAccountId: string, tokenHash: string, createdAtMs: number, expiresAtMs: number): Promise<
+      { kind: 'issued'; email: string; groupName: string } | { kind: 'already-member' } | null> {
+    const result = await this.db.batch([
+      this.db.prepare(`INSERT INTO group_invitations
+        (group_id, email, inviter_account_id, token_hash, created_at_ms, expires_at_ms, consumption_id)
+        SELECT destination.id, a.email, destination.owner_account_id, ?, ?, ?, NULL
+        FROM groups source
+        JOIN group_members source_actor ON source_actor.group_id = source.id AND source_actor.account_id = ?
+        JOIN group_members source_member ON source_member.group_id = source.id AND source_member.account_id = ?
+        JOIN accounts a ON a.id = source_member.account_id
+        JOIN groups destination ON destination.id = ? AND destination.owner_account_id = ?
+        WHERE source.id = ? AND source_actor.account_id <> source_member.account_id
+          AND NOT EXISTS (SELECT 1 FROM group_members destination_member
+            WHERE destination_member.group_id = destination.id AND destination_member.account_id = source_member.account_id)
+        ON CONFLICT(group_id, email) DO UPDATE SET inviter_account_id = excluded.inviter_account_id,
+          token_hash = excluded.token_hash, created_at_ms = excluded.created_at_ms,
+          expires_at_ms = excluded.expires_at_ms, consumption_id = NULL
+        RETURNING email, (SELECT name FROM groups WHERE id = group_invitations.group_id) AS groupName`)
+        .bind(tokenHash, createdAtMs, expiresAtMs, actorAccountId, memberAccountId, destinationGroupId, actorAccountId, sourceGroupId),
+      this.db.prepare(`SELECT EXISTS (
+        SELECT 1 FROM groups source
+        JOIN group_members source_actor ON source_actor.group_id = source.id AND source_actor.account_id = ?
+        JOIN group_members source_member ON source_member.group_id = source.id AND source_member.account_id = ?
+        JOIN groups destination ON destination.id = ? AND destination.owner_account_id = ?
+        WHERE source.id = ? AND source_actor.account_id <> source_member.account_id
+          AND EXISTS (SELECT 1 FROM group_members destination_member
+            WHERE destination_member.group_id = destination.id AND destination_member.account_id = source_member.account_id)
+      ) AS alreadyMember`).bind(actorAccountId, memberAccountId, destinationGroupId, actorAccountId, sourceGroupId),
+    ]);
+    const issued = result[0].results[0];
+    if (typeof issued === 'object' && issued !== null && 'email' in issued && typeof issued.email === 'string'
+      && 'groupName' in issued && typeof issued.groupName === 'string') {
+      return { kind: 'issued', email: issued.email, groupName: issued.groupName };
+    }
+    const state = result[1].results[0];
+    return typeof state === 'object' && state !== null && 'alreadyMember' in state && state.alreadyMember === 1
+      ? { kind: 'already-member' } : null;
   }
 
   async invalidate(tokenHash: string): Promise<void> {

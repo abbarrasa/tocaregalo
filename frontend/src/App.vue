@@ -57,6 +57,12 @@ function acceptedInvitation() {
   history.replaceState(null, '', '#groups'); handledHash = '#groups';
   notice.value = 'Invitación aceptada. Ya puedes consultar el grupo en tu listado.'; void focusContent();
 }
+function memberInvitationSent(groupId: string, groupName: string, memberName: string) {
+  const hash = privateHash({ kind: 'group', id: groupId });
+  history.replaceState(null, '', hash); handledHash = hash; privateRoute.value = privatePage(hash);
+  notice.value = `Resend ha aceptado la invitación de ${memberName} al grupo ${groupName}. Esto no confirma la entrega en el buzón.`;
+  error.value = ''; void focusContent();
+}
 async function refresh() {
   loading.value = true; error.value = '';
   try { account.value = await client.me(); }
@@ -85,7 +91,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', navigate));
             <a href="#account" :aria-current="privateRoute.kind === 'account' ? 'page' : undefined" :aria-disabled="busy">Mi cuenta</a>
           </nav>
           <GroupList v-if="privateRoute.kind === 'groups'" :client="groupClient" :actor-id="account.id" @busy="busy = $event" @expired="loginScreen('Tu sesión ha caducado. Vuelve a iniciar sesión.')" />
-          <GroupDetail v-else-if="privateRoute.kind === 'group'" :key="privateRoute.id" :group-id="privateRoute.id" :client="groupClient" :invitation-client="invitationClient" :actor-id="account.id" @busy="busy = $event" @expired="loginScreen('Tu sesión ha caducado. Vuelve a iniciar sesión.')" />
+          <GroupDetail v-else-if="privateRoute.kind === 'group'" :key="privateRoute.id" :group-id="privateRoute.id" :client="groupClient" :invitation-client="invitationClient" :actor-id="account.id" @busy="busy = $event" @invited="memberInvitationSent" @expired="loginScreen('Tu sesión ha caducado. Vuelve a iniciar sesión.')" />
           <EventList v-else-if="privateRoute.kind === 'events'" :key="privateRoute.groupId" :group-id="privateRoute.groupId" :actor-id="account.id" :client="eventClient" :groups="groupClient" @busy="busy = $event" @expired="loginScreen('Tu sesión ha caducado. Vuelve a iniciar sesión.')" />
           <EventDetail v-else-if="privateRoute.kind === 'event'" :key="privateRoute.id" :event-id="privateRoute.id" :client="eventClient" :groups="groupClient" :actor-id="account.id" :lifecycle="lifecycleClient" :recipients="recipientClient" @busy="busy = $event" @expired="loginScreen('Tu sesión ha caducado. Vuelve a iniciar sesión.')" />
           <AcceptInvitation v-else-if="privateRoute.kind === 'invitations'" :client="invitationClient" :email="account.email" @busy="busy = $event" @accepted="acceptedInvitation" @expired="loginScreen('Tu sesión ha caducado. Vuelve a iniciar sesión.')" />

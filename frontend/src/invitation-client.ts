@@ -7,6 +7,7 @@ export type Invitation = Readonly<{
 export interface InvitationClient {
   list(groupId: string, cursor: string | null): Promise<Page<Invitation>>;
   send(groupId: string, email: string): Promise<void>;
+  inviteMember(sourceGroupId: string, memberAccountId: string, destinationGroupId: string): Promise<void>;
   revoke(groupId: string, email: string): Promise<void>;
   accept(token: string): Promise<void>;
 }
@@ -25,6 +26,9 @@ export function invitationClientFor(http: HttpClient): InvitationClient {
   return {
     async list(id, cursor) { return parsePage(await readJson(await http.request(path(id) + pageQuery(cursor))), 'invitations', invitation, cursor); },
     async send(id, email) { await mutate(path(id), { email }); },
+    async inviteMember(sourceGroupId, memberAccountId, destinationGroupId) {
+      await mutate('/api/invitations/member', { sourceGroupId, memberAccountId, destinationGroupId });
+    },
     async revoke(id, email) { await mutate(path(id), { email }, 'DELETE'); },
     async accept(token) { await mutate('/api/invitations/accept', { token }); },
   };
