@@ -89,13 +89,19 @@ describe('authentication screens', () => {
     form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(document.body.textContent).toContain('contraseñas nuevas'));
     expect(client.updateProfile).not.toHaveBeenCalled();
-    await input('profile-phone', 'invalid');
+    await input('profile-phone', '+34999');
     await input('profile-new-password', '');
     await input('profile-confirm-password', '');
     await input('profile-current-password', '');
     form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(document.body.textContent).toContain('teléfono internacional'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('número de teléfono válido'));
     expect(client.updateProfile).not.toHaveBeenCalled();
+
+    await input('profile-phone', '');
+    form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(client.updateProfile).toHaveBeenCalledWith({
+      name: 'Inés Modificada', email: account.email,
+    }));
   });
   it('offers Google only on login and starts its OAuth route through the auth client', async () => {
     const client = clientStub(); await mount(client);
