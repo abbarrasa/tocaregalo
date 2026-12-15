@@ -92,7 +92,7 @@ keys in this document, D1 or logs.
 
 Email requires `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (an authorized sender).
 Use a key restricted to the required mail capability. Missing configuration can
-consume the six known failures of pending closure notices. Set up and validate
+consume the six known failures of pending email notices. Set up and validate
 mail before enabling production Cron or creating real closures.
 
 ## Release sequence
@@ -108,8 +108,8 @@ secret values, email delivery or Cron execution.
 After publication, confirm `* * * * *` on the actual Worker and inspect native
 scheduled invocations. Cron is UTC and changes may take up to fifteen minutes to
 propagate. The current code processes at most twenty closes, twenty redraws and
-twenty notices per invocation. Event persistence failure can abort the handler
-before the notice phase; inspect invocation failures as well as counts.
+twenty combined email notices per invocation. Event persistence failure can abort
+the handler before the notice phase; inspect invocation failures as well as counts.
 
 Commands above are templates, not commands executed by this task. Use the local
 Wrangler binary (for example `npm exec -- wrangler ...`) after installing the
@@ -143,9 +143,13 @@ Argon2id on the selected plan too; local workerd does not certify production CPU
 
 ## Aggregate diagnostics
 
-Run [event-health.sql](../operations/event-health.sql) and
-[notification-health.sql](../operations/notification-health.sql) only against a
-database migrated through 0012. Example template:
+Run [event-health.sql](../operations/event-health.sql) against a database migrated
+through 0011 or later, and [notification-health.sql](../operations/notification-health.sql)
+only against a database migrated through **0017**. The notification query reads
+`draw_notifications` from 0012 and the draw-unavailable and member-removal queues
+created in 0017; it fails with missing-table errors on databases migrated only
+through 0012–0016. Check the applied remote migration list before running it during
+a staged rollout. Example template:
 `wrangler d1 execute DATABASE --remote --config TARGET_CONFIG --file operations/event-health.sql`.
 Use `--local` only for an intended persistent development database; tests use
 separate ephemeral D1. These SELECT-only files never change queue state or expose

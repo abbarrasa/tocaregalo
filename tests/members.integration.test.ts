@@ -63,6 +63,9 @@ test('group member HTTP uses scoped D1 reads and atomic removal with invitation 
   await draws.save(await protectDraw({ id: 'draw', eventId: 'event', createdAtMs: 1000, assignments: [
     { giverId: 'owner', recipientId: 'member' }, { giverId: 'member', recipientId: 'third' }, { giverId: 'third', recipientId: 'owner' },
   ] }, key));
+  await applyMigration(db, '0012_draw_notifications.sql');
+  await applyMigration(db, '0016_draw_result_notifications.sql');
+  await applyMigration(db, '0017_multiple_event_notifications.sql');
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
   const get = (path: string, actor = 'owner') => mf.dispatchFetch(origin + path, { headers: headers(actor) });
   const remove = (id: string, actor = 'owner', group = 'group', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + '/api/groups/' + group + '/members/' + id, {

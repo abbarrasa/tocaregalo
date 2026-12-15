@@ -319,7 +319,6 @@ Vue integrados; `npm run validate:chatgpt-sites` valida el artefacto localmente.
 Ambos comandos son locales. La integración de migraciones y la publicación siguen
 pendientes. Consulta la guía de despliegue para el procedimiento.
 
-
 La [guía de operación y despliegue](docs/deployment.md) detalla los datos pendientes,
 la configuración HTTPS/D1/secretos, la secuencia de migración y publicación,
 las comprobaciones en staging y los límites de recuperación. Incluye consultas
@@ -1232,28 +1231,43 @@ aplicar la migración en el entorno autorizado, desplegar y medir desde el venci
 hasta el cierre confirmado sin tráfico de navegador. Este alcance no realiza esas
 operaciones. Las pruebas interceptan los envíos; no se ha enviado correo real.
 
-## Avisos duraderos de cierre
+## Avisos duraderos de sorteos y membresía
 
-La migración [0012_draw_notifications.sql](migrations/0012_draw_notifications.sql)
-añade una bandeja de salida D1. Cada nuevo cierre, manual o automático, encola una
-notificación por participante en la misma transacción. Si falla el alta del aviso,
-se revierte también el cierre y cualquier sorteo creado en ese batch. No se
-generan avisos para cierres históricos ni para sorteos de eventos todavía abiertos.
-La clave única evento/cuenta impide encolar dos veces el mismo aviso.
+Las migraciones [0012_draw_notifications.sql](migrations/0012_draw_notifications.sql),
+[0016_draw_result_notifications.sql](migrations/0016_draw_result_notifications.sql) y
+[0017_multiple_event_notifications.sql](migrations/0017_multiple_event_notifications.sql)
+mantienen avisos duraderos en D1 para tres situaciones. El aviso **«Ya puedes ver a
+quién te toca regalar»** se encola al publicar cada sorteo nuevo, inicial o recalculado,
+incluidos los sorteos que se calculan al cerrar el evento. El aviso **«El sorteo ya no
+está disponible»** se encola para los participantes que siguen en el grupo cuando un
+cambio de membresía invalida un sorteo abierto vigente, y para los participantes de un
+sorteo vigente al cerrar el evento manualmente o mediante Cron. Si el cierre calcula
+un sorteo nuevo en la misma transacción, se encolan ambos avisos. Un cambio de miembros
+en un evento ya cerrado no invalida su instantánea ni genera este aviso.
 
-El correo avisa de que el evento se ha cerrado e indica su identificador para
-consultarlo en TocaRegalo tras iniciar sesión. **No incluye el destinatario asignado**,
-datos de otras personas, credenciales ni un enlace que eluda la autenticación.
-Se usa el correo almacenado de la cuenta, sin exigir una verificación adicional.
-La cola guarda referencias y estado, sin copiar correos ni asignaciones en claro.
+Al retirar a una persona, se encola además **«Te han eliminado del grupo»** para esa
+cuenta. La persona retirada recibe ese aviso, pero no los avisos de indisponibilidad
+ni de nueva asignación de ese grupo. La indisponibilidad se notifica a los demás
+participantes del sorteo afectado. Una reincorporación no reactiva avisos de retirada
+anteriores; el siguiente sorteo nuevo puede generar su propio aviso de asignación.
+
+Cada tipo de aviso tiene estado y reintentos propios y se registra dentro de la misma
+transacción que publica/cierra el sorteo o cambia la membresía. Un fallo al insertar
+el aviso revierte también la mutación que lo originó. No se generan avisos retroactivos
+para sorteos o cierres históricos. La cola guarda referencias y estado, no correos ni
+asignaciones en claro. Los mensajes nunca incluyen la identidad del destinatario; el
+acceso a la asignación requiere iniciar sesión en TocaRegalo.
 
 Después de procesar cierres y recálculos, el programador selecciona hasta 20 avisos
-por ejecución. Reserva cada aviso justo antes de enviarlo, durante 120 segundos,
-mediante una actualización condicional y un token aleatorio. Antes del envío
-vuelve a comprobar membresía y sorteo cerrado y consulta el correo actual.
-Una retirada cancela atómicamente los avisos pendientes y reservados de esa cuenta
-en el grupo. Reincorporarse no los reactiva. Los ya aceptados no se reenvían.
-Si la retirada ocurre cuando el envío ya está en curso, no puede retirarse ese correo.
+combinados por ejecución. Reserva cada aviso justo antes de enviarlo, durante 120
+segundos, mediante una actualización condicional y un token aleatorio. Antes de enviar
+un aviso de asignación comprueba que la persona siga en el grupo y que el sorteo siga
+vigente. Antes de enviar uno de indisponibilidad comprueba que la persona siga en el
+grupo y que ese sorteo ya no sea el sorteo abierto vigente o que el evento haya cerrado.
+El aviso de retirada se entrega aunque la persona ya no sea miembro. La baja cancela
+atómicamente sus avisos pendientes o reservados de sorteo, pero conserva el aviso de
+retirada. Reincorporarse no reactiva avisos cancelados. Si la baja ocurre cuando un
+envío ya está en curso, no puede retirarse ese correo.
 
 Se reutilizan `RESEND_API_KEY` y `RESEND_FROM_EMAIL`, el transporte HTTPS con
 timeout de diez segundos, sin redirecciones ni seguimiento. Los estados son
@@ -1275,9 +1289,9 @@ duplicados al recuperar el trabajo. Las interrupciones de resultado desconocido 
 se cuentan como fallos conocidos. Los logs contienen solo contadores agregados,
 nunca direcciones, asignaciones, tokens ni errores originales del proveedor.
 
-Los avisos no bloquean la respuesta HTTP de cierre ni modifican la consulta privada
-del destinatario. Este alcance no convierte invitaciones, verificación o recuperación
-en envíos duraderos, ni añade interfaz de administración, reenvío manual, webhooks
-de entrega o limpieza por antigüedad. Las credenciales y recursos reales siguen
-pendientes de configuración autorizada. Las pruebas usan D1 efímera/workerd y
+Los avisos no bloquean la respuesta HTTP de cierre o retirada ni modifican la consulta
+privada del destinatario. Este alcance no convierte invitaciones, verificación o
+recuperación en envíos duraderos, ni añade interfaz de administración, reenvío manual,
+webhooks de entrega o limpieza por antigüedad. Las credenciales y recursos reales
+siguen pendientes de configuración autorizada. Las pruebas usan D1 efímera/workerd y
 Resend simulado; no se han aplicado migraciones persistentes ni enviado correo real.
