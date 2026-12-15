@@ -84,6 +84,20 @@ describe('authentication screens', () => {
     await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
     expect(client.publicConfiguration).toHaveBeenCalledOnce();
   });
+  it('keeps the selected country when configuration resolves after the country selector is opened', async () => {
+    let resolveConfiguration: ((configuration: { localCountryPhonePrefix: string }) => void) | undefined;
+    const configuration = new Promise<{ localCountryPhonePrefix: string }>(resolve => { resolveConfiguration = resolve; });
+    const client = clientStub(); client.publicConfiguration.mockReturnValue(configuration);
+    await mount(client); await page('#register');
+
+    element('.iti__selected-country', HTMLButtonElement).click();
+    element('[data-iso2="fr"]', HTMLElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+33'));
+
+    resolveConfiguration?.({ localCountryPhonePrefix: '+44' });
+    await configuration; await nextTick();
+    expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+33');
+  });
   it('opens and validates the profile editor, including password confirmation', async () => {
     const client = clientStub(); client.me.mockResolvedValue(account);
     client.publicConfiguration.mockResolvedValue({ localCountryPhonePrefix: '+44' });

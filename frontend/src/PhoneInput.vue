@@ -23,6 +23,7 @@ const emit = defineEmits<{
 }>();
 
 const telephoneInput = ref<InstanceType<typeof IntlTelInput> | null>(null);
+const countrySelectorInteracted = ref(false);
 const value = computed({
   get: () => props.modelValue,
   set: (number: string) => emit('update:modelValue', normalizeInternationalPhone(number)),
@@ -48,8 +49,12 @@ watch(() => props.modelValue, () => {
 
 watch(initialCountry, (country) => {
   const instance = telephoneInput.value?.instance;
-  if (instance && !props.modelValue) instance.setSelectedCountry(country);
+  if (instance && !props.modelValue && !countrySelectorInteracted.value) instance.setSelectedCountry(country);
 });
+
+function markCountrySelectorInteracted(): void {
+  countrySelectorInteracted.value = true;
+}
 
 onMounted(async () => {
   const instance = telephoneInput.value?.instance;
@@ -85,6 +90,7 @@ onMounted(async () => {
         'aria-describedby': describedBy,
       }"
       @change-validity="emitCurrentValidity"
+      @open-country-selector="markCountrySelectorInteracted"
     />
   </div>
 </template>
