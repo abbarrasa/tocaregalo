@@ -9,6 +9,7 @@ const account: Account = { id: 'self', displayName: 'Inés', email: 'ines@exampl
 let app: VueApp | undefined;
 function clientStub() {
   return {
+    publicConfiguration: vi.fn<AuthClient['publicConfiguration']>().mockResolvedValue({ localCountryPhonePrefix: '+34' }),
     me: vi.fn<AuthClient['me']>().mockRejectedValue(new ApiError(401)),
     startSocialLogin: vi.fn<AuthClient['startSocialLogin']>(),
     login: vi.fn<AuthClient['login']>().mockResolvedValue(undefined),
@@ -76,10 +77,75 @@ describe('authentication screens', () => {
     expect(document.body.textContent).toContain('612345678');
     expect(document.body.textContent).toContain('+34612345678');
   });
+  it('uses the injected public phone configuration on registration', async () => {
+    const client = clientStub();
+    client.publicConfiguration.mockResolvedValue({ localCountryPhonePrefix: '+44' });
+    await mount(client); await page('#register');
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
+    expect(client.publicConfiguration).toHaveBeenCalledOnce();
+  });
+  it('submits a national number with the configured non-default country code', async () => {
+    const client = clientStub();
+    client.publicConfiguration.mockResolvedValue({ localCountryPhonePrefix: '+44' });
+    await mount(client); await page('#register');
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
+    await input('name', 'Inés'); await input('email', account.email);
+    await input('phone', '7400 123456');
+    element('#phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    await input('password', '123456'); await input('confirm', '123456');
+    await submit();
+    await vi.waitFor(() => expect(client.register).toHaveBeenCalled());
+    expect(client.register).toHaveBeenCalledWith({
+      name: 'Inés', email: account.email, password: '123456', phone: '+447400123456',
+    });
+  });
+  it('normalizes a valid phone number before registering', async () => {
+    const client = clientStub(); await mount(client); await page('#register');
+    await input('name', 'Inés'); await input('email', account.email);
+    await input('phone', '+34 612 34 56 78');
+    element('#phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    await input('password', '123456'); await input('confirm', '123456');
+    await submit();
+    await vi.waitFor(() => expect(client.register).toHaveBeenCalled());
+    expect(client.register).toHaveBeenCalledWith({
+      name: 'Inés', email: account.email, password: '123456', phone: '+34612345678',
+    });
+  });
+  it('rejects an invalid phone number before registering', async () => {
+    const client = clientStub(); await mount(client); await page('#register');
+    await input('name', 'Inés'); await input('email', account.email);
+    await input('phone', '+34 12');
+    element('#phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    await input('password', '123456'); await input('confirm', '123456');
+    await submit();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('número de teléfono válido'));
+    expect(document.querySelector('#phone')?.getAttribute('aria-invalid')).toBe('true');
+    expect(client.register).not.toHaveBeenCalled();
+  });
+  it('keeps the selected country when configuration resolves after the country selector is opened', async () => {
+    let resolveConfiguration: ((configuration: { localCountryPhonePrefix: string }) => void) | undefined;
+    const configuration = new Promise<{ localCountryPhonePrefix: string }>(resolve => { resolveConfiguration = resolve; });
+    const client = clientStub(); client.publicConfiguration.mockReturnValue(configuration);
+    await mount(client); await page('#register');
+
+    element('.iti__selected-country', HTMLButtonElement).click();
+    element('[data-iso2="fr"]', HTMLElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+33'));
+
+    resolveConfiguration?.({ localCountryPhonePrefix: '+44' });
+    await configuration; await nextTick();
+    expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+33');
+  });
   it('opens and validates the profile editor, including password confirmation', async () => {
-    const client = clientStub(); client.me.mockResolvedValue(account); await mount(client);
+    const client = clientStub(); client.me.mockResolvedValue(account);
+    client.publicConfiguration.mockResolvedValue({ localCountryPhonePrefix: '+44' });
+    await mount(client);
     const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Modificar datos');
     button?.click(); await nextTick();
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
     await input('profile-name', 'Inés Modificada');
     await input('profile-phone', '+34612345678');
     await input('profile-new-password', '123456');
@@ -89,13 +155,39 @@ describe('authentication screens', () => {
     form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(document.body.textContent).toContain('contraseñas nuevas'));
     expect(client.updateProfile).not.toHaveBeenCalled();
-    await input('profile-phone', 'invalid');
+    await input('profile-phone', '+34999');
     await input('profile-new-password', '');
     await input('profile-confirm-password', '');
     await input('profile-current-password', '');
     form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    await vi.waitFor(() => expect(document.body.textContent).toContain('teléfono internacional'));
+    await vi.waitFor(() => expect(document.body.textContent).toContain('número de teléfono válido'));
     expect(client.updateProfile).not.toHaveBeenCalled();
+
+    await input('profile-phone', '');
+    form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(client.updateProfile).toHaveBeenCalledWith({
+      name: 'Inés Modificada', email: account.email,
+    }));
+  });
+  it('submits a national number with the manually selected country code in the profile', async () => {
+    const client = clientStub(); client.me.mockResolvedValue(account);
+    await mount(client);
+    const edit = [...document.querySelectorAll('button')].find(item => item.textContent === 'Modificar datos');
+    edit?.click(); await nextTick();
+
+    element('.iti__selected-country', HTMLButtonElement).click();
+    element('[data-iso2="fr"]', HTMLElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+33'));
+    await input('profile-phone', '612345678');
+    element('#profile-phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+
+    const form = [...document.querySelectorAll('form')].find(item => item.textContent?.includes('Guardar datos'));
+    form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(client.updateProfile).toHaveBeenCalled());
+    expect(client.updateProfile).toHaveBeenCalledWith({
+      name: account.displayName, email: account.email, phone: '+33612345678',
+    });
   });
   it('offers Google only on login and starts its OAuth route through the auth client', async () => {
     const client = clientStub(); await mount(client);

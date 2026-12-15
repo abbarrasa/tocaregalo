@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue';
 import { ApiError, errorMessage, type Account, type AuthClient } from './api.ts';
 import { fieldError } from './form-errors.ts';
+import PhoneInput from './PhoneInput.vue';
+import { normalizeInternationalPhone } from './phone-number.ts';
 const props = defineProps<{ account: Account; client: AuthClient }>();
 const emit = defineEmits<{ refresh: []; expired: []; logout: []; busy: [value: boolean] }>();
 const busy = ref(false); const error = ref(''); const notice = ref(''); const token = ref('');
@@ -9,6 +11,8 @@ const errorElement = ref<HTMLElement>();
 const profileErrorElement = ref<HTMLElement>();
 const profileFieldErrors = ref<Record<string, string>>({});
 const editingProfile = ref(false);
+const localCountryPhonePrefix = ref('+34');
+const phoneIsValid = ref(false);
 const profile = reactive({
   name: props.account.displayName,
   lastName: props.account.lastName ?? '',
@@ -19,6 +23,11 @@ const profile = reactive({
   confirmPassword: '',
 });
 const passwordChangeRequested = computed(() => profile.newPassword !== '' || profile.confirmPassword !== '' || profile.currentPassword !== '');
+void props.client.publicConfiguration().then(configuration => {
+  localCountryPhonePrefix.value = configuration.localCountryPhonePrefix;
+}).catch(() => {
+  // The Worker default is +34; keep the profile editor usable if configuration is unavailable.
+});
 let active = true;
 onBeforeUnmount(() => {
   active = false;
@@ -52,9 +61,9 @@ async function saveProfile() {
       profileFieldErrors.value.lastName = 'Los apellidos deben tener como máximo 100 caracteres.';
       throw new Error('Invalid last name');
     }
-    const normalizedPhone = profile.phone.trim().replace(/[\\s()-]/g, '');
-    if (normalizedPhone && /^\+[1-9][0-9]{1,14}$/.test(normalizedPhone) === false) {
-      profileFieldErrors.value.phone = 'Introduce un teléfono internacional válido que empiece por +.';
+    const normalizedPhone = normalizeInternationalPhone(profile.phone);
+    if (normalizedPhone && normalizedPhone !== props.account.phone && !phoneIsValid.value) {
+      profileFieldErrors.value.phone = 'Introduce un número de teléfono válido.';
       throw new Error('Invalid phone');
     }
     if (passwordChangeRequested.value) {
@@ -66,7 +75,7 @@ async function saveProfile() {
       name: profile.name,
       email: profile.email,
       ...(profile.lastName.trim() ? { lastName: profile.lastName } : {}),
-      ...(profile.phone.trim() ? { phone: profile.phone } : {}),
+      ...(normalizedPhone ? { phone: normalizedPhone } : {}),
       ...(passwordChangeRequested.value ? {
         currentPassword: profile.currentPassword,
         newPassword: profile.newPassword,
@@ -85,7 +94,7 @@ async function saveProfile() {
         ? 'Revisa los campos indicados.'
         : failure instanceof Error && failure.message === 'Invalid name' ? 'El nombre debe tener entre 1 y 100 caracteres.'
         : failure instanceof Error && failure.message === 'Invalid last name' ? 'Los apellidos deben tener como máximo 100 caracteres.'
-        : failure instanceof Error && failure.message === 'Invalid phone' ? 'Introduce un teléfono internacional válido.'
+        : failure instanceof Error && failure.message === 'Invalid phone' ? 'Introduce un número de teléfono válido.'
         : failure instanceof Error && failure.message === 'Invalid current password' ? 'Introduce tu contraseña actual.'
         : failure instanceof Error && failure.message === 'Invalid new password' ? 'La nueva contraseña debe tener al menos seis caracteres.'
         : failure instanceof Error && failure.message === 'Password mismatch' ? 'Las contraseñas nuevas deben coincidir.'
@@ -127,7 +136,11 @@ async function saveProfile() {
               <div class="mb-3"><label for="profile-name" class="form-label">Nombre</label><input id="profile-name" v-model="profile.name" class="form-control" :class="{ 'is-invalid': fieldError(profileFieldErrors, 'name') }" autocomplete="given-name" required><div v-if="fieldError(profileFieldErrors, 'name')" class="invalid-feedback d-block">{{ fieldError(profileFieldErrors, 'name') }}</div></div>
               <div class="mb-3"><label for="profile-last-name" class="form-label">Apellidos</label><input id="profile-last-name" v-model="profile.lastName" class="form-control" :class="{ 'is-invalid': fieldError(profileFieldErrors, 'lastName') }" autocomplete="family-name"><div v-if="fieldError(profileFieldErrors, 'lastName')" class="invalid-feedback d-block">{{ fieldError(profileFieldErrors, 'lastName') }}</div></div>
               <div class="mb-3"><label for="profile-email" class="form-label">Correo electrónico</label><input id="profile-email" v-model="profile.email" type="email" class="form-control" :class="{ 'is-invalid': fieldError(profileFieldErrors, 'email') }" autocomplete="email" required><div v-if="fieldError(profileFieldErrors, 'email')" class="invalid-feedback d-block">{{ fieldError(profileFieldErrors, 'email') }}</div></div>
-              <div class="mb-3"><label for="profile-phone" class="form-label">Teléfono</label><input id="profile-phone" v-model="profile.phone" type="tel" class="form-control" :class="{ 'is-invalid': fieldError(profileFieldErrors, 'phone') }" autocomplete="tel" placeholder="+34600000101"><div v-if="fieldError(profileFieldErrors, 'phone')" class="invalid-feedback d-block">{{ fieldError(profileFieldErrors, 'phone') }}</div></div>
+              <div class="mb-3"><label for="profile-phone" class="form-label d-block">Teléfono (opcional)</label><PhoneInput id="profile-phone" name="phone" v-model="profile.phone"
+                :default-country-phone-prefix="localCountryPhonePrefix" :disabled="busy"
+                :invalid="!!fieldError(profileFieldErrors, 'phone')"
+                :described-by="fieldError(profileFieldErrors, 'phone') ? 'profile-phone-error' : undefined"
+                @validity-change="phoneIsValid = $event" /><div v-if="fieldError(profileFieldErrors, 'phone')" id="profile-phone-error" class="invalid-feedback d-block">{{ fieldError(profileFieldErrors, 'phone') }}</div></div>
               <hr>
               <p class="text-muted">Para cambiar la contraseña, completa los tres campos.</p>
               <div class="mb-3"><label for="profile-current-password" class="form-label">Contraseña actual</label><input id="profile-current-password" v-model="profile.currentPassword" type="password" class="form-control" :class="{ 'is-invalid': fieldError(profileFieldErrors, 'currentPassword') }" autocomplete="current-password"><div v-if="fieldError(profileFieldErrors, 'currentPassword')" class="invalid-feedback d-block">{{ fieldError(profileFieldErrors, 'currentPassword') }}</div></div>

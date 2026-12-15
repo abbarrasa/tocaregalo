@@ -7,7 +7,7 @@ Applies to the TocaRegalo repository. Read [MEMORY.md](./MEMORY.md) and [README.
 1. **Inspect first (read-only):** Check `git status --short --branch`, relevant code, and existing tests before proposing changes.
 2. **Short plan first:** Present a concise plan (target files, behavior/edge cases, and tests to add/update) and wait for explicit approval before modifying code or migrations. Do not ask again for routine sub-steps once approved.
 3. **Protect existing behavior & tests:** Keep existing public contracts, auth/CSRF rules, D1 schemas/triggers, and passing tests intact unless explicitly asked to change them.
-4. **Tests & lightweight memory:** Add or update focused tests for new behavior, failure modes, and regressions. Run `npm test`, `npm run typecheck`, and `git diff --check` (plus `npm run build:site` when touching frontend, Worker routing, or build config). Update only the relevant section of `MEMORY.md` when a feature adds durable contracts, migrations, or gotchas—skip changelog-style bloat.
+4. **Tests & lightweight memory:** Add or update focused tests for new behavior, failure modes, and regressions. Run `npm test`, `npm run typecheck`, and `git diff --check` (plus `npm run build:site` when touching frontend, Worker routing, or build config). When changing frontend assets/imports included in the ChatGPT Sites bundle, its Worker import graph, or the Sites packager, also run `npm run build:chatgpt-sites` and `npm run validate:chatgpt-sites`. Update only the relevant section of `MEMORY.md` when a feature adds durable contracts, migrations, or gotchas—skip changelog-style bloat.
 
 ## Git rules
 
@@ -52,8 +52,11 @@ npm run test:unit
 npm run test:integration
 npm run typecheck
 npm run build:site
+npm run build:chatgpt-sites
+npm run validate:chatgpt-sites
 git diff --check
 ```
 
+- Run the ChatGPT Sites build and validator when a change affects its frontend assets or imports, Worker bundle graph, or packager. CI also runs both commands on pull requests and pushes to `dev` and `main`.
 - Use `npm run dev:api` + `npm run dev:frontend` (`https://localhost:5173/`) for local browser work; run `npm run db:migrate:local` deliberately on persistent local D1 (integration tests use ephemeral D1).
 - Do not deploy, run remote migrations, touch remote resources, or send real emails unless explicitly requested and configured. Local/workerd/jsdom passes do not certify remote D1, production CPU/Cron timing, or real email delivery.

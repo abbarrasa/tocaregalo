@@ -22,6 +22,15 @@ export async function handleHttpApplication(
 ): Promise<Response> {
   const route = resolveHttpRoute(request);
   if (route === 'health') return Response.json({ status: 'ok' });
+  if (route === 'public-config') {
+    if (request.method !== 'GET') return Response.json({ error: 'Method not allowed' }, {
+      status: 405,
+      headers: { Allow: 'GET', 'Cache-Control': 'no-store' },
+    });
+    return Response.json({ localCountryPhonePrefix: env.LOCAL_COUNTRY_PHONE_PREFIX ?? '+34' }, {
+      headers: { 'Cache-Control': 'no-store' },
+    });
+  }
 
   try {
     const sessions = new SessionService(new SessionsRepository(env.DB), new SystemClock(), new WebCryptoSessionTokenSecurity());

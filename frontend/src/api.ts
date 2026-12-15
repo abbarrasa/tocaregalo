@@ -8,12 +8,14 @@ export type Account = Readonly<{
 export type RegistrationInput = Readonly<{
   name: string; email: string; password: string; lastName?: string; phone?: string;
 }>;
+export type PublicConfiguration = Readonly<{ localCountryPhonePrefix: string }>;
 export type ProfileUpdateInput = Readonly<{
   name: string; email: string; lastName?: string; phone?: string;
   currentPassword?: string; newPassword?: string;
 }>;
 export type ProfileUpdateResult = Readonly<{ account: Account; passwordChanged: boolean }>;
 export interface AuthClient {
+  publicConfiguration(): Promise<PublicConfiguration>;
   me(): Promise<Account>;
   startSocialLogin(provider: 'google'): void;
   login(identifier: string, password: string): Promise<void>;
@@ -49,6 +51,12 @@ export function authClientFor(http: HttpClient): AuthClient {
     const response = await http.request(path, body, csrf); await response.body?.cancel();
   }
   return {
+    async publicConfiguration() {
+      const value = await readJson(await http.request('/api/public-config'));
+      if (!object(value) || typeof value.localCountryPhonePrefix !== 'string'
+        || !/^\+\d{1,3}$/.test(value.localCountryPhonePrefix)) throw new ApiError(502);
+      return { localCountryPhonePrefix: value.localCountryPhonePrefix };
+    },
     startSocialLogin(provider) {
       globalThis.location.assign(socialLoginPath(provider));
     },

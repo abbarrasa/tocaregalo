@@ -8,8 +8,10 @@ const dist = join(root, 'dist');
 const types = new Map([
   ['.html', 'text/html; charset=utf-8'], ['.js', 'text/javascript; charset=utf-8'],
   ['.css', 'text/css; charset=utf-8'], ['.svg', 'image/svg+xml'],
+  ['.webp', 'image/webp'],
   ['.txt', 'text/plain; charset=utf-8'], ['.xml', 'application/xml; charset=utf-8'],
 ]);
+const binaryTypes = new Set(['image/webp']);
 const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
 const run = (script, args) => execFileSync(process.execPath, [join(root, script), ...args], {
   cwd: root, env, stdio: 'inherit',
@@ -26,7 +28,13 @@ async function assetsIn(directory, base = directory) {
     if (!type || route === '/health' || route === '/api' || route.startsWith('/api/')) {
       throw new Error('Unsupported or reserved asset: ' + route);
     }
-    assets.push([route, { type, body: await readFile(path, 'utf8') }]);
+    const contents = await readFile(path);
+    const binary = binaryTypes.has(type);
+    assets.push([route, {
+      type,
+      encoding: binary ? 'base64' : 'utf8',
+      body: binary ? contents.toString('base64') : contents.toString('utf8'),
+    }]);
   }
   return assets;
 }
@@ -55,7 +63,10 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
     }
-    return new Response(request.method === 'HEAD' ? null : asset.body, {
+    const body = asset.encoding === 'base64'
+      ? Uint8Array.from(atob(asset.body), character => character.charCodeAt(0))
+      : asset.body;
+    return new Response(request.method === 'HEAD' ? null : body, {
       headers: { 'Content-Type': asset.type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' },
     });
   },

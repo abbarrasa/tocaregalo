@@ -125,6 +125,32 @@ test('compiled site serves public assets and preserves API routing on one origin
   assert.equal(head.status, 200); assert.equal(await head.text(), '');
   const health = await mf.dispatchFetch(origin + '/health');
   assert.equal(health.status, 200); assert.deepEqual(await health.json(), { status: 'ok' });
+  const publicConfig = await mf.dispatchFetch(origin + '/api/public-config');
+  assert.equal(publicConfig.status, 200);
+  assert.equal(publicConfig.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await publicConfig.json(), { localCountryPhonePrefix: '+34' });
+  const publicConfigMethod = await mf.dispatchFetch(origin + '/api/public-config', { method: 'POST' });
+  assert.equal(publicConfigMethod.status, 405);
+  assert.equal(publicConfigMethod.headers.get('Allow'), 'GET');
+  assert.equal(publicConfigMethod.headers.get('Cache-Control'), 'no-store');
+  await publicConfigMethod.body?.cancel();
+
+  const configuredMf = new Miniflare(convertV4MiniflareOptions({ workers: [{
+    name: 'site-configured-prefix-test', modules: true,
+    script: await readFile(join(output, 'worker.js'), 'utf8'),
+    compatibilityDate: config.compatibility_date, d1Databases: ['DB'],
+    bindings: { ...config.vars, APP_ORIGIN: origin, LOCAL_COUNTRY_PHONE_PREFIX: '+44' },
+    assets: { directory: assets,
+      routerConfig: { has_user_worker: true },
+      assetConfig: { not_found_handling: config.assets.not_found_handling },
+      run_worker_first: config.assets.run_worker_first },
+  }] }));
+  t.after(() => configuredMf.dispose());
+  const configuredPublicConfig = await configuredMf.dispatchFetch(origin + '/api/public-config');
+  assert.equal(configuredPublicConfig.status, 200);
+  assert.equal(configuredPublicConfig.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await configuredPublicConfig.json(), { localCountryPhonePrefix: '+44' });
+
   for (const path of ['/api', '/api/not-found', '/assets/missing.js', '/missing-page']) {
     const response = await mf.dispatchFetch(origin + path, { headers: { 'Sec-Fetch-Mode': 'navigate', Accept: 'text/html' } });
     assert.equal(response.status, 404, path);
