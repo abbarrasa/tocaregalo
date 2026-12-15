@@ -57,6 +57,14 @@ solicitud de eliminación de cuenta se tramita por correo, porque la aplicación
 todavía no ofrece una función automática para borrar la cuenta. El aviso legal no
 publica el NIF; la dirección facilitada aparece solo en dicho aviso.
 
+La página pública `/contacto/` permite enviar consultas sin iniciar sesión. El
+formulario pide nombre, correo, asunto (máximo 200 caracteres) y mensaje (máximo
+2500). El servidor limita a cinco envíos por IP cada 15 minutos y entrega el
+correo a `support@tocaregalo.es` mediante Resend, usando la dirección indicada
+como `Reply-To`. TocaRegalo no guarda los campos del formulario en D1 ni en sus
+logs; Resend y el buzón de soporte procesan y pueden conservar el mensaje según
+sus propias políticas. La política de privacidad describe este tratamiento.
+
 Después de `npm ci`, iniciar en dos terminales:
 
 ```sh

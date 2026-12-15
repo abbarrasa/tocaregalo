@@ -1,6 +1,6 @@
 # TocaRegalo project memory
 
-Last updated: 2026-12-15. Dated handoff — verify current `git status` and files before editing. Supersedes earlier historical assumptions where newer migrations/features exist.
+Last updated: 2026-12-16. Dated handoff — verify current `git status` and files before editing. Supersedes earlier historical assumptions where newer migrations/features exist.
 
 ## Product & architectural baseline
 
@@ -20,6 +20,7 @@ Last updated: 2026-12-15. Dated handoff — verify current `git status` and file
 - **Registered invitation suggestions:** owner invitation form reuses the recipient email field and requests `GET /api/groups/:groupId/invitation-suggestions?prefix=...` from three characters, returning at most eight normalized emails by case-insensitive prefix. The route requires a session and group ownership, responds no-store, and allows 30 searches per owner per 15-minute window using a distinct hashed counter key. Treat this as account-existence disclosure; do not return names or other account data, and preserve sending invitations to unregistered valid email addresses.
 - **Registration phone input:** `frontend/src/PhoneInput.vue` wraps `@intl-tel-input/vue`, emits normalized international numbers, and validates on the client. `GET /api/public-config` exposes `LOCAL_COUNTRY_PHONE_PREFIX` (default `+34`) with `Cache-Control: no-store`; registration omits an empty optional phone.
 - **Email:** `MailDelivery` is provider-neutral; templates escape HTML and provide text alternatives. Resend configuration and routing stay in its adapter. Local test calls are intercepted; no real delivery has been certified.
+- **Public contact:** `/contacto/` is indexable and available without a session. `POST /api/contact` requires the configured HTTPS Origin, validates name/email/subject/message (limits 100/254/200/2500 characters), and limits each IP to five attempts per 15-minute window using only a hashed rate-limit key in D1. It sends through Resend to `support@tocaregalo.es`, with the visitor's email as `Reply-To`; form fields are not persisted by TocaRegalo or included in application logs. Privacy notice identifies Resend and the support inbox as recipients/processors. No delivery to the real mailbox has been certified.
 - Draw notification emails use `APP_PUBLIC_URL` (for example `https://localhost:5173/app/` locally and `https://tocaregalo.es/app/` in production) plus the private hash route `#events/<event-id>`. Separate durable notices cover new assignments, invalidated/closed draws and removed group members; emails never include assignment details. The scheduled processor handles at most 20 combined email notices per run, and assignment access still requires the authenticated application.
 - **Secrets and production:** No remote deployment/migrations, production secrets, real delivery testing, or production Argon2/Cron capacity certification. Do not infer the 60-second closure objective from the Cron cadence.
 

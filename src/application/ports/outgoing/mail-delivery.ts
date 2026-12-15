@@ -3,6 +3,7 @@ export type OutgoingEmail = Readonly<{
   subject: string;
   text: string;
   html: string;
+  replyTo?: string;
 }>;
 
 /** Provider-neutral boundary for delivering a fully composed email. */

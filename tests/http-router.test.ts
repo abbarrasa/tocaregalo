@@ -31,6 +31,7 @@ test('HTTP router preserves exact endpoint selection and session fallback', () =
     ['/api/password-recovery/confirm', 'password-recovery', 'POST'],
     ['/api/email-verification/request', 'email-verification', 'POST'],
     ['/api/register', 'authentication', 'POST'],
+    ['/api/contact', 'contact', 'POST'],
     ['/api/me/profile', 'profile', 'PATCH'],
     ['/api/me', 'session', 'GET'],
     ['/unknown', 'session', 'GET'],
