@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 
 const manifest = JSON.parse(await readFile('.openai/hosting.json', 'utf8'));
@@ -47,6 +48,18 @@ try {
     assert.equal(response.status, 200);
     assert.match(response.headers.get('Content-Type'), type);
     assert.ok((await response.text()).length > 0);
+  }
+  const appCssText = await (await mf.dispatchFetch(origin + appCss)).text();
+  const flagPaths = [...appCssText.matchAll(/url\(["']?(\/assets\/flags(?:@2x)?-[^"')]+\.webp)["']?\)/g)]
+    .map(match => match[1]);
+  assert.equal(flagPaths.length, 2, 'Expected both intl-tel-input WebP flag assets in the app stylesheet');
+  for (const path of flagPaths) {
+    const highResolution = path.includes('flags@2x-');
+    const sourcePath = join('node_modules/intl-tel-input/dist/img', highResolution ? 'flags@2x.webp' : 'flags.webp');
+    const response = await mf.dispatchFetch(origin + path);
+    assert.equal(response.status, 200, 'Expected a served flag asset at ' + path);
+    assert.equal(response.headers.get('Content-Type'), 'image/webp');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(sourcePath));
   }
   const robots = await mf.dispatchFetch(origin + '/robots.txt');
   assert.equal(robots.status, 200);
