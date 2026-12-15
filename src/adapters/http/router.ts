@@ -22,7 +22,8 @@ export function resolveHttpRoute(request: Request): HttpRoute {
   if (/^\/api\/events\/[^/]+\/recipient$/.test(pathname)) return 'recipient';
   if (/^\/api\/events\/[^/]+\/(draw|close)$/.test(pathname)) return 'event-lifecycle';
   if (/^\/api\/groups\/[^/]+\/members(?:\/[^/]+)?$/.test(pathname)) return 'members';
-  if (/^\/api\/groups\/[^/]+\/invitations$/.test(pathname) || pathname === '/api/invitations/accept') return 'invitations';
+  if (/^\/api\/groups\/[^/]+\/invitations$/.test(pathname)
+    || pathname === '/api/invitations/accept' || pathname === '/api/invitations/member') return 'invitations';
   if (pathname === '/api/auth/google/start' || pathname === '/api/auth/google/callback') return 'social-auth';
   if (/^\/api\/groups\/[^/]+\/events$/.test(pathname) || pathname.startsWith('/api/events/')) return 'events';
   if (pathname === '/api/groups' || pathname.startsWith('/api/groups/')) return 'groups';

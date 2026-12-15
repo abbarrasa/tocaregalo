@@ -31,6 +31,8 @@ test('invitation use case authorizes before quotas and invalidates only the fail
   let invalidated = '';
   const store: InvitationStore = {
     async isOwner() { return owner; },
+    async memberInvitationTarget() { return null; },
+    async issueForMember() { return null; },
     async issue(group, actor, email, hash, created, expires) {
       assert.equal(group, 'group'); assert.equal(actor, 'owner'); assert.equal(email, 'alice@example.test');
       assert.equal(created, 1000); assert.equal(expires, 1000 + invitationLifetimeMs);
@@ -50,6 +52,43 @@ test('invitation use case authorizes before quotas and invalidates only the fail
   allowed = true;
   await assert.rejects(service.request('owner', 'group', 'Alice@example.test'), InvitationDeliveryError);
   assert.equal(invalidated, issuedHash);
+});
+
+test('member invitations authorize source and destination, apply quota and reuse invitation delivery', async () => {
+  let target: { email: string } | { kind: 'already-member' } | null = { email: 'member@example.test' };
+  let issueResult: Awaited<ReturnType<InvitationStore['issueForMember']>> = { kind: 'issued', email: 'member@example.test', groupName: 'Destination' };
+  let quotaCalls = 0; let mailCalls = 0; let invalidateCalls = 0;
+  const store: InvitationStore = {
+    async isOwner() { return false; },
+    async memberInvitationTarget(source, actor, member, destination) {
+      assert.deepEqual([source, actor, member, destination], ['source', 'owner', 'member', 'destination']);
+      return target;
+    },
+    async issue() { return null; },
+    async issueForMember(source, destination, actor, member) {
+      assert.deepEqual([source, destination, actor, member], ['source', 'destination', 'owner', 'member']);
+      return issueResult;
+    },
+    async invalidate() { invalidateCalls++; }, async consume() { return false; },
+  };
+  const service = new InvitationService(store, { async send(message) {
+    mailCalls++; assert.equal(message.email, 'member@example.test'); assert.equal(message.groupName, 'Destination');
+  } }, { async allowInvitation(actor, group, email) {
+    quotaCalls++; assert.deepEqual([actor, group, email], ['owner', 'destination', 'member@example.test']); return true;
+  } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 }, { generate: () => 'unused' });
+  assert.equal(await service.inviteMember('owner', 'source', 'owner', 'destination'), 'not-found');
+  assert.equal(await service.inviteMember('owner', 'source', 'member', 'destination'), 'sent');
+  assert.equal(await service.inviteMember('owner', 'source', 'member', 'destination'), 'sent');
+  assert.equal(quotaCalls, 2); assert.equal(mailCalls, 2);
+  target = { kind: 'already-member' };
+  assert.equal(await service.inviteMember('owner', 'source', 'member', 'destination'), 'already-member');
+  assert.equal(quotaCalls, 2);
+  target = { email: 'member@example.test' }; issueResult = { kind: 'already-member' };
+  assert.equal(await service.inviteMember('owner', 'source', 'member', 'destination'), 'already-member');
+  assert.equal(mailCalls, 2);
+  issueResult = null;
+  assert.equal(await service.inviteMember('owner', 'source', 'member', 'destination'), 'not-found');
+  assert.equal(invalidateCalls, 0);
 });
 
 test('invitation sender uses distinct text, stored group context and tracking-free transport', async () => {

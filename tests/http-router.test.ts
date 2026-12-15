@@ -25,6 +25,7 @@ test('HTTP router preserves exact endpoint selection and session fallback', () =
     ['/health', 'session', 'POST'],
     ['/api/auth/google/start', 'social-auth', 'GET'],
     ['/api/invitations/accept', 'invitations', 'POST'],
+    ['/api/invitations/member', 'invitations', 'POST'],
     ['/api/password-recovery/confirm', 'password-recovery', 'POST'],
     ['/api/email-verification/request', 'email-verification', 'POST'],
     ['/api/register', 'authentication', 'POST'],

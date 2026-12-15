@@ -950,6 +950,28 @@ automáticos y la limpieza de invitaciones caducadas quedan para otros alcances.
 El listado y la revocación se describen
 a continuación.
 
+### Invitar a un miembro de un grupo compartido
+
+`POST /api/invitations/member`, JSON
+`{ "sourceGroupId": "…", "memberAccountId": "…", "destinationGroupId": "…" }`,
+permite invitar por correo a una cuenta que ya pertenece a un grupo compartido.
+Requiere sesión, Origin HTTPS configurado y `X-CSRF-Token`. El servidor comprueba
+que el actor y el miembro pertenecen al grupo de origen y que el actor es
+propietario del grupo destino. La comprobación y emisión vuelven a ejecutarse en
+la escritura D1. Si la persona ya pertenece al destino no se emite ni envía otra
+invitación: responde 409 con `code: "already_member"`. Las combinaciones
+inaccesibles o que hayan cambiado responden 404; se conservan el rate limit
+existente por grupo/correo y los errores genéricos de entrega.
+
+El correo se resuelve desde la cuenta en el servidor y no se añade a la respuesta
+del listado de miembros ni a la respuesta de esta operación. Un envío aceptado
+devuelve 202 y usa la plantilla estándar; una invitación pendiente se renueva y
+el código anterior deja de ser válido. La persona acepta con su sesión habitual,
+iniciando sesión antes si hace falta. En la interfaz, el propietario elige
+explícitamente el grupo destino incluso si solo tiene uno; después del envío se
+abre ese grupo y se muestra el resultado. No requiere migración ni una plantilla
+de correo nueva.
+
 ### Administrar invitaciones
 
 El propietario del grupo puede consultar y revocar invitaciones:

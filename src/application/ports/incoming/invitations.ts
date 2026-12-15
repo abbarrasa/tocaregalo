@@ -2,6 +2,8 @@ import type { PageInput } from '../../../domain/pagination.ts';
 
 export interface InvitationActions {
   request(actorAccountId: string, groupId: string, email: string): Promise<'sent' | 'not-found' | 'limited'>;
+  inviteMember(actorAccountId: string, sourceGroupId: string, memberAccountId: string,
+    destinationGroupId: string): Promise<'sent' | 'not-found' | 'already-member' | 'limited'>;
   accept(actorAccountId: string, token: string): Promise<boolean>;
 }
 

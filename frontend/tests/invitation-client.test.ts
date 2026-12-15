@@ -16,15 +16,19 @@ describe('invitation HTTP contract', () => {
     await clients.auth.me();
     await clients.invitations.list('group /?', 'a+b@example.test');
     await clients.invitations.send('group /?', invitation.email);
+    await clients.invitations.inviteMember('source group', 'member/1', 'destination');
     await clients.invitations.revoke('group /?', invitation.email);
     await clients.invitations.accept('a'.repeat(64));
     expect(requests[1].path).toBe('/api/groups/group%20%2F%3F/invitations?limit=20&cursor=a%2Bb%40example.test');
     expect(new Headers(requests[1].options.headers).has('X-CSRF-Token')).toBe(false);
-    expect(requests[2].options.method).toBe('POST'); expect(requests[3].options.method).toBe('DELETE');
+    expect(requests[2].options.method).toBe('POST'); expect(requests[3].options.method).toBe('POST');
+    expect(requests[3].path).toBe('/api/invitations/member');
+    expect(requests[3].options.body).toBe(JSON.stringify({ sourceGroupId: 'source group', memberAccountId: 'member/1', destinationGroupId: 'destination' }));
+    expect(requests[4].options.method).toBe('DELETE');
     expect(requests[2].options.body).toBe(JSON.stringify({ email: invitation.email }));
-    expect(requests[3].options.body).toBe(JSON.stringify({ email: invitation.email }));
-    expect(requests[4].path).toBe('/api/invitations/accept');
-    expect(requests[4].options.body).toBe(JSON.stringify({ token: 'a'.repeat(64) }));
+    expect(requests[4].options.body).toBe(JSON.stringify({ email: invitation.email }));
+    expect(requests[5].path).toBe('/api/invitations/accept');
+    expect(requests[5].options.body).toBe(JSON.stringify({ token: 'a'.repeat(64) }));
     for (const request of requests.slice(2)) {
       expect(new Headers(request.options.headers).get('X-CSRF-Token')).toBe('proof');
       expect(request.options.credentials).toBe('same-origin'); expect(request.options.cache).toBe('no-store');

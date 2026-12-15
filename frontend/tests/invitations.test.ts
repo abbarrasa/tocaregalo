@@ -21,6 +21,7 @@ function clients() {
   const invitations = {
     list: vi.fn<InvitationClient['list']>().mockResolvedValue({ items: [pending], nextCursor: null }),
     send: vi.fn<InvitationClient['send']>().mockResolvedValue(undefined),
+    inviteMember: vi.fn<InvitationClient['inviteMember']>().mockResolvedValue(undefined),
     revoke: vi.fn<InvitationClient['revoke']>().mockResolvedValue(undefined),
     accept: vi.fn<InvitationClient['accept']>().mockResolvedValue(undefined),
   };
@@ -41,6 +42,10 @@ async function input(id: string, value: string) {
   const field = document.querySelector('#' + id); if (!(field instanceof HTMLInputElement)) throw new Error('Missing field');
   field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); await nextTick();
 }
+async function select(id: string, value: string) {
+  const field = document.querySelector('#' + id); if (!(field instanceof HTMLSelectElement)) throw new Error('Missing select field');
+  field.value = value; field.dispatchEvent(new Event('change', { bubbles: true })); await nextTick();
+}
 async function submit(id: string) {
   document.querySelector('#' + id)?.closest('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await nextTick();
 }
@@ -54,6 +59,57 @@ beforeEach(() => { history.replaceState(null, '', '/#groups/g'); localStorage.cl
 afterEach(() => { app?.unmount(); app = undefined; document.body.replaceChildren(); });
 
 describe('invitation screens', () => {
+  it('requires choosing a destination and navigates to it after inviting an existing member', async () => {
+    const value = clients();
+    const destination = { id: 'destination', name: 'Family', ownerAccountId: 'self', createdAtMs: 2 };
+    const participantGroup = { id: 'source', name: 'Friends', ownerAccountId: 'someone-else', createdAtMs: 1 };
+    value.groups.find.mockImplementation(async id => id === destination.id ? destination : participantGroup);
+    value.groups.list.mockResolvedValueOnce({ items: [{ ...destination, ownerAccountId: 'someone-else' }], nextCursor: 'next' })
+      .mockResolvedValueOnce({ items: [destination], nextCursor: null });
+    value.groups.members.mockResolvedValue({ items: [
+      { accountId: 'self', displayName: 'Self', joinedAtMs: 1, isOwner: false },
+      { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false },
+    ], nextCursor: null });
+    history.replaceState(null, '', '/#groups/source'); await mount(value);
+    await vi.waitFor(() => expect(text()).toContain('Ana'));
+    expect(text()).not.toContain('Invitar a Self');
+    button('Invitar a Ana a otro grupo').click(); await nextTick();
+    await vi.waitFor(() => expect(document.querySelector('#member-invitation-destination')).not.toBeNull());
+    const destinationSelect = document.querySelector('#member-invitation-destination');
+    if (!(destinationSelect instanceof HTMLSelectElement)) throw new Error('Missing destination selector');
+    expect(destinationSelect.value).toBe('');
+    expect(button('Enviar invitación').disabled).toBe(true);
+    await select('member-invitation-destination', destination.id);
+    button('Enviar invitación').click();
+    await vi.waitFor(() => expect(location.hash).toBe('#groups/destination'));
+    expect(value.invitations.inviteMember).toHaveBeenCalledExactlyOnceWith('source', 'member', 'destination');
+    expect(text()).toContain('Resend ha aceptado la invitación de Ana al grupo Family');
+    await vi.waitFor(() => expect(value.groups.find).toHaveBeenLastCalledWith('destination'));
+  });
+  it('keeps the destination selector open when the member already belongs to that group', async () => {
+    const value = clients(); const member = { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false };
+    value.groups.members.mockResolvedValue({ items: [member], nextCursor: null });
+    value.groups.list.mockResolvedValue({ items: [{ id: 'g', name: 'Friends', ownerAccountId: 'self', createdAtMs: 1 }], nextCursor: null });
+    value.invitations.inviteMember.mockRejectedValue(new ApiError(409, 'already_member'));
+    await mount(value); await vi.waitFor(() => expect(text()).toContain('Ana'));
+    button('Invitar a Ana a otro grupo').click(); await nextTick();
+    await select('member-invitation-destination', 'g'); button('Enviar invitación').click();
+    await vi.waitFor(() => expect(text()).toContain('Ana ya pertenece al grupo Friends'));
+    expect(location.hash).toBe('#groups/g'); expect(document.querySelector('#member-invitation-destination')).not.toBeNull();
+    expect(value.invitations.inviteMember).toHaveBeenCalledExactlyOnceWith('g', 'member', 'g');
+  });
+  it('keeps the destination selector open and displays delivery errors without retrying', async () => {
+    const value = clients(); const member = { accountId: 'member', displayName: 'Ana', joinedAtMs: 2, isOwner: false };
+    value.groups.members.mockResolvedValue({ items: [member], nextCursor: null });
+    value.groups.list.mockResolvedValue({ items: [{ id: 'g', name: 'Friends', ownerAccountId: 'self', createdAtMs: 1 }], nextCursor: null });
+    value.invitations.inviteMember.mockRejectedValue(new ApiError(503));
+    await mount(value); await vi.waitFor(() => expect(text()).toContain('Ana'));
+    button('Invitar a Ana a otro grupo').click(); await nextTick();
+    await select('member-invitation-destination', 'g'); button('Enviar invitación').click();
+    await vi.waitFor(() => expect(text()).toContain('servicio no está disponible'));
+    expect(location.hash).toBe('#groups/g'); expect(document.querySelector('#member-invitation-destination')).not.toBeNull();
+    expect(value.invitations.inviteMember).toHaveBeenCalledExactlyOnceWith('g', 'member', 'g');
+  });
   it('does not render or query invitation administration for a participant', async () => {
     const value = clients(); value.groups.find.mockResolvedValue({ id: 'g', name: 'Friends', ownerAccountId: 'other', createdAtMs: 1 });
     await mount(value); await vi.waitFor(() => expect(text()).toContain('Miembros del grupo'));

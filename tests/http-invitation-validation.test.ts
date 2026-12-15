@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { AuthInputError } from '../src/domain/authentication.ts';
-import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput } from '../src/adapters/http/validation/invitations.ts';
+import { invitationAcceptanceToken, invitationEmailInput, invitationPageInput, memberInvitationInput } from '../src/adapters/http/validation/invitations.ts';
 
 test('invitation email parser checks the JSON field and delegates normalization to the domain', () => {
   assert.equal(invitationEmailInput({ email: ' Alice@EXAMPLE.TEST ' }), 'alice@example.test');
@@ -16,6 +16,17 @@ test('invitation acceptance parser preserves invalid body errors and returns onl
   for (const value of [null, [], 'invalid body']) assert.throws(() => invitationAcceptanceToken(value), AuthInputError);
   for (const value of [{}, { token: 1 }, { token: 'bad-token' }]) {
     assert.equal(invitationAcceptanceToken(value), null);
+  }
+});
+
+test('member invitation parser accepts only bounded non-empty group and account IDs', () => {
+  assert.deepEqual(memberInvitationInput({ sourceGroupId: 'source', memberAccountId: 'member', destinationGroupId: 'target' }), {
+    sourceGroupId: 'source', memberAccountId: 'member', destinationGroupId: 'target',
+  });
+  for (const value of [null, [], {}, { sourceGroupId: 'source', memberAccountId: '', destinationGroupId: 'target' },
+    { sourceGroupId: ' ', memberAccountId: 'member', destinationGroupId: 'target' },
+    { sourceGroupId: 'source', memberAccountId: 'member', destinationGroupId: 'x'.repeat(257) }]) {
+    assert.throws(() => memberInvitationInput(value), AuthInputError);
   }
 });
 

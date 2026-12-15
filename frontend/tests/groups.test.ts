@@ -28,7 +28,7 @@ const auth: AuthClient = {
 async function mount(groups: GroupClient, invitationList = vi.fn().mockResolvedValue({ items: [], nextCursor: null })) {
   const host = document.createElement('div'); document.body.append(host);
   app = createApp(App, { client: auth, groupClient: groups, invitationClient: {
-    list: invitationList, async send() {}, async revoke() {}, async accept() {},
+    list: invitationList, async send() {}, async inviteMember() {}, async revoke() {}, async accept() {},
   } }); app.mount(host);
   await vi.waitFor(() => expect(document.querySelector('.loading-state')).toBeNull()); await nextTick();
 }
@@ -112,7 +112,7 @@ describe('group screens', () => {
     client.removeMember.mockReturnValue(removal.promise);
     const host = document.createElement('div'); document.body.append(host);
     app = createApp(GroupDetail, { groupId: 'own', actorId: 'self', client, onExpired: expired,
-      invitationClient: { async list() { return { items: [], nextCursor: null }; }, async send() {}, async revoke() {}, async accept() {} } });
+      invitationClient: { async list() { return { items: [], nextCursor: null }; }, async send() {}, async inviteMember() {}, async revoke() {}, async accept() {} } });
     app.mount(host); await vi.waitFor(() => expect(text()).toContain('Ana'));
     button('Retirar Ana').click(); await nextTick(); button('Confirmar retirada').click(); await nextTick();
     app.unmount(); app = undefined; removal.reject(new ApiError(401)); await nextTick(); await nextTick();
