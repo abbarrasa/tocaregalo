@@ -1,21 +1,21 @@
 import { notificationLeaseMs, notificationRetryBaseMs } from '../domain/draw-notifications.ts';
 import { nextDeliveryAt } from '../domain/timing.ts';
 import { requireTimestamp } from '../domain/validation.ts';
-import type { DrawNotificationMessage } from '../domain/draw-notifications.ts';
+import type { NotificationMessage } from '../domain/draw-notifications.ts';
 import type { DrawNotificationStore } from './ports/outgoing/draw-notification-store.ts';
-import type { DrawNotificationSender } from './ports/outgoing/message-senders.ts';
+import type { NotificationSender } from './ports/outgoing/message-senders.ts';
 import type { IdGenerator } from './ports/outgoing/id-generator.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
 
 export type { DrawNotificationStore } from './ports/outgoing/draw-notification-store.ts';
-export type { DrawNotificationSender } from './ports/outgoing/message-senders.ts';
+export type { NotificationSender } from './ports/outgoing/message-senders.ts';
 
 export class DrawNotificationService {
   private readonly store: DrawNotificationStore;
-  private readonly sender: DrawNotificationSender;
+  private readonly sender: NotificationSender;
   private readonly ids: IdGenerator;
   private readonly clock: Clock;
-  constructor(store: DrawNotificationStore, sender: DrawNotificationSender, ids: IdGenerator, clock: Clock) {
+  constructor(store: DrawNotificationStore, sender: NotificationSender, ids: IdGenerator, clock: Clock) {
     this.store = store; this.sender = sender; this.ids = ids; this.clock = clock;
   }
 

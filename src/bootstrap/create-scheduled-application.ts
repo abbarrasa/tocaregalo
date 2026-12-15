@@ -25,5 +25,5 @@ export async function runScheduledApplication(env: ScheduledApplicationEnvironme
   console.info('Scheduled event processing', JSON.stringify(report));
   const notifications = await new DrawNotificationService(new DrawNotificationsRepository(env.DB),
     new DrawNotificationEmailSender(createMailDelivery(env), env.APP_PUBLIC_URL), new UuidGenerator(), new SystemClock()).run();
-  console.info('Draw notification processing', JSON.stringify(notifications));
+  console.info('Email notification processing', JSON.stringify(notifications));
 }

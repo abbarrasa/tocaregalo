@@ -13,8 +13,8 @@ export interface InvitationSender {
   send(message: InvitationMessage): Promise<void>;
 }
 
-export type { DrawNotificationMessage } from '../../../domain/draw-notifications.ts';
+export type { NotificationMessage } from '../../../domain/draw-notifications.ts';
 
-export interface DrawNotificationSender {
-  send(message: import('../../../domain/draw-notifications.ts').DrawNotificationMessage): Promise<void>;
+export interface NotificationSender {
+  send(message: import('../../../domain/draw-notifications.ts').NotificationMessage): Promise<void>;
 }
