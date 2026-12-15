@@ -84,6 +84,22 @@ describe('authentication screens', () => {
     await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
     expect(client.publicConfiguration).toHaveBeenCalledOnce();
   });
+  it('submits a national number with the configured non-default country code', async () => {
+    const client = clientStub();
+    client.publicConfiguration.mockResolvedValue({ localCountryPhonePrefix: '+44' });
+    await mount(client); await page('#register');
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+44'));
+    await input('name', 'Inés'); await input('email', account.email);
+    await input('phone', '7400 123456');
+    element('#phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+    await input('password', '123456'); await input('confirm', '123456');
+    await submit();
+    await vi.waitFor(() => expect(client.register).toHaveBeenCalled());
+    expect(client.register).toHaveBeenCalledWith({
+      name: 'Inés', email: account.email, password: '123456', phone: '+447400123456',
+    });
+  });
   it('normalizes a valid phone number before registering', async () => {
     const client = clientStub(); await mount(client); await page('#register');
     await input('name', 'Inés'); await input('email', account.email);
@@ -152,6 +168,26 @@ describe('authentication screens', () => {
     await vi.waitFor(() => expect(client.updateProfile).toHaveBeenCalledWith({
       name: 'Inés Modificada', email: account.email,
     }));
+  });
+  it('submits a national number with the manually selected country code in the profile', async () => {
+    const client = clientStub(); client.me.mockResolvedValue(account);
+    await mount(client);
+    const edit = [...document.querySelectorAll('button')].find(item => item.textContent === 'Modificar datos');
+    edit?.click(); await nextTick();
+
+    element('.iti__selected-country', HTMLButtonElement).click();
+    element('[data-iso2="fr"]', HTMLElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.iti__selected-dial-code')?.textContent).toBe('+33'));
+    await input('profile-phone', '612345678');
+    element('#profile-phone', HTMLInputElement).dispatchEvent(new Event('change', { bubbles: true }));
+    await nextTick();
+
+    const form = [...document.querySelectorAll('form')].find(item => item.textContent?.includes('Guardar datos'));
+    form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(client.updateProfile).toHaveBeenCalled());
+    expect(client.updateProfile).toHaveBeenCalledWith({
+      name: account.displayName, email: account.email, phone: '+33612345678',
+    });
   });
   it('offers Google only on login and starts its OAuth route through the auth client', async () => {
     const client = clientStub(); await mount(client);
