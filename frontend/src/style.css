@@ -42,6 +42,9 @@ body{margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.0
 .phone-input input[type="tel"].is-invalid{border-color:var(--bs-form-invalid-border-color,#dc3545)!important}
 .phone-input input[type="tel"].is-invalid:focus{box-shadow:0 0 0 .2rem var(--bs-form-invalid-shadow,rgb(220 53 69 / 25%))!important}
 .phone-input .iti__search-input:focus{border-color:#cdbcc5!important;outline:0!important;box-shadow:none!important}
+.phone-input .iti:has(.iti__selected-country:focus-visible) input[type="tel"]{border-color:var(--plum)!important;box-shadow:0 0 0 .2rem #55254524!important}
+.phone-input .iti__selected-country:focus-visible{outline:0!important;box-shadow:none!important}
+.phone-input .iti__selected-country:focus-visible .iti__selected-country-primary{background-color:var(--iti-hover-color)!important}
 
 /* Keep the application shell aligned with the public landing page header/footer. */
 .masthead{min-height:84px;gap:24px}
