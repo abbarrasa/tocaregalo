@@ -28,6 +28,7 @@ MODE="interactive"
 RELEASE_TAG=""
 RELEASE_COMMIT=""
 MIGRATION_PLAN_FILE=""
+PLAINTEXT_BACKUP_TO_CLEAN=""
 
 usage() {
   cat <<'EOF'
@@ -55,6 +56,13 @@ done
 fail() {
   printf 'ERROR: %s\n' "$*" >&2
   exit 1
+}
+
+cleanup_plaintext_backup() {
+  if [[ -n "${PLAINTEXT_BACKUP_TO_CLEAN}" ]]; then
+    rm -f -- "${PLAINTEXT_BACKUP_TO_CLEAN}"
+    PLAINTEXT_BACKUP_TO_CLEAN=""
+  fi
 }
 
 section() {
@@ -176,6 +184,9 @@ dry_run() {
 
 create_backup() {
   section 'Back up production D1 before migrations'
+  if [[ "${MODE}" == deploy ]]; then
+    [[ -n "${D1_BACKUP_ENCRYPTION_KEY:-}" ]] || fail 'D1_BACKUP_ENCRYPTION_KEY is required for CI deployments.'
+  fi
   local backup_file
   if [[ -n "${TOCAREGALO_BACKUP_FILE:-}" ]]; then
     backup_file="${TOCAREGALO_BACKUP_FILE}"
@@ -184,15 +195,20 @@ create_backup() {
     install -d -m 700 "${BACKUP_DIR}"
     backup_file="${BACKUP_DIR}/tocaregalo-prod-before-migrations-$(date +%Y%m%d-%H%M%S).sql"
   fi
+  if [[ "${MODE}" == deploy ]]; then
+    PLAINTEXT_BACKUP_TO_CLEAN="${backup_file}"
+    trap cleanup_plaintext_backup EXIT
+  fi
   umask 077
   npx wrangler d1 export "${DATABASE}" --remote --output "${backup_file}" --config "${CONFIG}"
   chmod 600 "${backup_file}"
 
   if [[ "${MODE}" == deploy ]]; then
-    [[ -n "${D1_BACKUP_ENCRYPTION_KEY:-}" ]] || fail 'D1_BACKUP_ENCRYPTION_KEY is required for CI deployments.'
     local encrypted_file="${backup_file}.enc"
     node "${SCRIPT_DIR}/encrypt-d1-export.mjs" "${backup_file}" "${encrypted_file}"
     rm -f -- "${backup_file}"
+    PLAINTEXT_BACKUP_TO_CLEAN=""
+    trap - EXIT
     backup_file="${encrypted_file}"
     if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
       printf 'backup_path=%s\n' "${backup_file}" >>"${GITHUB_OUTPUT}"
@@ -255,6 +271,7 @@ run_preflight() {
 }
 
 run_ci_deploy() {
+  [[ -n "${D1_BACKUP_ENCRYPTION_KEY:-}" ]] || fail 'D1_BACKUP_ENCRYPTION_KEY is required for CI deployments.'
   section 'Deploy approved release'
   verify_release_checkout
   install_dependencies
