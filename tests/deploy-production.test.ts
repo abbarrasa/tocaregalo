@@ -47,6 +47,7 @@ esac
   await writeFile(join(bin, 'npm'), `#!/usr/bin/env bash
 if [[ "$1" == --version ]]; then printf '10.0.0\\n'; exit 0; fi
 [[ "$1" == ci ]] && exit 0
+[[ "$1" == run && "$2" == build:frontend ]] && exit 0
 exit 97
 `, { mode: 0o700 });
   await writeFile(join(bin, 'npx'), `#!/usr/bin/env bash
