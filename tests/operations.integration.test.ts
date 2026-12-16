@@ -75,7 +75,7 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   assert.equal(redraw.queued, 1); assert.equal(redraw.runnable, 1); assert.equal(redraw.oldest_closure_delay_ms, null);
   const notices = await noticeHealth(); assert.equal(notices.length, 5);
   const pending = notices.find(row => row.status === 'pending'); assert.ok(pending);
-  assert.equal(pending.total, 9); assert.equal(pending.due, 8);
+  assert.equal(pending.total, 2); assert.equal(pending.due, 1);
   const sending = notices.find(row => row.status === 'sending'); assert.ok(sending);
   assert.equal(sending.total, 2); assert.equal(sending.expired_leases, 1);
   assert.equal(notices.find(row => row.status === 'failed')?.maximum_known_failures, 6);

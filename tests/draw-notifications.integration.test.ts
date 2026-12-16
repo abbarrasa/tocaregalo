@@ -77,8 +77,11 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
   await applyMigration(db, '0012_draw_notifications.sql');
   await applyMigration(db, '0016_draw_result_notifications.sql');
   await applyMigration(db, '0017_multiple_event_notifications.sql');
+  await applyMigration(db, '0018_close_unavailable_previous_draw.sql');
 
   const unavailableCount = (event: string) => db.prepare('SELECT count(*) AS n FROM draw_unavailable_notifications WHERE event_id = ?').bind(event).first<{ n: number }>();
+  const unavailableCountForDraw = (event: string, draw: string) => db.prepare('SELECT count(*) AS n FROM draw_unavailable_notifications WHERE event_id = ? AND draw_id = ?').bind(event, draw).first<{ n: number }>();
+  const currentDraw = (event: string) => db.prepare('SELECT current_draw_id AS draw FROM events WHERE id = ?').bind(event).first<{ draw: string | null }>();
   const removedCount = (group: string) => db.prepare('SELECT count(*) AS n FROM member_removal_notifications WHERE group_id = ?').bind(group).first<{ n: number }>();
 
   await t.test('upgrade sends no historical mail; new draw publication queues one private notice per participant', async () => {
@@ -109,8 +112,13 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
     await accounts.create({ id: 'extra', email: 'extra@example.test', displayName: 'extra', createdAtMs: now });
     await groups.addMember('redraw-notice', 'owner', 'extra', now);
     assert.equal((await unavailableCount('redraw-notice'))?.n, 3);
-    // The added member invalidates the current draw. The owner's next draw publishes a new version.
-    assert.equal((await lifecycle.execute('owner', 'redraw-notice')).kind, 'ok');
+    const previousDraw = await currentDraw('redraw-notice'); assert.ok(previousDraw?.draw);
+    // Closing this stale event publishes a replacement draw in the same update.
+    assert.equal((await lifecycle.execute('owner', 'redraw-notice', true)).kind, 'ok');
+    const replacementDraw = await currentDraw('redraw-notice'); assert.ok(replacementDraw?.draw);
+    assert.notEqual(replacementDraw.draw, previousDraw.draw);
+    assert.equal((await unavailableCountForDraw('redraw-notice', previousDraw.draw))?.n, 3);
+    assert.equal((await unavailableCountForDraw('redraw-notice', replacementDraw.draw))?.n, 0);
     assert.equal((await count('redraw-notice'))?.n, 4);
     assert.equal((await row('redraw-notice'))?.status, 'pending');
     assert.equal((await row('redraw-notice', 'extra'))?.status, 'pending');
@@ -118,7 +126,7 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
     assert.equal((await row('redraw-notice'))?.status, 'accepted');
     assert.equal((await row('redraw-notice', 'extra'))?.status, 'accepted');
     assert.equal((await db.prepare(`SELECT count(*) AS n FROM draw_unavailable_notifications
-      WHERE event_id = 'redraw-notice' AND status = 'accepted'`).first<{ n: number }>())?.n, 3);
+      WHERE event_id = 'redraw-notice' AND draw_id = ? AND status = 'accepted'`).bind(previousDraw.draw).first<{ n: number }>())?.n, 3);
   });
 
   await t.test('enqueue failure rolls back closure, draw and every notification; successful close does not send synchronously', async () => {
@@ -134,15 +142,16 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
       Cookie: '__Host-tocaregalo_session=' + session.token, Origin: origin, 'X-CSRF-Token': session.csrfToken,
     } });
     assert.equal(response.status, 200); assert.equal(outbound, 0); assert.equal((await count('rollback'))?.n, 3);
-    assert.equal((await unavailableCount('rollback'))?.n, 3);
+    assert.equal((await unavailableCount('rollback'))?.n, 0);
     now = Date.now(); await deliver();
   });
 
-  await t.test('simultaneous closes and processors cannot enqueue or send a notification twice while its lease is valid', async () => {
+  await t.test('simultaneous first closes queue only the new draw notice and cannot send twice', async () => {
     await create('concurrent'); await Promise.all([lifecycle.execute('owner', 'concurrent', true), lifecycle.execute('owner', 'concurrent', true)]);
     assert.equal((await count('concurrent'))?.n, 3); const before = delivered.length;
-    await Promise.all([deliver(), deliver()]); assert.equal(delivered.length - before, 6);
-    assert.equal((await row('concurrent'))?.status, 'accepted'); await deliver(); assert.equal(delivered.length - before, 6);
+    assert.equal((await unavailableCount('concurrent'))?.n, 0);
+    await Promise.all([deliver(), deliver()]); assert.equal(delivered.length - before, 3);
+    assert.equal((await row('concurrent'))?.status, 'accepted'); await deliver(); assert.equal(delivered.length - before, 3);
   });
 
   await t.test('expired reservations recover and old tokens cannot acknowledge or fail a newer lease', async () => {
@@ -168,8 +177,7 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
     assert.equal(await store.message(leased, now), null); await store.accept(leased, now);
     assert.equal((await row('removed', 'b'))?.status, 'cancelled');
     assert.equal((await removedCount('removed'))?.n, 2);
-    assert.equal((await db.prepare(`SELECT count(*) AS n FROM draw_unavailable_notifications
-      WHERE event_id = 'removed' AND status = 'pending'`).first<{ n: number }>())?.n, 1);
+    assert.equal((await unavailableCount('removed'))?.n, 0);
     await groups.addMember('removed', 'owner', 'a', now); assert.equal((await row('removed', 'a'))?.status, 'cancelled');
     const before = delivered.length; await deliver();
     assert.ok(delivered.slice(before).includes('member-removed:removed:a@example.test'));
@@ -206,7 +214,7 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
     await create('failures'); await close('failures');
     for (let attempt = 1; attempt <= 6; attempt++) {
       const report = await new DrawNotificationService(store, { async send() { throw new Error('Private provider error'); } }, new UuidGenerator(), { now: () => now }).run();
-      assert.equal(report.failed, 6); assert.equal((await row('failures'))?.attempts, attempt);
+      assert.equal(report.failed, 3); assert.equal((await row('failures'))?.attempts, attempt);
       if (attempt < 6) {
         const next = now + 60000 * 2 ** (attempt - 1); assert.equal((await row('failures'))?.availableAt, next);
         assert.equal((await store.due(next - 1)).length, 0); now = next;
@@ -227,7 +235,7 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
     assert.equal((await row('ambiguous', pending.accountId))?.attempts, 0);
     now += notificationLeaseMs;
     await new DrawNotificationService(store, { async send() { sends++; } }, new UuidGenerator(), { now: () => now }).run();
-    assert.equal(sends, 7); assert.equal((await row('ambiguous', pending.accountId))?.status, 'accepted');
+    assert.equal(sends, 4); assert.equal((await row('ambiguous', pending.accountId))?.status, 'accepted');
   });
 
   await t.test('native scheduled handler sends at most twenty notices per run, without exposing assignments or resending accepted mail', async () => {
@@ -237,11 +245,11 @@ test('durable draw-result notifications enqueue atomically and recover fenced le
       const id = 'batch-account-' + n; await accounts.create({ id, email: id + '@example.test', displayName: id, createdAtMs: 0 });
       await groups.addMember('batch', 'owner', id, now);
     }
-    await close('batch'); assert.equal((await count('batch'))?.n, 23);
+    await close('batch'); assert.equal((await count('batch'))?.n, 23); assert.equal((await unavailableCount('batch'))?.n, 0);
     const worker = await mf.getWorker(); const before = outbound;
     assert.equal((await worker.scheduled({ cron: '* * * * *' })).outcome, 'ok'); assert.equal(outbound - before, 20);
-    assert.equal((await worker.scheduled({ cron: '* * * * *' })).outcome, 'ok'); assert.equal(outbound - before, 40);
-    await worker.scheduled({ cron: '* * * * *' }); assert.equal(outbound - before, 46);
+    assert.equal((await worker.scheduled({ cron: '* * * * *' })).outcome, 'ok'); assert.equal(outbound - before, 23);
+    await worker.scheduled({ cron: '* * * * *' }); assert.equal(outbound - before, 23);
     const plan = await db.prepare(`EXPLAIN QUERY PLAN SELECT event_id, account_id FROM draw_notifications
       WHERE status IN ('pending', 'sending') AND available_at_ms <= ? AND failed_attempts < 6
       ORDER BY available_at_ms, event_id, account_id LIMIT 20`).bind(now).all<{ detail: string }>();
