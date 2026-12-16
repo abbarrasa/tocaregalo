@@ -12,6 +12,20 @@ async function exists(path: string): Promise<boolean> {
   try { await access(path); return true; } catch { return false; }
 }
 
+async function assertBuildAndDryRunPrecedeD1(commandLog: string): Promise<void> {
+  const commands = (await readFile(commandLog, 'utf8')).trim().split('\n');
+  const buildIndex = commands.indexOf('npm run build:frontend');
+  const dryRunIndex = commands.findIndex(command =>
+    command.startsWith('npx wrangler deploy --dry-run '));
+  const firstD1Index = commands.findIndex(command => command.startsWith('npx wrangler d1 '));
+
+  assert.notEqual(buildIndex, -1, 'frontend build should run');
+  assert.notEqual(dryRunIndex, -1, 'Worker dry run should run');
+  assert.notEqual(firstD1Index, -1, 'deployment should reach a D1 operation');
+  assert.ok(buildIndex < firstD1Index, 'frontend build must precede D1 operations');
+  assert.ok(dryRunIndex < firstD1Index, 'Worker dry run must precede D1 operations');
+}
+
 async function runDeploy(t: { after(callback: () => void): void }, options: {
   encryptionKey: string;
   existingEncryptedBackup?: string;
@@ -45,13 +59,14 @@ case "$*" in
 esac
 `, { mode: 0o700 });
   await writeFile(join(bin, 'npm'), `#!/usr/bin/env bash
+printf 'npm %s\n' "$*" >>"$DEPLOY_TEST_COMMAND_LOG"
 if [[ "$1" == --version ]]; then printf '10.0.0\\n'; exit 0; fi
 [[ "$1" == ci ]] && exit 0
 [[ "$1" == run && "$2" == build:frontend ]] && exit 0
 exit 97
 `, { mode: 0o700 });
   await writeFile(join(bin, 'npx'), `#!/usr/bin/env bash
-printf '%s\\n' "$*" >>"$DEPLOY_TEST_COMMAND_LOG"
+printf 'npx %s\\n' "$*" >>"$DEPLOY_TEST_COMMAND_LOG"
 if [[ "$*" == 'wrangler d1 migrations list '* ]]; then cat "$DEPLOY_TEST_MIGRATION_PLAN"; exit 0; fi
 if [[ "$*" == 'wrangler d1 export '* ]]; then
   previous=''; output=''
@@ -103,20 +118,22 @@ test('CI deploy removes plaintext export when encryption rejects a malformed key
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /must decode to exactly 32 bytes/);
-  assert.match(await readFile(commandLog, 'utf8'), /d1 export/);
+  assert.match(await readFile(commandLog, 'utf8'), /npx wrangler d1 export/);
+  await assertBuildAndDryRunPrecedeD1(commandLog);
   assert.equal(await exists(backupPath), false);
   assert.equal(await exists(encryptedBackupPath), false);
 });
 
 test('CI deploy removes plaintext export but preserves an existing encrypted backup', async t => {
   const existingEncryptedBackup = 'previous encrypted backup';
-  const { result, backupPath, encryptedBackupPath } = await runDeploy(t, {
+  const { result, backupPath, encryptedBackupPath, commandLog } = await runDeploy(t, {
     encryptionKey: Buffer.alloc(32, 7).toString('base64'),
     existingEncryptedBackup,
   });
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /EEXIST/);
+  await assertBuildAndDryRunPrecedeD1(commandLog);
   assert.equal(await exists(backupPath), false);
   assert.equal(await readFile(encryptedBackupPath, 'utf8'), existingEncryptedBackup);
 });
