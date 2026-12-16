@@ -38,10 +38,18 @@ try {
   const js = appHtml.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
   const appCss = appHtml.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
   assert.ok(js && appCss);
-  for (const path of ['/sorteo-amigo-invisible/', '/como-organizar-amigo-invisible/', '/reglas-amigo-invisible/', '/ideas-regalos-amigo-invisible/']) {
+  for (const path of ['/sorteo-amigo-invisible/', '/como-organizar-amigo-invisible/', '/reglas-amigo-invisible/', '/ideas-regalos-amigo-invisible/', '/contacto/']) {
     const page = await mf.dispatchFetch(origin + path);
     assert.equal(page.status, 200, 'Expected a public page at ' + path);
     assert.match(page.headers.get('Content-Type'), /text\/html/);
+    if (path === '/contacto/') {
+      const contactHtml = await page.text();
+      assert.match(contactHtml, /name="robots" content="index, follow"/);
+      assert.match(contactHtml, /<link rel="canonical" href="https:\/\/tocaregalo\.es\/contacto\/">/);
+      assert.match(contactHtml, /application\/ld\+json/);
+      assert.match(contactHtml, /id="contact-form"/);
+      assert.match(contactHtml, /name="message"/);
+    } else await page.body?.cancel();
   }
   for (const [path, type] of [[marketingCss, /text\/css/], [js, /javascript/], [appCss, /text\/css/], ['/gift.svg', /image\/svg\+xml/]]) {
     const response = await mf.dispatchFetch(origin + path);
@@ -70,6 +78,7 @@ try {
   assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
   const sitemapText = await sitemap.text();
   assert.match(sitemapText, /<loc>https:\/\/tocaregalo\.es\/<\/loc>/);
+  assert.match(sitemapText, /<loc>https:\/\/tocaregalo\.es\/contacto\/<\/loc>/);
   assert.doesNotMatch(sitemapText, /\/app\//);
   const head = await mf.dispatchFetch(origin + '/', { method: 'HEAD' });
   assert.equal(head.status, 200);

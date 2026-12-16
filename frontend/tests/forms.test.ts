@@ -54,6 +54,7 @@ describe('authentication screens', () => {
     expect(footer.querySelector('.footer-brand .brand-accent')?.textContent).toBe('Regalo');
     expect(footer.querySelector('.legal-links a[href="/privacidad/"]')?.textContent).toBe('Privacidad');
     expect(footer.querySelector('.legal-links a[href="/aviso-legal/"]')?.textContent).toBe('Aviso legal');
+    expect(footer.querySelector('.legal-links a[href="/contacto/"]')?.textContent).toBe('Contacta con nosotros');
     expect(footer.textContent).toContain('Compartir. Sorprender. Regalar.');
   });
   it('shows an actionable Spanish ownership recovery screen after Google callback', async () => {

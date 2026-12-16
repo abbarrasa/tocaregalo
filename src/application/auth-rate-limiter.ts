@@ -2,11 +2,12 @@ import type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
 import type { AuthRateKeyHasher } from './ports/outgoing/auth-rate-key-hasher.ts';
 import type { Clock } from './ports/outgoing/clock.ts';
 import type { AuthenticationRateLimit } from './ports/incoming/authentication.ts';
+import type { ContactRateLimit } from './ports/outgoing/contact.ts';
 
 export const authWindowMs = 15 * 60_000;
 export type { AuthCounterStore } from './ports/outgoing/auth-counter-store.ts';
 
-export class AuthRateLimiter implements AuthenticationRateLimit {
+export class AuthRateLimiter implements AuthenticationRateLimit, ContactRateLimit {
   private readonly store: AuthCounterStore;
   private readonly keyHasher: AuthRateKeyHasher;
   private readonly clock: Clock;
@@ -28,6 +29,11 @@ export class AuthRateLimiter implements AuthenticationRateLimit {
   async allowInvitationSearch(ownerId: string): Promise<boolean> {
     const window = Math.floor(this.clock.now() / authWindowMs) * authWindowMs;
     return this.consume('invitation:search:owner:' + ownerId, 30, window);
+  }
+
+  async allowContact(ip: string): Promise<boolean> {
+    const window = Math.floor(this.clock.now() / authWindowMs) * authWindowMs;
+    return this.consume('contact:ip:' + ip, 5, window);
   }
 
   async allow(operation: 'register' | 'login' | 'verification-request' | 'verification-confirm' | 'recovery-request' | 'recovery-confirm', ip: string, identifier?: string): Promise<boolean> {

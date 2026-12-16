@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#F7F4ED">
+    <meta name="robots" content="index, follow">
+    <meta name="description" content="¿Tienes una duda, un problema o una sugerencia sobre TocaRegalo? Contacta con nuestro equipo y cuéntanos cómo podemos ayudarte.">
+    <link rel="canonical" href="https://tocaregalo.es/contacto/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:site_name" content="TocaRegalo">
+    <meta property="og:title" content="Contacta con TocaRegalo | Ayuda y sugerencias">
+    <meta property="og:description" content="Envíanos tus dudas, problemas o sugerencias. Estaremos encantados de leerte.">
+    <meta property="og:url" content="https://tocaregalo.es/contacto/">
+    <meta property="og:image" content="https://tocaregalo.es/gift.svg">
+    <meta name="twitter:card" content="summary">
+    <title>Contacta con TocaRegalo | Ayuda y sugerencias</title>
+    <link rel="icon" type="image/svg+xml" href="/gift.svg">
+    <link rel="stylesheet" href="/marketing.css">
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"ContactPage","name":"Contacta con TocaRegalo","url":"https://tocaregalo.es/contacto/","description":"Contacta con el equipo de TocaRegalo para resolver dudas, comunicar problemas o compartir sugerencias."}
+    </script>
+    <script type="module" src="/src/contact-form.ts"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand" href="/" aria-label="TocaRegalo, inicio"><img src="/gift.svg" width="40" height="40" alt=""><span>Toca<span class="brand-accent">Regalo</span></span></a>
+        <nav class="header-nav" aria-label="Navegación principal"><a href="/">Inicio</a><a href="/app/#login">Iniciar sesión</a></nav>
+      </header>
+      <main id="contenido" class="article-layout contact-layout">
+        <p class="eyebrow">ESTAMOS PARA AYUDARTE</p>
+        <h1>Contacta con nosotros</h1>
+        <p class="lead">¿Tienes alguna duda, has encontrado un problema o quieres compartir una sugerencia? Escríbenos. Leemos cada mensaje y nos ayuda a mejorar TocaRegalo.</p>
+        <form id="contact-form" class="contact-form" novalidate>
+          <div class="contact-field">
+            <label for="contact-name">Nombre</label>
+            <input id="contact-name" name="name" type="text" autocomplete="name" required maxlength="100" aria-describedby="contact-name-error">
+            <span id="contact-name-error" class="contact-field-error"></span>
+          </div>
+          <div class="contact-field">
+            <label for="contact-email">Correo electrónico</label>
+            <input id="contact-email" name="email" type="email" autocomplete="email" required maxlength="254" aria-describedby="contact-email-error">
+            <span id="contact-email-error" class="contact-field-error"></span>
+          </div>
+          <div class="contact-field">
+            <label for="contact-subject">Asunto</label>
+            <input id="contact-subject" name="subject" type="text" required maxlength="200" aria-describedby="contact-subject-error">
+            <span id="contact-subject-error" class="contact-field-error"></span>
+          </div>
+          <div class="contact-field">
+            <label for="contact-message">Tu consulta</label>
+            <textarea id="contact-message" name="message" rows="7" required aria-describedby="contact-message-help contact-message-count contact-message-error"></textarea>
+            <p id="contact-message-help" class="contact-help">Máximo 2500 caracteres.</p>
+            <p id="contact-message-count" class="contact-count" aria-live="polite" aria-atomic="true">0/2500</p>
+            <span id="contact-message-error" class="contact-field-error"></span>
+          </div>
+          <button id="contact-submit" class="button" type="submit">Enviar consulta</button>
+          <p id="contact-status" class="contact-status" role="status" aria-live="polite"></p>
+        </form>
+      </main>
+      <footer class="site-footer"><a class="brand footer-brand" href="/"><img src="/gift.svg" width="30" height="30" alt=""><span>Toca<span class="brand-accent">Regalo</span></span></a><nav class="legal-links" aria-label="Información legal"><a href="/privacidad/">Privacidad</a><a href="/aviso-legal/">Aviso legal</a><a href="/contacto/">Contacta con nosotros</a></nav><span>Compartir. Sorprender. Regalar.</span></footer>
+    </div>
+  </body>
+</html>

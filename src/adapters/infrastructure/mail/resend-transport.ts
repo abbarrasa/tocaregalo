@@ -36,6 +36,10 @@ export class ResendTransport implements MailDelivery {
       try { recipient = normalizeEmail(testRecipient); } catch { throw new MailDeliveryError(); }
     }
     try { recipient = normalizeEmail(recipient); } catch { throw new MailDeliveryError(); }
+    let replyTo: string | undefined;
+    if (message.replyTo !== undefined) {
+      try { replyTo = normalizeEmail(message.replyTo); } catch { throw new MailDeliveryError(); }
+    }
 
     try {
       const response = await this.sendRequest('https://api.resend.com/emails', {
@@ -49,6 +53,7 @@ export class ResendTransport implements MailDelivery {
           subject: message.subject,
           text: message.text,
           html: message.html,
+          ...(replyTo === undefined ? {} : { reply_to: replyTo }),
         }),
       });
       await response.body?.cancel();
