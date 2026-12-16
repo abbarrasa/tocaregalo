@@ -1281,16 +1281,19 @@ operaciones. Las pruebas interceptan los envíos; no se ha enviado correo real.
 ## Avisos duraderos de sorteos y membresía
 
 Las migraciones [0012_draw_notifications.sql](migrations/0012_draw_notifications.sql),
-[0016_draw_result_notifications.sql](migrations/0016_draw_result_notifications.sql) y
-[0017_multiple_event_notifications.sql](migrations/0017_multiple_event_notifications.sql)
+[0016_draw_result_notifications.sql](migrations/0016_draw_result_notifications.sql),
+[0017_multiple_event_notifications.sql](migrations/0017_multiple_event_notifications.sql) y
+[0018_close_unavailable_previous_draw.sql](migrations/0018_close_unavailable_previous_draw.sql)
 mantienen avisos duraderos en D1 para tres situaciones. El aviso **«Ya puedes ver a
 quién te toca regalar»** se encola al publicar cada sorteo nuevo, inicial o recalculado,
 incluidos los sorteos que se calculan al cerrar el evento. El aviso **«El sorteo ya no
 está disponible»** se encola para los participantes que siguen en el grupo cuando un
 cambio de membresía invalida un sorteo abierto vigente, y para los participantes de un
-sorteo vigente al cerrar el evento manualmente o mediante Cron. Si el cierre calcula
-un sorteo nuevo en la misma transacción, se encolan ambos avisos. Un cambio de miembros
-en un evento ya cerrado no invalida su instantánea ni genera este aviso.
+sorteo vigente al cerrar el evento manualmente o mediante Cron. Si al cerrar se publica
+un reemplazo de un sorteo ya existente, se encolan ambos avisos: indisponibilidad para
+el sorteo anterior y disponibilidad para el nuevo. En el primer cierre no hay sorteo
+anterior, así que solo se encola la disponibilidad del nuevo. Un cambio de miembros en
+un evento ya cerrado no invalida su instantánea ni genera este aviso.
 
 Al retirar a una persona, se encola además **«Te han eliminado del grupo»** para esa
 cuenta. La persona retirada recibe ese aviso, pero no los avisos de indisponibilidad

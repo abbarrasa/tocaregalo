@@ -71,6 +71,7 @@ test('scheduled Worker processing recovers D1 work in bounded, concurrent-safe b
   await applyMigration(db, '0012_draw_notifications.sql');
   await applyMigration(db, '0016_draw_result_notifications.sql');
   await applyMigration(db, '0017_multiple_event_notifications.sql');
+  await applyMigration(db, '0018_close_unavailable_previous_draw.sql');
 
   await t.test('upgrade preserves dates and ciphertext and queues only linked open work with an indexed due order', async () => {
     assert.deepEqual(await draws.findRecipient(originalDrawId, 'owner'), encrypted);
