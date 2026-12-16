@@ -1,0 +1,101 @@
+name: Deploy production release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tocaregalo-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Validate release and review migrations
+    if: ${{ github.event.release.prerelease == false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Run preflight, migration listing, and Wrangler dry run
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREFLIGHT_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TOCAREGALO_RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: >-
+          bash scripts/deploy-production.sh
+          --mode preflight
+          --tag "${TOCAREGALO_RELEASE_TAG}"
+          --commit "${GITHUB_SHA}"
+          --migration-plan-file "${RUNNER_TEMP}/tocaregalo-migration-plan.txt"
+
+      - name: Save reviewed migration plan
+        uses: actions/upload-artifact@v7
+        with:
+          name: migration-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tocaregalo-migration-plan.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Back up, migrate, deploy, and verify
+    if: ${{ github.event.release.prerelease == false }}
+    needs: preflight
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://tocaregalo.es
+    steps:
+      - name: Check out the exact release commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Download the migration plan reviewed before approval
+        uses: actions/download-artifact@v8
+        with:
+          name: migration-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/approved-migration-plan
+
+      - name: Back up D1, apply migrations, deploy, and verify
+        id: deploy_release
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_BACKUP_ENCRYPTION_KEY: ${{ secrets.D1_BACKUP_ENCRYPTION_KEY }}
+          TOCAREGALO_BACKUP_FILE: ${{ runner.temp }}/tocaregalo-prod-before-migrations-${{ github.run_id }}-${{ github.run_attempt }}.sql
+          TOCAREGALO_RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: >-
+          bash scripts/deploy-production.sh
+          --mode deploy
+          --tag "${TOCAREGALO_RELEASE_TAG}"
+          --commit "${GITHUB_SHA}"
+          --migration-plan-file "${RUNNER_TEMP}/approved-migration-plan/tocaregalo-migration-plan.txt"
+
+      - name: Upload encrypted D1 backup
+        if: ${{ always() && steps.deploy_release.outputs.backup_path != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: encrypted-d1-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.deploy_release.outputs.backup_path }}
+          if-no-files-found: error
+          retention-days: 7
