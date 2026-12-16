@@ -276,6 +276,11 @@ run_ci_deploy() {
   verify_release_checkout
   install_dependencies
   verify_cloudflare_auth
+
+  section 'Build and validate production Worker before touching D1'
+  npm run build:frontend
+  dry_run
+
   review_secrets
   read_migration_plan
   create_backup
