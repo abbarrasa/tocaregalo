@@ -3,6 +3,15 @@ import { ApiError, createAuthClient, errorMessage, socialLoginPath } from '../sr
 
 const account = { id: 'self', email: 'self@example.test', displayName: 'Self', lastName: null, phone: null, emailVerifiedAtMs: null };
 describe('same-origin authentication client', () => {
+  it('loads public phone configuration through its injected transport', async () => {
+    const send = vi.fn<typeof fetch>(async () => Response.json({ localCountryPhonePrefix: '+44' }));
+    const client = createAuthClient(send);
+    await expect(client.publicConfiguration()).resolves.toEqual({ localCountryPhonePrefix: '+44' });
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0]).toBe('/api/public-config');
+    await expect(createAuthClient(async () => Response.json({ localCountryPhonePrefix: '34' })).publicConfiguration())
+      .rejects.toMatchObject({ status: 502 });
+  });
   it('starts Google through a fixed relative OAuth route', async () => {
     expect(socialLoginPath('google')).toBe('/api/auth/google/start');
   });

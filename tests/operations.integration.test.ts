@@ -60,6 +60,8 @@ test('operational SQL reports only aggregate queue health without changing D1 st
   const snapshot = async () => (await db.batch([
     db.prepare('SELECT * FROM event_processing_jobs ORDER BY event_id, kind'),
     db.prepare('SELECT * FROM draw_notifications ORDER BY event_id, account_id'),
+    db.prepare('SELECT * FROM draw_unavailable_notifications ORDER BY event_id, account_id, draw_id'),
+    db.prepare('SELECT * FROM member_removal_notifications ORDER BY group_id, account_id, membership_revision'),
     db.prepare('SELECT * FROM events ORDER BY id'),
   ])).map(result => result.results);
   const before = await snapshot();

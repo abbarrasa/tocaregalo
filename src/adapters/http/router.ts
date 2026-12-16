@@ -1,5 +1,7 @@
 export type HttpRoute =
   | 'health'
+  | 'contact'
+  | 'public-config'
   | 'recipient'
   | 'event-lifecycle'
   | 'members'
@@ -17,10 +19,14 @@ export type HttpRoute =
 export function resolveHttpRoute(request: Request): HttpRoute {
   const { pathname } = new URL(request.url);
   if (request.method === 'GET' && pathname === '/health') return 'health';
+  if (pathname === '/api/public-config') return 'public-config';
+  if (pathname === '/api/contact') return 'contact';
   if (/^\/api\/events\/[^/]+\/recipient$/.test(pathname)) return 'recipient';
   if (/^\/api\/events\/[^/]+\/(draw|close)$/.test(pathname)) return 'event-lifecycle';
   if (/^\/api\/groups\/[^/]+\/members(?:\/[^/]+)?$/.test(pathname)) return 'members';
-  if (/^\/api\/groups\/[^/]+\/invitations$/.test(pathname) || pathname === '/api/invitations/accept') return 'invitations';
+  if (/^\/api\/groups\/[^/]+\/(invitation-destinations|invitation-suggestions)$/.test(pathname)) return 'invitations';
+  if (/^\/api\/groups\/[^/]+\/invitations$/.test(pathname)
+    || pathname === '/api/invitations/accept' || pathname === '/api/invitations/member') return 'invitations';
   if (pathname === '/api/auth/google/start' || pathname === '/api/auth/google/callback') return 'social-auth';
   if (/^\/api\/groups\/[^/]+\/events$/.test(pathname) || pathname.startsWith('/api/events/')) return 'events';
   if (pathname === '/api/groups' || pathname.startsWith('/api/groups/')) return 'groups';

@@ -1,8 +1,18 @@
 #!/usr/bin/env bash
 
-# Despliega TocaRegalo a Cloudflare Workers desde la rama main.
-# Hace controles, muestra migraciones/secretos y solicita confirmación antes
-# de modificar D1 y antes de publicar. Nunca contiene valores de secretos.
+# Deploy TocaRegalo to the Cloudflare production Worker.
+#
+# Local use (interactive):
+#   npm run deploy:production
+#
+# GitHub Actions use (release tag):
+#   scripts/deploy-production.sh --mode preflight --tag TAG --commit SHA \
+#     --migration-plan-file PATH
+#   scripts/deploy-production.sh --mode deploy --tag TAG --commit SHA \
+#     --migration-plan-file PATH
+#
+# CI deploys the immutable commit referenced by the release tag. The GitHub
+# production environment must require approval before the deploy job starts.
 
 set -Eeuo pipefail
 
@@ -14,11 +24,45 @@ readonly APP_ORIGIN="https://tocaregalo.es"
 readonly WWW_ORIGIN="https://www.tocaregalo.es"
 readonly BACKUP_DIR="${TOCAREGALO_BACKUP_DIR:-${HOME}/backups/tocaregalo}"
 
-cd "${PROJECT_DIR}"
+MODE="interactive"
+RELEASE_TAG=""
+RELEASE_COMMIT=""
+MIGRATION_PLAN_FILE=""
+PLAINTEXT_BACKUP_TO_CLEAN=""
+
+usage() {
+  cat <<'EOF'
+Usage:
+  scripts/deploy-production.sh
+  scripts/deploy-production.sh --mode preflight --tag TAG --commit SHA --migration-plan-file PATH
+  scripts/deploy-production.sh --mode deploy --tag TAG --commit SHA --migration-plan-file PATH
+
+The no-argument mode is interactive and deploys the current, synchronized main
+branch. CI modes require a release tag and its exact commit SHA.
+EOF
+}
+
+while (($#)); do
+  case "$1" in
+    --mode) MODE="${2:?Missing value for --mode}"; shift 2 ;;
+    --tag) RELEASE_TAG="${2:?Missing value for --tag}"; shift 2 ;;
+    --commit) RELEASE_COMMIT="${2:?Missing value for --commit}"; shift 2 ;;
+    --migration-plan-file) MIGRATION_PLAN_FILE="${2:?Missing value for --migration-plan-file}"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) printf 'ERROR: Unknown argument: %s\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+done
 
 fail() {
   printf 'ERROR: %s\n' "$*" >&2
   exit 1
+}
+
+cleanup_plaintext_backup() {
+  if [[ -n "${PLAINTEXT_BACKUP_TO_CLEAN}" ]]; then
+    rm -f -- "${PLAINTEXT_BACKUP_TO_CLEAN}"
+    PLAINTEXT_BACKUP_TO_CLEAN=""
+  fi
 }
 
 section() {
@@ -30,134 +74,246 @@ confirm() {
   local expected="${2:-s}"
   local answer
 
-  [[ -t 0 ]] || fail "Se necesita una terminal interactiva para confirmar: ${prompt}"
+  [[ -t 0 ]] || fail "A terminal is required for confirmation: ${prompt}"
   printf '%s [%s]: ' "$prompt" "$expected"
   IFS= read -r answer
   [[ "${answer,,}" == "${expected,,}" ]]
 }
 
-command -v git >/dev/null || fail 'No encuentro git.'
-command -v node >/dev/null || fail 'No encuentro Node.js.'
-command -v npm >/dev/null || fail 'No encuentro npm.'
-command -v curl >/dev/null || fail 'No encuentro curl.'
-[[ -f "${CONFIG}" ]] || fail "No existe ${CONFIG}."
+require_commands() {
+  local command_name
+  for command_name in git node npm curl; do
+    command -v "$command_name" >/dev/null || fail "Required command not found: ${command_name}"
+  done
+  [[ -f "${CONFIG}" ]] || fail "Missing production config: ${CONFIG}"
+}
 
-section '1. Comprobar rama, cambios locales y sincronización con GitHub'
-branch="$(git branch --show-current)"
-[[ "${branch}" == main ]] || fail "Estás en '${branch}', no en main. Cambia a main y vuelve a ejecutar el script."
-[[ -z "$(git status --porcelain)" ]] || fail 'El árbol de trabajo tiene cambios. Revísalos, guárdalos en main y vuelve a ejecutar el script.'
+verify_release_checkout() {
+  [[ "${RELEASE_TAG}" ]] || fail '--tag is required for CI modes.'
+  [[ "${RELEASE_COMMIT}" =~ ^[0-9a-fA-F]{40}$ ]] || fail '--commit must be a full 40-character Git SHA.'
+  [[ "${MIGRATION_PLAN_FILE}" ]] || fail '--migration-plan-file is required for CI modes.'
+  git check-ref-format "refs/tags/${RELEASE_TAG}" >/dev/null || fail "Invalid release tag: ${RELEASE_TAG}"
 
-git fetch --quiet origin main || fail 'No se pudo actualizar la referencia origin/main.'
-local_commit="$(git rev-parse HEAD)"
-remote_commit="$(git rev-parse origin/main)"
-[[ "${local_commit}" == "${remote_commit}" ]] || fail 'Tu main no coincide con origin/main. Ejecuta git pull --ff-only origin main y vuelve a iniciar el despliegue.'
-printf 'Commit que se desplegará: '
-git log -1 --oneline
+  section 'Verify release tag and main ancestry'
+  git fetch --quiet origin main --tags || fail 'Could not fetch origin/main and release tags.'
+  local tag_commit
+  tag_commit="$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")" || fail "Tag does not resolve to a commit: ${RELEASE_TAG}"
+  [[ "${tag_commit}" == "${RELEASE_COMMIT}" ]] || fail 'The release tag does not point to GITHUB_SHA.'
+  [[ "$(git rev-parse HEAD)" == "${RELEASE_COMMIT}" ]] || fail 'The checked-out commit is not the release commit.'
+  git merge-base --is-ancestor "${RELEASE_COMMIT}" origin/main || fail 'The release commit is not contained in origin/main.'
+  [[ -z "$(git status --porcelain)" ]] || fail 'The checkout has uncommitted changes.'
+  printf 'Release tag: %s\nCommit: %s\n' "${RELEASE_TAG}" "${RELEASE_COMMIT}"
+}
 
-section '2. Comprobar Node y autenticación de Cloudflare'
-node_major="$(node -p 'Number(process.versions.node.split(".")[0])')"
-(( node_major >= 24 )) || fail "Se requiere Node 24 o posterior; tienes $(node -v)."
-node --version
-npm --version
+verify_local_main() {
+  section 'Check branch and synchronization with GitHub'
+  local branch local_commit remote_commit
+  branch="$(git branch --show-current)"
+  [[ "${branch}" == main ]] || fail "Current branch is '${branch}', not main."
+  [[ -z "$(git status --porcelain)" ]] || fail 'The working tree has changes.'
+  git fetch --quiet origin main || fail 'Could not update origin/main.'
+  local_commit="$(git rev-parse HEAD)"
+  remote_commit="$(git rev-parse origin/main)"
+  [[ "${local_commit}" == "${remote_commit}" ]] || fail 'Local main does not match origin/main.'
+  printf 'Commit to deploy: '
+  git log -1 --oneline
+}
 
-# Instala exactamente las dependencias recogidas en package-lock.json.
-npm ci
+install_dependencies() {
+  section 'Install locked dependencies'
+  local node_major
+  node_major="$(node -p 'Number(process.versions.node.split(".")[0])')"
+  (( node_major >= 24 )) || fail "Node 24 or later is required; found $(node -v)."
+  node --version
+  npm --version
+  npm ci
+}
 
-# Muestra la cuenta activa de Wrangler y detiene el proceso si no hay sesión.
-npx wrangler whoami
+verify_cloudflare_auth() {
+  section 'Check Cloudflare authentication'
+  npx wrangler whoami
+}
 
-section '3. Ejecutar controles de calidad y compilar el frontend'
-npm test
-npm run typecheck
-npm run build:frontend
+run_quality_checks() {
+  section 'Run quality checks and build frontend'
+  npm test
+  npm run typecheck
+  npm run build:frontend
+}
 
-section '4. Revisar la configuración de destino'
-printf 'Configuración: %s\n' "${CONFIG}"
-printf 'Base de datos remota: %s\n' "${DATABASE}"
-printf 'Aplicación: %s\n' "${APP_ORIGIN}"
-printf 'Remitente: no-reply@tocaregalo.es\n'
-printf 'Comprueba que APP_ENV=production, RESEND_TEST_MODE=false, APP_ORIGIN y el binding DB sean correctos.\n'
-confirm '¿Has revisado la configuración de producción?' s || fail 'Despliegue cancelado.'
-
-section '5. Revisar nombres de secretos de producción'
-npx wrangler secret list --config "${CONFIG}"
-cat <<'EOF'
-Comprueba que Cloudflare ya tiene los secretos necesarios para esta aplicación:
+review_secrets() {
+  section 'List production Worker secret names'
+  npx wrangler secret list --config "${CONFIG}"
+  cat <<'EOF'
+Confirm these secrets exist in production (values are never displayed):
   DRAW_KEY_ID
   DRAW_CIPHER_KEY_HEX
   DRAW_INDEX_KEY_HEX
   RESEND_API_KEY
-  GOOGLE_CLIENT_SECRET (si se usa el acceso con Google)
+  GOOGLE_CLIENT_SECRET (if Google sign-in is enabled)
 
-Si falta alguno, cancela el script y créalo con:
-  npx wrangler secret put NOMBRE_DEL_SECRETO --config wrangler.production.jsonc
-
-No reemplaces las claves DRAW_* por otras durante un despliegue normal: las
-asignaciones guardadas podrían dejar de poder descifrarse.
+Do not rotate DRAW_* keys during a normal deployment; stored assignments may
+become unreadable. The Actions deployment token needs only the Cloudflare
+permissions required for Worker deployment, D1 export/migrations, and secret
+listing. Use a separate read-only token for preflight where practical.
 EOF
-confirm '¿Has confirmado que los secretos requeridos existen y son los correctos?' s || fail 'Despliegue cancelado.'
+}
 
-section '6. Revisar las migraciones pendientes en D1'
-migration_output="$(npx wrangler d1 migrations list "${DATABASE}" --remote --config "${CONFIG}")"
-printf '%s\n' "${migration_output}"
-printf '\nSi hay migraciones pendientes, comprueba que pertenecen a esta versión y son compatibles con el Worker actualmente desplegado.\n'
-if confirm '¿La salida anterior muestra migraciones pendientes que quieres aplicar?' s; then
-  # La exportación puede contener datos personales. Queda fuera del repositorio
-  # y con permisos restrictivos; consérvala de forma segura.
-  install -d -m 700 "${BACKUP_DIR}"
-  backup_file="${BACKUP_DIR}/tocaregalo-prod-before-migrations-$(date +%Y%m%d-%H%M%S).sql"
+read_migration_plan() {
+  local output
+  output="$(npx wrangler d1 migrations list "${DATABASE}" --remote --config "${CONFIG}")" || \
+    fail 'Could not read the remote D1 migration state.'
+  printf '%s\n' "${output}"
+  if [[ "${MODE}" == preflight ]]; then
+    install -d -m 700 "$(dirname -- "${MIGRATION_PLAN_FILE}")"
+    printf '%s\n' "${output}" >"${MIGRATION_PLAN_FILE}"
+    printf 'Migration plan saved to %s\n' "${MIGRATION_PLAN_FILE}"
+  elif [[ "${MODE}" == deploy ]]; then
+    [[ -f "${MIGRATION_PLAN_FILE}" ]] || fail 'The approved migration plan artifact is missing.'
+    if ! cmp -s <(printf '%s\n' "${output}") "${MIGRATION_PLAN_FILE}"; then
+      fail 'Remote migration state changed after preflight. Stop and review a fresh preflight before continuing.'
+    fi
+  fi
+  MIGRATION_OUTPUT="${output}"
+}
+
+dry_run() {
+  section 'Dry run: validate production Worker package'
+  npx wrangler deploy --dry-run --config "${CONFIG}" --outdir dist/worker-production
+}
+
+create_backup() {
+  section 'Back up production D1 before migrations'
+  if [[ "${MODE}" == deploy ]]; then
+    [[ -n "${D1_BACKUP_ENCRYPTION_KEY:-}" ]] || fail 'D1_BACKUP_ENCRYPTION_KEY is required for CI deployments.'
+  fi
+  local backup_file
+  if [[ -n "${TOCAREGALO_BACKUP_FILE:-}" ]]; then
+    backup_file="${TOCAREGALO_BACKUP_FILE}"
+    install -d -m 700 "$(dirname -- "${backup_file}")"
+  else
+    install -d -m 700 "${BACKUP_DIR}"
+    backup_file="${BACKUP_DIR}/tocaregalo-prod-before-migrations-$(date +%Y%m%d-%H%M%S).sql"
+  fi
+  if [[ "${MODE}" == deploy ]]; then
+    PLAINTEXT_BACKUP_TO_CLEAN="${backup_file}"
+    trap cleanup_plaintext_backup EXIT
+  fi
   umask 077
-  npx wrangler d1 export "${DATABASE}" \
-    --remote \
-    --output "${backup_file}" \
-    --config "${CONFIG}"
+  npx wrangler d1 export "${DATABASE}" --remote --output "${backup_file}" --config "${CONFIG}"
   chmod 600 "${backup_file}"
-  printf 'Exportación de respaldo guardada en: %s\n' "${backup_file}"
-  confirm '¿Has revisado la lista de migraciones y quieres aplicarlas ahora?' s || fail 'Despliegue cancelado antes de modificar D1.'
-  npx wrangler d1 migrations apply "${DATABASE}" --remote --config "${CONFIG}"
-else
-  printf 'Se omite la aplicación de migraciones.\n'
-fi
 
-section '7. Validar el paquete sin publicarlo'
-npx wrangler deploy \
-  --dry-run \
-  --config "${CONFIG}" \
-  --outdir dist/worker-production
+  if [[ "${MODE}" == deploy ]]; then
+    local encrypted_file="${backup_file}.enc"
+    node "${SCRIPT_DIR}/encrypt-d1-export.mjs" "${backup_file}" "${encrypted_file}"
+    rm -f -- "${backup_file}"
+    PLAINTEXT_BACKUP_TO_CLEAN=""
+    trap - EXIT
+    backup_file="${encrypted_file}"
+    if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
+      printf 'backup_path=%s\n' "${backup_file}" >>"${GITHUB_OUTPUT}"
+    fi
+  fi
+  printf 'D1 backup ready: %s\n' "${backup_file}"
+}
 
-section '8. Confirmación final y publicación en producción'
-printf 'Se publicará el Worker tocaregalo con el Cron configurado en %s.\n' "${APP_ORIGIN}"
-confirm 'Escribe DESPLEGAR para continuar' DESPLEGAR || fail 'Despliegue cancelado antes de publicar.'
-npx wrangler deploy --config "${CONFIG}"
-
-section '9. Comprobar respuestas públicas'
-health_body="$(curl --silent --show-error --fail "${APP_ORIGIN}/health")" || fail 'El Worker se publicó, pero /health no respondió correctamente.'
-printf 'GET %s/health → %s\n' "${APP_ORIGIN}" "${health_body}"
-[[ "${health_body}" =~ \"status\"[[:space:]]*:[[:space:]]*\"ok\" ]] || fail 'El Worker se publicó, pero /health no devolvió status=ok.'
-
-root_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "${APP_ORIGIN}/")"
-printf 'GET %s/ → HTTP %s\n' "${APP_ORIGIN}" "${root_status}"
-[[ "${root_status}" == 200 ]] || fail 'El Worker se publicó, pero la portada no devuelve HTTP 200.'
-
-www_result="$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{redirect_url}' "${WWW_ORIGIN}/")"
-www_status="${www_result%% *}"
-www_target="${www_result#* }"
-printf 'GET %s/ → HTTP %s; destino: %s\n' "${WWW_ORIGIN}" "${www_status}" "${www_target}"
-case "${www_status}" in
-  301|302|307|308)
-    [[ "${www_target}" == "${APP_ORIGIN}/"* ]] || fail 'www responde con redirección, pero no dirige al dominio canónico tocaregalo.es.'
-    ;;
-  *) fail 'www no está redirigiendo al dominio canónico. Comprueba la regla de redirección en Cloudflare.' ;;
-esac
-
-cat <<'EOF'
-
-Despliegue completado. Haz además una comprobación manual en el navegador:
-  - iniciar sesión y navegar por la aplicación;
-  - probar OAuth de Google si está habilitado;
-  - comprobar el envío de un correo de prueba a un buzón autorizado;
-  - revisar Cloudflare > Worker > Logs/Invocations para confirmar actividad del Cron.
-
-/health solo comprueba que el Worker responde; no verifica por sí solo D1,
-secretos, entrega de correo ni procesamiento programado.
+apply_migrations() {
+  section 'Apply pending D1 migrations'
+  if ! npx wrangler d1 migrations apply "${DATABASE}" --remote --config "${CONFIG}"; then
+    cat >&2 <<'EOF'
+ERROR: Wrangler returned an error while applying D1 migrations. Some migrations
+may already have been applied. Do not retry blindly: inspect the remote
+migration list and Cloudflare operation status, then run a fresh preflight and
+review the remaining migrations before another deployment attempt.
 EOF
+    exit 1
+  fi
+}
+
+publish_worker() {
+  section 'Publish production Worker'
+  npx wrangler deploy --config "${CONFIG}"
+}
+
+check_public_endpoints() {
+  section 'Check public endpoints'
+  local health_body root_status www_result www_status www_target
+  health_body="$(curl --silent --show-error --fail "${APP_ORIGIN}/health")" || fail 'Worker published, but /health failed.'
+  printf 'GET %s/health -> %s\n' "${APP_ORIGIN}" "${health_body}"
+  [[ "${health_body}" =~ \"status\"[[:space:]]*:[[:space:]]*\"ok\" ]] || fail '/health did not return status=ok.'
+
+  root_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "${APP_ORIGIN}/")"
+  printf 'GET %s/ -> HTTP %s\n' "${APP_ORIGIN}" "${root_status}"
+  [[ "${root_status}" == 200 ]] || fail 'The home page did not return HTTP 200.'
+
+  www_result="$(curl --silent --show-error --output /dev/null --write-out '%{http_code} %{redirect_url}' "${WWW_ORIGIN}/")"
+  www_status="${www_result%% *}"
+  www_target="${www_result#* }"
+  printf 'GET %s/ -> HTTP %s; target: %s\n' "${WWW_ORIGIN}" "${www_status}" "${www_target}"
+  case "${www_status}" in
+    301|302|307|308)
+      [[ "${www_target}" == "${APP_ORIGIN}/"* ]] || fail 'www did not redirect to canonical tocaregalo.es.'
+      ;;
+    *) fail 'www is not redirecting to the canonical domain.' ;;
+  esac
+}
+
+run_preflight() {
+  section 'Preflight release deployment'
+  verify_release_checkout
+  install_dependencies
+  verify_cloudflare_auth
+  run_quality_checks
+  review_secrets
+  read_migration_plan
+  dry_run
+  printf '\nPreflight completed. Review the migration list and dry-run output before approving environment production.\n'
+}
+
+run_ci_deploy() {
+  [[ -n "${D1_BACKUP_ENCRYPTION_KEY:-}" ]] || fail 'D1_BACKUP_ENCRYPTION_KEY is required for CI deployments.'
+  section 'Deploy approved release'
+  verify_release_checkout
+  install_dependencies
+  verify_cloudflare_auth
+  review_secrets
+  read_migration_plan
+  create_backup
+  apply_migrations
+  publish_worker
+  check_public_endpoints
+  printf '\nProduction deployment completed for %s (%s).\n' "${RELEASE_TAG}" "${RELEASE_COMMIT}"
+}
+
+run_interactive() {
+  verify_local_main
+  install_dependencies
+  verify_cloudflare_auth
+  run_quality_checks
+
+  section 'Review production configuration'
+  printf 'Configuration: %s\nDatabase: %s\nApplication: %s\n' "${CONFIG}" "${DATABASE}" "${APP_ORIGIN}"
+  confirm 'Have you reviewed the production configuration?' s || fail 'Deployment cancelled.'
+  review_secrets
+  confirm 'Have you confirmed the required production secrets exist?' s || fail 'Deployment cancelled.'
+
+  section 'Review pending D1 migrations'
+  read_migration_plan
+  confirm 'Do you want to apply the migrations shown above?' s || fail 'Deployment cancelled before modifying D1.'
+  create_backup
+  apply_migrations
+  dry_run
+  confirm 'Type DEPLOY to publish to production' DEPLOY || fail 'Deployment cancelled before publishing.'
+  publish_worker
+  check_public_endpoints
+}
+
+require_commands
+cd "${PROJECT_DIR}"
+
+case "${MODE}" in
+  preflight) run_preflight ;;
+  deploy) run_ci_deploy ;;
+  interactive) run_interactive ;;
+  *) fail "Unknown mode '${MODE}'. Use preflight, deploy, or no arguments for interactive mode." ;;
+esac

@@ -25,14 +25,15 @@ export function handleInvitationHttp(
 ): Promise<Response> {
   const clock = new SystemClock();
   const invitations = new InvitationsRepository(settings.DB);
+  const limiter = new AuthRateLimiter(new AuthCountersRepository(settings.DB), new WebCryptoAuthRateKeyHasher(), clock);
   return handleInvitationRequest(request, {
     sessions,
     applicationOrigin: settings.APP_ORIGIN,
-    management: new InvitationManagementService(invitations, clock),
+    management: new InvitationManagementService(invitations, clock, limiter),
     invitations: new InvitationService(
       invitations,
       new InvitationEmailSender(createMailDelivery(settings), settings.APP_ORIGIN),
-      new AuthRateLimiter(new AuthCountersRepository(settings.DB), new WebCryptoAuthRateKeyHasher(), clock),
+      limiter,
       new WebCryptoInvitationTokenSecurity(),
       clock,
       new UuidGenerator(),

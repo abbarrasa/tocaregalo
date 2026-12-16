@@ -26,6 +26,11 @@ body{margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.0
 .acceptance-screen { max-width: 760px; }
 .acceptance-screen h1 { font-size: clamp(2rem, 4vw, 3.3rem); }
 .invitation-send-form { max-width: 540px; }
+.invitation-email-autocomplete { position: relative; }
+.invitation-suggestions { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; overflow-y: auto; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); box-shadow: 0 8px 24px rgb(34 20 30 / 16%); }
+.invitation-suggestions li { padding: 9px 12px; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.invitation-suggestions li[role="option"].active, .invitation-suggestions li[role="option"]:hover { background: var(--soft); }
+.invitation-suggestions .invitation-suggestion-state { color: var(--muted); cursor: default; }
 .invitation-list h3 { font-size: 1rem; }
 .owner-invitations h2 { font-size: 1.85rem; }
 .revocation-confirmation { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); overflow-wrap: anywhere; }
@@ -33,6 +38,18 @@ body{margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.0
 @media (max-width: 690px) { .groups-screen { padding-top: 24px; } .groups-welcome { padding: 26px; } .group-cards { grid-template-columns: 1fr; } }
 .event-id { overflow-wrap: anywhere; }
 .site-footer nav{display:flex;flex-wrap:wrap;gap:14px}.site-footer nav a{color:var(--plum);text-decoration:underline;text-underline-offset:3px;font-weight:650}
+
+/* Keep the intl-tel-input control visually identical to the app's other fields. */
+.phone-input{display:block;width:100%;min-width:0}
+.phone-input .iti{display:block!important;width:100%!important;min-width:0!important}
+.phone-input input[type="tel"]{display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:46px!important;padding-top:.65rem!important;padding-right:.75rem!important;padding-bottom:.65rem!important;color:var(--ink)!important;background-color:var(--paper)!important;border:1px solid #cdbcc5!important;border-radius:9px!important;font:inherit!important;box-sizing:border-box!important}
+.phone-input input[type="tel"]:focus{border-color:var(--plum)!important;outline:0!important;box-shadow:0 0 0 .2rem #55254524!important;background-color:var(--paper)!important}
+.phone-input input[type="tel"].is-invalid{border-color:var(--bs-form-invalid-border-color,#dc3545)!important}
+.phone-input input[type="tel"].is-invalid:focus{box-shadow:0 0 0 .2rem var(--bs-form-invalid-shadow,rgb(220 53 69 / 25%))!important}
+.phone-input .iti__search-input:focus{border-color:#cdbcc5!important;outline:0!important;box-shadow:none!important}
+.phone-input .iti:has(.iti__selected-country:focus-visible) input[type="tel"]{border-color:var(--plum)!important;box-shadow:0 0 0 .2rem #55254524!important}
+.phone-input .iti__selected-country:focus-visible{outline:0!important;box-shadow:none!important}
+.phone-input .iti__selected-country:focus-visible .iti__selected-country-primary{background-color:var(--iti-hover-color)!important}
 
 /* Keep the application shell aligned with the public landing page header/footer. */
 .masthead{min-height:84px;gap:24px}

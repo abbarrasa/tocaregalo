@@ -57,6 +57,7 @@ test('compiled site serves public assets and preserves API routing on one origin
     ['/como-organizar-amigo-invisible/', 'Cómo organizar un amigo invisible', 'https://tocaregalo.es/como-organizar-amigo-invisible/'],
     ['/reglas-amigo-invisible/', 'Reglas para el amigo invisible', 'https://tocaregalo.es/reglas-amigo-invisible/'],
     ['/ideas-regalos-amigo-invisible/', 'Ideas de regalos para el amigo invisible', 'https://tocaregalo.es/ideas-regalos-amigo-invisible/'],
+    ['/contacto/', 'Contacta con nosotros', 'https://tocaregalo.es/contacto/'],
   ] as const;
   for (const [path, heading, canonical] of publicPages) {
     const response = await mf.dispatchFetch(origin + path);
@@ -68,9 +69,17 @@ test('compiled site serves public assets and preserves API routing on one origin
     assert.match(html, new RegExp(`<link rel="canonical" href="${canonical.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}">`), path);
     assert.match(html, /property="og:title"/, path);
     assert.match(html, /href="\/app\/#login"/, path);
-    assert.match(html, /href="\/app\/#groups"/, path);
+    if (path !== '/contacto/') assert.match(html, /href="\/app\/#groups"/, path);
     assert.match(html, /href="\/privacidad\/"/, path);
     assert.match(html, /href="\/aviso-legal\/"/, path);
+    assert.match(html, /href="\/contacto\/">Contacta con nosotros<\/a>/, path);
+    if (path === '/contacto/') {
+      assert.match(html, /name="robots" content="index, follow"/);
+      assert.match(html, /application\/ld\+json/);
+      assert.match(html, /id="contact-form"/);
+      assert.match(html, /name="subject"/);
+      assert.match(html, /Máximo 2500 caracteres\./);
+    }
     assert.doesNotMatch(html, /\/src\/main\.ts/, path);
   }
   const privacy = await mf.dispatchFetch(origin + '/privacidad/');
@@ -80,7 +89,9 @@ test('compiled site serves public assets and preserves API routing on one origin
   assert.match(privacyHtml, /<h1>Privacidad<\/h1>/);
   assert.match(privacyHtml, /Alberto Buitrago Barrasa/);
   assert.match(privacyHtml, /No se ha producido un cambio de responsable/);
-  assert.match(privacyHtml, /no-reply@tocaregalo\.es/);
+  assert.match(privacyHtml, /support@tocaregalo\.es/);
+  assert.match(privacyHtml, /support@tocaregalo\.es/);
+  assert.match(privacyHtml, /TocaRegalo no guarda el nombre, correo, asunto ni contenido de las consultas en su base de datos o logs/);
   assert.doesNotMatch(privacyHtml, /abbarrasa@gmail\.com/);
   assert.doesNotMatch(privacyHtml, /Calle Gandhi|\bNIF\b/);
   const legal = await mf.dispatchFetch(origin + '/aviso-legal/');
@@ -125,6 +136,32 @@ test('compiled site serves public assets and preserves API routing on one origin
   assert.equal(head.status, 200); assert.equal(await head.text(), '');
   const health = await mf.dispatchFetch(origin + '/health');
   assert.equal(health.status, 200); assert.deepEqual(await health.json(), { status: 'ok' });
+  const publicConfig = await mf.dispatchFetch(origin + '/api/public-config');
+  assert.equal(publicConfig.status, 200);
+  assert.equal(publicConfig.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await publicConfig.json(), { localCountryPhonePrefix: '+34' });
+  const publicConfigMethod = await mf.dispatchFetch(origin + '/api/public-config', { method: 'POST' });
+  assert.equal(publicConfigMethod.status, 405);
+  assert.equal(publicConfigMethod.headers.get('Allow'), 'GET');
+  assert.equal(publicConfigMethod.headers.get('Cache-Control'), 'no-store');
+  await publicConfigMethod.body?.cancel();
+
+  const configuredMf = new Miniflare(convertV4MiniflareOptions({ workers: [{
+    name: 'site-configured-prefix-test', modules: true,
+    script: await readFile(join(output, 'worker.js'), 'utf8'),
+    compatibilityDate: config.compatibility_date, d1Databases: ['DB'],
+    bindings: { ...config.vars, APP_ORIGIN: origin, LOCAL_COUNTRY_PHONE_PREFIX: '+44' },
+    assets: { directory: assets,
+      routerConfig: { has_user_worker: true },
+      assetConfig: { not_found_handling: config.assets.not_found_handling },
+      run_worker_first: config.assets.run_worker_first },
+  }] }));
+  t.after(() => configuredMf.dispose());
+  const configuredPublicConfig = await configuredMf.dispatchFetch(origin + '/api/public-config');
+  assert.equal(configuredPublicConfig.status, 200);
+  assert.equal(configuredPublicConfig.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await configuredPublicConfig.json(), { localCountryPhonePrefix: '+44' });
+
   for (const path of ['/api', '/api/not-found', '/assets/missing.js', '/missing-page']) {
     const response = await mf.dispatchFetch(origin + path, { headers: { 'Sec-Fetch-Mode': 'navigate', Accept: 'text/html' } });
     assert.equal(response.status, 404, path);

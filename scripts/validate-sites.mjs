@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 
 const manifest = JSON.parse(await readFile('.openai/hosting.json', 'utf8'));
@@ -37,16 +38,36 @@ try {
   const js = appHtml.match(/src="(\/assets\/[^"\s]+\.js)"/)?.[1];
   const appCss = appHtml.match(/href="(\/assets\/[^"\s]+\.css)"/)?.[1];
   assert.ok(js && appCss);
-  for (const path of ['/sorteo-amigo-invisible/', '/como-organizar-amigo-invisible/', '/reglas-amigo-invisible/', '/ideas-regalos-amigo-invisible/']) {
+  for (const path of ['/sorteo-amigo-invisible/', '/como-organizar-amigo-invisible/', '/reglas-amigo-invisible/', '/ideas-regalos-amigo-invisible/', '/contacto/']) {
     const page = await mf.dispatchFetch(origin + path);
     assert.equal(page.status, 200, 'Expected a public page at ' + path);
     assert.match(page.headers.get('Content-Type'), /text\/html/);
+    if (path === '/contacto/') {
+      const contactHtml = await page.text();
+      assert.match(contactHtml, /name="robots" content="index, follow"/);
+      assert.match(contactHtml, /<link rel="canonical" href="https:\/\/tocaregalo\.es\/contacto\/">/);
+      assert.match(contactHtml, /application\/ld\+json/);
+      assert.match(contactHtml, /id="contact-form"/);
+      assert.match(contactHtml, /name="message"/);
+    } else await page.body?.cancel();
   }
   for (const [path, type] of [[marketingCss, /text\/css/], [js, /javascript/], [appCss, /text\/css/], ['/gift.svg', /image\/svg\+xml/]]) {
     const response = await mf.dispatchFetch(origin + path);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('Content-Type'), type);
     assert.ok((await response.text()).length > 0);
+  }
+  const appCssText = await (await mf.dispatchFetch(origin + appCss)).text();
+  const flagPaths = [...appCssText.matchAll(/url\(["']?(\/assets\/flags(?:@2x)?-[^"')]+\.webp)["']?\)/g)]
+    .map(match => match[1]);
+  assert.equal(flagPaths.length, 2, 'Expected both intl-tel-input WebP flag assets in the app stylesheet');
+  for (const path of flagPaths) {
+    const highResolution = path.includes('flags@2x-');
+    const sourcePath = join('node_modules/intl-tel-input/dist/img', highResolution ? 'flags@2x.webp' : 'flags.webp');
+    const response = await mf.dispatchFetch(origin + path);
+    assert.equal(response.status, 200, 'Expected a served flag asset at ' + path);
+    assert.equal(response.headers.get('Content-Type'), 'image/webp');
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(sourcePath));
   }
   const robots = await mf.dispatchFetch(origin + '/robots.txt');
   assert.equal(robots.status, 200);
@@ -57,6 +78,7 @@ try {
   assert.match(sitemap.headers.get('Content-Type'), /application\/xml/);
   const sitemapText = await sitemap.text();
   assert.match(sitemapText, /<loc>https:\/\/tocaregalo\.es\/<\/loc>/);
+  assert.match(sitemapText, /<loc>https:\/\/tocaregalo\.es\/contacto\/<\/loc>/);
   assert.doesNotMatch(sitemapText, /\/app\//);
   const head = await mf.dispatchFetch(origin + '/', { method: 'HEAD' });
   assert.equal(head.status, 200);

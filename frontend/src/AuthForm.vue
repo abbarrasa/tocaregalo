@@ -1,16 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { ApiError, errorMessage, type AuthClient } from './api.ts';
 import { fieldError } from './form-errors.ts';
+import PhoneInput from './PhoneInput.vue';
+import { normalizeInternationalPhone } from './phone-number.ts';
 
 export type EntryPage = 'login' | 'register' | 'recover' | 'recover-social' | 'reset';
 const props = defineProps<{ page: EntryPage; client: AuthClient }>();
 const emit = defineEmits<{ authenticated: []; registered: []; reset: []; busy: [value: boolean] }>();
 const values = reactive<Record<string, string>>({ identifier: '', name: '', lastName: '', email: '', phone: '', password: '', confirm: '', token: '' });
 const busy = ref(false); const error = ref(''); const sent = ref(false); const errorElement = ref<HTMLElement>();
+const localCountryPhonePrefix = ref('+34'); const phoneIsValid = ref(false);
 const socialProviders = [{ id: 'google', label: 'Continuar con Google' }] as const;
 const fieldErrors = ref<Record<string, string>>({});
-class FormInputError extends Error {}
+class FormInputError extends Error {
+  readonly field?: string;
+  constructor(message: string, field?: string) { super(message); this.field = field; }
+}
 const titles = { login: 'Iniciar sesión', register: 'Crea tu cuenta', recover: 'Recuperar contraseña', 'recover-social': 'Recupera la propiedad de tu cuenta', reset: 'Nueva contraseña' };
 type Field = { id: string; label: string; type?: string; autocomplete?: string; required?: boolean; hint?: string };
 const fields = computed<Field[]>(() => {
@@ -27,8 +33,16 @@ const fields = computed<Field[]>(() => {
     { id: 'name', label: 'Nombre', required: true, autocomplete: 'given-name' },
     { id: 'lastName', label: 'Apellidos (opcional)', autocomplete: 'family-name' },
     { id: 'email', label: 'Correo electrónico', type: 'email', required: true, autocomplete: 'email' },
-    { id: 'phone', label: 'Teléfono (opcional)', type: 'tel', autocomplete: 'tel', hint: 'Incluye el prefijo internacional. Por ejemplo: +34600000101.' }, password, confirmation,
+    { id: 'phone', label: 'Teléfono (opcional)', type: 'tel', autocomplete: 'tel' }, password, confirmation,
   ];
+});
+onMounted(() => {
+  if (props.page !== 'register') return;
+  void props.client.publicConfiguration().then(configuration => {
+    localCountryPhonePrefix.value = configuration.localCountryPhonePrefix;
+  }).catch(() => {
+    // The Worker default is +34; keep the optional field usable if configuration is unavailable.
+  });
 });
 async function submit() {
   if (busy.value) return;
@@ -40,8 +54,12 @@ async function submit() {
     }
     if (props.page === 'login') { await props.client.login(values.identifier, values.password); emit('authenticated'); }
     if (props.page === 'register') {
+      const phone = normalizeInternationalPhone(values.phone);
+      if (phone && !phoneIsValid.value) {
+        throw new FormInputError('Introduce un número de teléfono válido para el prefijo seleccionado.', 'phone');
+      }
       await props.client.register({ name: values.name, email: values.email, password: values.password,
-        ...(values.lastName ? { lastName: values.lastName } : {}), ...(values.phone ? { phone: values.phone } : {}) });
+        ...(values.lastName ? { lastName: values.lastName } : {}), ...(phone ? { phone } : {}) });
       emit('registered');
     }
     if (props.page === 'recover' || props.page === 'recover-social') { await props.client.recover(values.identifier); sent.value = true; }
@@ -51,8 +69,9 @@ async function submit() {
     if (failure instanceof ApiError) fieldErrors.value = { ...failure.fields };
     if (failure instanceof FormInputError) {
       const message = failure.message;
-      if (message.includes('seis caracteres')) fieldErrors.value.password = message;
-      if (message.includes('coincidir')) fieldErrors.value.confirm = message;
+      if (failure.field) fieldErrors.value[failure.field] = message;
+      else if (message.includes('seis caracteres')) fieldErrors.value.password = message;
+      else if (message.includes('coincidir')) fieldErrors.value.confirm = message;
       error.value = message;
     } else if (Object.keys(fieldErrors.value).length) {
       error.value = 'Revisa los campos indicados.';
@@ -91,8 +110,13 @@ function startSocialLogin(provider: 'google') {
     <form v-else class="mt-4" @submit.prevent="submit" :aria-busy="busy">
       <fieldset :disabled="busy">
         <div v-for="field in fields" :key="field.id" class="mb-3">
-          <label :for="field.id" class="form-label">{{ field.label }}</label>
-          <input :id="field.id" :name="field.id" v-model="values[field.id]" :type="field.type ?? 'text'"
+          <label :for="field.id" class="form-label" :class="{ 'd-block': field.id === 'phone' }">{{ field.label }}</label>
+          <PhoneInput v-if="field.id === 'phone'" :id="field.id" :name="field.id" v-model="values.phone"
+            :default-country-phone-prefix="localCountryPhonePrefix" :required="field.required" :disabled="busy"
+            :invalid="!!fieldError(fieldErrors, field.id)"
+            :described-by="[field.hint ? `${field.id}-hint` : '', fieldError(fieldErrors, field.id) ? `${field.id}-error` : ''].filter(Boolean).join(' ') || undefined"
+            @validity-change="phoneIsValid = $event" />
+          <input v-else :id="field.id" :name="field.id" v-model="values[field.id]" :type="field.type ?? 'text'"
             class="form-control" :required="field.required" :autocomplete="field.autocomplete"
             :class="{ 'is-invalid': fieldError(fieldErrors, field.id) }"
             :aria-invalid="fieldError(fieldErrors, field.id) ? 'true' : undefined"

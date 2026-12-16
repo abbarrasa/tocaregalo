@@ -57,6 +57,14 @@ solicitud de eliminación de cuenta se tramita por correo, porque la aplicación
 todavía no ofrece una función automática para borrar la cuenta. El aviso legal no
 publica el NIF; la dirección facilitada aparece solo en dicho aviso.
 
+La página pública `/contacto/` permite enviar consultas sin iniciar sesión. El
+formulario pide nombre, correo, asunto (máximo 200 caracteres) y mensaje (máximo
+2500). El servidor limita a cinco envíos por IP cada 15 minutos y entrega el
+correo a `support@tocaregalo.es` mediante Resend, usando la dirección indicada
+como `Reply-To`. TocaRegalo no guarda los campos del formulario en D1 ni en sus
+logs; Resend y el buzón de soporte procesan y pueden conservar el mensaje según
+sus propias políticas. La política de privacidad describe este tratamiento.
+
 Después de `npm ci`, iniciar en dos terminales:
 
 ```sh
@@ -166,6 +174,9 @@ y revocar las pendientes mediante confirmación explícita. El listado contiene 
 correo, fechas y estado: pendiente, caducada o aceptada. No es un historial de envíos.
 Las invitaciones caducan a los siete días; otro envío al mismo correo sustituye el
 código anterior. La revocación es idempotente y nunca retira miembros ya inscritos.
+En el listado de miembros, «Invitar» aparece solo si el usuario tiene algún grupo
+propio al que la persona todavía no pertenece; el selector muestra únicamente esos
+destinos disponibles.
 
 «Aceptar invitación» (`#invitations`) requiere sesión. Introducir el código del
 correo: la dirección almacenada en la cuenta debe coincidir con la invitada.
@@ -318,7 +329,6 @@ Para ChatGPT Sites, `npm run build:chatgpt-sites` genera el Worker con los asset
 Vue integrados; `npm run validate:chatgpt-sites` valida el artefacto localmente.
 Ambos comandos son locales. La integración de migraciones y la publicación siguen
 pendientes. Consulta la guía de despliegue para el procedimiento.
-
 
 La [guía de operación y despliegue](docs/deployment.md) detalla los datos pendientes,
 la configuración HTTPS/D1/secretos, la secuencia de migración y publicación,
@@ -902,8 +912,15 @@ estado de verificación, no cambia contraseñas ni inicia una nueva sesión.
 - `POST /api/groups/<groupId>/invitations`, JSON `{ "email": "persona@example.test" }`:
   requiere sesión del propietario, Origin HTTPS configurado y `X-CSRF-Token`.
   El correo se normaliza igual que en el registro. No se consulta si ya existe
-  una cuenta con esa dirección ni se expone esa información. Se envía el código
-  al correo solicitado y se toma el nombre del grupo desde D1. Los campos del
+  una cuenta durante el envío ni se expone esa información en su respuesta. El
+  formulario puede consultar sugerencias mediante `GET
+  /api/groups/<groupId>/invitation-suggestions?prefix=<texto>` a partir de tres
+  caracteres. Solo se devuelven hasta ocho correos que empiezan por el prefijo;
+  requiere sesión y propiedad del grupo, y limita las consultas a treinta por
+  propietario cada quince minutos. Esta búsqueda puede revelar si una dirección
+  está registrada. El campo sigue permitiendo invitar cualquier correo válido,
+  aunque no haya sugerencias. Se envía el código al correo solicitado y se toma
+  el nombre del grupo desde D1. Los campos del
   cuerpo de identidad, grupo o destinatario alternativo no permiten sobrescribir
   esos datos. Devuelve 202 cuando Resend acepta el envío, sin devolver el código;
   esto no garantiza entrega en el buzón.
@@ -950,6 +967,35 @@ público posterior a la invitación, login y aceptación. La interfaz, los enlac
 automáticos y la limpieza de invitaciones caducadas quedan para otros alcances.
 El listado y la revocación se describen
 a continuación.
+
+### Invitar a un miembro de un grupo compartido
+
+`POST /api/invitations/member`, JSON
+`{ "sourceGroupId": "…", "memberAccountId": "…", "destinationGroupId": "…" }`,
+permite invitar por correo a una cuenta que ya pertenece a un grupo compartido.
+Requiere sesión, Origin HTTPS configurado y `X-CSRF-Token`. El servidor comprueba
+que el actor y el miembro pertenecen al grupo de origen y que el actor es
+propietario del grupo destino. La comprobación y emisión vuelven a ejecutarse en
+la escritura D1. Si la persona ya pertenece al destino no se emite ni envía otra
+invitación: responde 409 con `code: "already_member"`. Las combinaciones
+inaccesibles o que hayan cambiado responden 404; se conservan el rate limit
+existente por grupo/correo y los errores genéricos de entrega.
+
+El correo se resuelve desde la cuenta en el servidor y no se añade a la respuesta
+del listado de miembros ni a la respuesta de esta operación. Un envío aceptado
+devuelve 202 y usa la plantilla estándar; una invitación pendiente se renueva y
+el código anterior deja de ser válido. La persona acepta con su sesión habitual,
+iniciando sesión antes si hace falta. En la interfaz, el propietario elige
+explícitamente el grupo destino incluso si solo tiene uno; después del envío se
+abre ese grupo y se muestra el resultado. No requiere migración ni una plantilla
+de correo nueva.
+
+Para mostrar solo destinos válidos, `GET /api/groups/<sourceGroupId>/invitation-destinations?memberId=<id>`
+acepta de 1 a 50 IDs de miembros de la página visible y devuelve, para cada uno,
+los grupos propiedad del actor a los que aún no pertenece. Actor y destinatarios
+deben pertenecer al grupo de origen; las combinaciones inaccesibles responden 404.
+La respuesta contiene IDs y nombres de grupos, nunca correos. El envío vuelve a
+comprobar la membresía, porque puede cambiar después de esta lectura.
 
 ### Administrar invitaciones
 
@@ -1232,28 +1278,46 @@ aplicar la migración en el entorno autorizado, desplegar y medir desde el venci
 hasta el cierre confirmado sin tráfico de navegador. Este alcance no realiza esas
 operaciones. Las pruebas interceptan los envíos; no se ha enviado correo real.
 
-## Avisos duraderos de cierre
+## Avisos duraderos de sorteos y membresía
 
-La migración [0012_draw_notifications.sql](migrations/0012_draw_notifications.sql)
-añade una bandeja de salida D1. Cada nuevo cierre, manual o automático, encola una
-notificación por participante en la misma transacción. Si falla el alta del aviso,
-se revierte también el cierre y cualquier sorteo creado en ese batch. No se
-generan avisos para cierres históricos ni para sorteos de eventos todavía abiertos.
-La clave única evento/cuenta impide encolar dos veces el mismo aviso.
+Las migraciones [0012_draw_notifications.sql](migrations/0012_draw_notifications.sql),
+[0016_draw_result_notifications.sql](migrations/0016_draw_result_notifications.sql),
+[0017_multiple_event_notifications.sql](migrations/0017_multiple_event_notifications.sql) y
+[0018_close_unavailable_previous_draw.sql](migrations/0018_close_unavailable_previous_draw.sql)
+mantienen avisos duraderos en D1 para tres situaciones. El aviso **«Ya puedes ver a
+quién te toca regalar»** se encola al publicar cada sorteo nuevo, inicial o recalculado,
+incluidos los sorteos que se calculan al cerrar el evento. El aviso **«El sorteo ya no
+está disponible»** se encola para los participantes que siguen en el grupo cuando un
+cambio de membresía invalida un sorteo abierto vigente, y para los participantes de un
+sorteo vigente al cerrar el evento manualmente o mediante Cron. Si al cerrar se publica
+un reemplazo de un sorteo ya existente, se encolan ambos avisos: indisponibilidad para
+el sorteo anterior y disponibilidad para el nuevo. En el primer cierre no hay sorteo
+anterior, así que solo se encola la disponibilidad del nuevo. Un cambio de miembros en
+un evento ya cerrado no invalida su instantánea ni genera este aviso.
 
-El correo avisa de que el evento se ha cerrado e indica su identificador para
-consultarlo en TocaRegalo tras iniciar sesión. **No incluye el destinatario asignado**,
-datos de otras personas, credenciales ni un enlace que eluda la autenticación.
-Se usa el correo almacenado de la cuenta, sin exigir una verificación adicional.
-La cola guarda referencias y estado, sin copiar correos ni asignaciones en claro.
+Al retirar a una persona, se encola además **«Te han eliminado del grupo»** para esa
+cuenta. La persona retirada recibe ese aviso, pero no los avisos de indisponibilidad
+ni de nueva asignación de ese grupo. La indisponibilidad se notifica a los demás
+participantes del sorteo afectado. Una reincorporación no reactiva avisos de retirada
+anteriores; el siguiente sorteo nuevo puede generar su propio aviso de asignación.
+
+Cada tipo de aviso tiene estado y reintentos propios y se registra dentro de la misma
+transacción que publica/cierra el sorteo o cambia la membresía. Un fallo al insertar
+el aviso revierte también la mutación que lo originó. No se generan avisos retroactivos
+para sorteos o cierres históricos. La cola guarda referencias y estado, no correos ni
+asignaciones en claro. Los mensajes nunca incluyen la identidad del destinatario; el
+acceso a la asignación requiere iniciar sesión en TocaRegalo.
 
 Después de procesar cierres y recálculos, el programador selecciona hasta 20 avisos
-por ejecución. Reserva cada aviso justo antes de enviarlo, durante 120 segundos,
-mediante una actualización condicional y un token aleatorio. Antes del envío
-vuelve a comprobar membresía y sorteo cerrado y consulta el correo actual.
-Una retirada cancela atómicamente los avisos pendientes y reservados de esa cuenta
-en el grupo. Reincorporarse no los reactiva. Los ya aceptados no se reenvían.
-Si la retirada ocurre cuando el envío ya está en curso, no puede retirarse ese correo.
+combinados por ejecución. Reserva cada aviso justo antes de enviarlo, durante 120
+segundos, mediante una actualización condicional y un token aleatorio. Antes de enviar
+un aviso de asignación comprueba que la persona siga en el grupo y que el sorteo siga
+vigente. Antes de enviar uno de indisponibilidad comprueba que la persona siga en el
+grupo y que ese sorteo ya no sea el sorteo abierto vigente o que el evento haya cerrado.
+El aviso de retirada se entrega aunque la persona ya no sea miembro. La baja cancela
+atómicamente sus avisos pendientes o reservados de sorteo, pero conserva el aviso de
+retirada. Reincorporarse no reactiva avisos cancelados. Si la baja ocurre cuando un
+envío ya está en curso, no puede retirarse ese correo.
 
 Se reutilizan `RESEND_API_KEY` y `RESEND_FROM_EMAIL`, el transporte HTTPS con
 timeout de diez segundos, sin redirecciones ni seguimiento. Los estados son
@@ -1275,9 +1339,9 @@ duplicados al recuperar el trabajo. Las interrupciones de resultado desconocido 
 se cuentan como fallos conocidos. Los logs contienen solo contadores agregados,
 nunca direcciones, asignaciones, tokens ni errores originales del proveedor.
 
-Los avisos no bloquean la respuesta HTTP de cierre ni modifican la consulta privada
-del destinatario. Este alcance no convierte invitaciones, verificación o recuperación
-en envíos duraderos, ni añade interfaz de administración, reenvío manual, webhooks
-de entrega o limpieza por antigüedad. Las credenciales y recursos reales siguen
-pendientes de configuración autorizada. Las pruebas usan D1 efímera/workerd y
+Los avisos no bloquean la respuesta HTTP de cierre o retirada ni modifican la consulta
+privada del destinatario. Este alcance no convierte invitaciones, verificación o
+recuperación en envíos duraderos, ni añade interfaz de administración, reenvío manual,
+webhooks de entrega o limpieza por antigüedad. Las credenciales y recursos reales
+siguen pendientes de configuración autorizada. Las pruebas usan D1 efímera/workerd y
 Resend simulado; no se han aplicado migraciones persistentes ni enviado correo real.

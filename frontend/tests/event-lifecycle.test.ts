@@ -10,6 +10,7 @@ const ready: EventState = { ...pending, status: 'ready', drawId: 'draw' };
 const closed: EventState = { ...ready, status: 'closed', closedAtMs: 2000 };
 const group = { id: 'g', name: 'Friends', ownerAccountId: 'self', createdAtMs: 0 };
 const auth: AuthClient = {
+  async publicConfiguration() { return { localCountryPhonePrefix: '+34' }; },
   async me() { return { id: 'self', displayName: 'Self', email: 's@example.test', lastName: null, phone: null, emailVerifiedAtMs: null }; },
   startSocialLogin() {},
   async login() {}, async register() {}, async recover() {}, async reset() {}, async requestVerification() {}, async confirmVerification() {},

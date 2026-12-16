@@ -46,6 +46,28 @@ export class InvitationService implements InvitationActions {
     return 'sent';
   }
 
+  async inviteMember(actorAccountId: string, sourceGroupId: string, memberAccountId: string,
+    destinationGroupId: string): Promise<'sent' | 'not-found' | 'already-member' | 'limited'> {
+    if (actorAccountId === memberAccountId) return 'not-found';
+    const target = await this.store.memberInvitationTarget(sourceGroupId, actorAccountId, memberAccountId, destinationGroupId);
+    if (!target) return 'not-found';
+    if ('kind' in target) return target.kind;
+    const email = normalizeEmail(target.email);
+    if (!await this.limiter.allowInvitation(actorAccountId, destinationGroupId, email)) return 'limited';
+    const createdAtMs = this.clock.now();
+    const expiresAtMs = createdAtMs + invitationLifetimeMs;
+    requireTimestamp(createdAtMs); requireTimestamp(expiresAtMs);
+    const token = this.tokens.create();
+    const tokenHash = await this.tokens.hash(token);
+    const issued = await this.store.issueForMember(sourceGroupId, destinationGroupId, actorAccountId,
+      memberAccountId, tokenHash, createdAtMs, expiresAtMs);
+    if (!issued) return 'not-found';
+    if (issued.kind === 'already-member') return 'already-member';
+    try { await this.sender.send({ email: issued.email, groupName: issued.groupName, token, expiresAtMs }); }
+    catch { await this.store.invalidate(tokenHash); throw new InvitationDeliveryError(); }
+    return 'sent';
+  }
+
   async accept(actorAccountId: string, token: string): Promise<boolean> {
     if (!isInvitationToken(token)) return false;
     const nowMs = this.clock.now(); requireTimestamp(nowMs);

@@ -64,6 +64,12 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   }
   await groups.create('owner', { id: 'group', name: 'Friends', createdAtMs: 0 });
   await groups.create('quota-owner', { id: 'quota-group', name: 'Quotas', createdAtMs: 0 });
+  await groups.create('owner', { id: 'member-source', name: 'Shared source', createdAtMs: 0 });
+  await groups.addMember('member-source', 'owner', 'recipient', 0);
+  await groups.create('owner', { id: 'member-destination', name: 'Shared destination', createdAtMs: 0 });
+  await groups.create('owner', { id: 'member-destination-two', name: 'Already joined', createdAtMs: 0 });
+  await groups.addMember('member-destination-two', 'owner', 'recipient', 0);
+  await groups.create('owner', { id: 'member-destination-eligible', name: 'Eligible destination', createdAtMs: 0 });
   await eventStore.createEvent('owner', { id: 'existing-event', groupId: 'group', closureAtMs: null, createdAtMs: 0 });
   const before = await db.prepare('SELECT * FROM group_members ORDER BY group_id, account_id').all();
   await applyMigration(db, '0009_group_invitations.sql');
@@ -74,10 +80,18 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
   const consume = (hash: string, actorAccountId: string, nowMs: number) =>
     repository.consume(hash, actorAccountId, nowMs, `consumption-${++consumptionSequence}`);
   const headers = (id: string) => { const value = credentials.get(id); assert.ok(value); return value; };
+  const memberDestinations = (source: string, ids: readonly string[], actor = 'owner') => {
+    const query = new URLSearchParams(); for (const id of ids) query.append('memberId', id);
+    return mf.dispatchFetch(origin + '/api/groups/' + encodeURIComponent(source) + '/invitation-destinations?' + query, {
+      headers: headers(actor),
+    });
+  };
   const post = (path: string, body: unknown, actor = 'owner', extra: Record<string, string> = {}) => mf.dispatchFetch(origin + path, {
     method: 'POST', headers: { ...headers(actor), Origin: origin, 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body),
   });
   const invite = (email: string, actor = 'owner', group = 'group') => post('/api/groups/' + group + '/invitations', { email }, actor);
+  const inviteMember = (sourceGroupId: string, memberAccountId: string, destinationGroupId: string, actor = 'owner', extra: Record<string, string> = {}) =>
+    post('/api/invitations/member', { sourceGroupId, memberAccountId, destinationGroupId, email: 'attacker@example.test', accountId: 'owner' }, actor, extra);
   const accept = (token: string, actor = 'recipient') => post('/api/invitations/accept', { token, accountId: 'owner', email: 'owner@example.test' }, actor);
   const issue = async (email: string, created = 1000, expires = 2000, group = 'group') => {
     const token = createInvitationToken();
@@ -102,6 +116,78 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     assert.ok(typeof stored.created_at_ms === 'number' && typeof stored.expires_at_ms === 'number');
     assert.equal(stored.expires_at_ms - stored.created_at_ms, 604800000);
     assert.equal(await groups.findForAccount('group', 'recipient'), null);
+  });
+
+  await t.test('invites an existing source-group member without exposing their email and renews pending invitations', async () => {
+    const body = { sourceGroupId: 'member-source', memberAccountId: 'recipient', destinationGroupId: 'member-destination' };
+    const first = await inviteMember(body.sourceGroupId, body.memberAccountId, body.destinationGroupId);
+    assert.equal(first.status, 202, await first.clone().text());
+    assert.equal(first.headers.get('Cache-Control'), 'no-store');
+    const firstMessage = messages.at(-1); assert.ok(firstMessage); assert.equal(firstMessage.email, 'recipient@example.test');
+    assert.deepEqual(await first.json(), { status: 'invitation_sent' });
+    assert.equal(await groups.findForAccount('member-destination', 'recipient'), null);
+    const stored = await db.prepare('SELECT email, token_hash FROM group_invitations WHERE group_id = ?')
+      .bind('member-destination').first<{ email: string; token_hash: string }>();
+    assert.deepEqual(stored, { email: 'recipient@example.test', token_hash: await hashInvitationToken(firstMessage.token) });
+
+    const second = await inviteMember(body.sourceGroupId, body.memberAccountId, body.destinationGroupId);
+    assert.equal(second.status, 202);
+    const secondMessage = messages.at(-1); assert.ok(secondMessage);
+    assert.notEqual(secondMessage.token, firstMessage.token);
+    assert.equal((await accept(firstMessage.token)).status, 400);
+    assert.equal((await accept(secondMessage.token)).status, 204);
+    const mailCount = messages.length;
+    const alreadyMember = await inviteMember(body.sourceGroupId, body.memberAccountId, body.destinationGroupId);
+    assert.equal(alreadyMember.status, 409);
+    assert.deepEqual(await alreadyMember.json(), { error: 'This person already belongs to the destination group', code: 'already_member' });
+    assert.equal(messages.length, mailCount);
+  });
+
+  await t.test('lists only owned destination groups the requested source members have not joined', async () => {
+    assert.deepEqual(await repository.listMemberDestinations('member-source', 'owner', ['recipient', 'owner']), [
+      { memberAccountId: 'recipient', destinations: [
+        { id: 'group', name: 'Friends' }, { id: 'member-destination-eligible', name: 'Eligible destination' },
+      ] },
+      { memberAccountId: 'owner', destinations: [] },
+    ]);
+    const available = await memberDestinations('member-source', ['recipient', 'owner']);
+    assert.equal(available.status, 200, await available.clone().text());
+    assert.deepEqual(await available.json(), { members: [
+      { memberAccountId: 'recipient', destinations: [
+        { id: 'group', name: 'Friends' }, { id: 'member-destination-eligible', name: 'Eligible destination' },
+      ] },
+      { memberAccountId: 'owner', destinations: [] },
+    ] });
+    assert.equal(JSON.stringify(await (await memberDestinations('member-source', ['recipient'])).clone().json()).includes('recipient@example.test'), false);
+    await groups.addMember('member-destination-eligible', 'owner', 'recipient', 0);
+    await groups.addMember('group', 'owner', 'recipient', 0);
+    assert.deepEqual(await (await memberDestinations('member-source', ['recipient'])).json(), {
+      members: [{ memberAccountId: 'recipient', destinations: [] }],
+    });
+    await groups.removeMember('group', 'owner', 'recipient');
+    assert.equal((await memberDestinations('member-source', ['outsider'])).status, 404);
+    assert.equal((await memberDestinations('missing', ['recipient'])).status, 404);
+    assert.equal((await memberDestinations('member-source', ['recipient'], 'outsider')).status, 404);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/member-source/invitation-destinations', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/member-source/invitation-destinations?memberId=recipient&memberId=recipient', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/member-source/invitation-destinations?memberId=recipient', { method: 'POST' })).status, 405);
+  });
+
+  await t.test('member invitations require source membership and destination ownership with session CSRF', async () => {
+    const call = (sourceGroupId: string, memberAccountId: string, destinationGroupId: string, actor = 'owner', extra: Record<string, string> = {}) =>
+      inviteMember(sourceGroupId, memberAccountId, destinationGroupId, actor, extra);
+    const mailCount = messages.length;
+    assert.equal((await call('member-source', 'recipient', 'quota-group')).status, 404);
+    assert.equal((await call('missing', 'recipient', 'member-destination')).status, 404);
+    assert.equal((await call('member-source', 'outsider', 'member-destination')).status, 404);
+    assert.equal((await call('member-source', 'recipient', 'member-destination', 'outsider')).status, 404);
+    assert.equal((await call('member-source', 'recipient', 'member-destination', 'owner', { 'X-CSRF-Token': '' })).status, 403);
+    assert.equal((await call('member-source', 'recipient', 'member-destination', 'owner', { Origin: 'https://evil.example.test' })).status, 403);
+    assert.equal((await call('member-source', 'recipient', 'member-destination', 'owner', { Cookie: '' })).status, 401);
+    assert.equal((await call('', 'recipient', 'member-destination')).status, 400);
+    assert.equal((await post('/api/invitations/member', { sourceGroupId: 'member-source', memberAccountId: 'recipient', destinationGroupId: 'member-destination' }, 'owner', { 'Content-Type': 'text/plain' })).status, 415);
+    assert.equal((await mf.dispatchFetch(origin + '/api/invitations/member', { method: 'PUT' })).status, 405);
+    assert.equal(messages.length, mailCount);
   });
 
   await t.test('resend supersedes tokens; concurrent acceptance has one winner and does not verify email', async () => {
@@ -177,7 +263,7 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     let replacement = '';
     const service = new InvitationService(repository, { async send() {
       replacement = await issue('late@example.test'); throw new Error('synthetic provider failure');
-    } }, { async allowInvitation() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 },
+    } }, { async allowInvitation() { return true; }, async allowInvitationSearch() { return true; } }, new WebCryptoInvitationTokenSecurity(), { now: () => 1000 },
       { generate: () => `service-consumption-${++consumptionSequence}` });
     await assert.rejects(service.request('owner', 'group', 'late@example.test'), InvitationDeliveryError);
     assert.equal(await db.prepare('SELECT token_hash FROM group_invitations WHERE email = ?').bind('late@example.test').first('token_hash'), await hashInvitationToken(replacement));
@@ -207,6 +293,29 @@ test('group invitations run through the bundled Worker and atomic D1 acceptance'
     assert.equal(ownerResults.filter(Boolean).length, 30);
     const recipientResults = await Promise.all(Array.from({ length: 10 }, () => limiter.allowInvitation('other-owner', 'other-group', 'same@example.test')));
     assert.equal(recipientResults.filter(Boolean).length, 5);
+  });
+
+  await t.test('registered-account suggestions require group ownership and are capped and rate limited', async () => {
+    for (let index = 0; index < 10; index++) {
+      await accounts.create({ id: `suggestion-${index}`, email: `suggestion-${index}@example.test`, displayName: `Suggestion ${index}`, createdAtMs: 0 });
+    }
+    await accounts.create({ id: 'prefix-match', email: 'abba@example.test', displayName: 'Prefix', createdAtMs: 0 });
+    await accounts.create({ id: 'infix-match', email: 'myabba@example.test', displayName: 'Infix', createdAtMs: 0 });
+    const url = origin + '/api/groups/group/invitation-suggestions?prefix=REC';
+    const find = (actor = 'owner', extra: Record<string, string> = {}) => mf.dispatchFetch(url, { headers: { ...headers(actor), ...extra } });
+    const found = await find(); assert.equal(found.status, 200); assert.equal(found.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await found.json(), { emails: ['recipient@example.test'] });
+    assert.equal((await find('outsider')).status, 404);
+    assert.deepEqual(await (await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=zzz', { headers: headers('owner') })).json(), { emails: [] });
+    const capped = await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=suggestion', { headers: headers('owner') });
+    assert.deepEqual(authObject(await capped.json()).emails, Array.from({ length: 8 }, (_, index) => `suggestion-${index}@example.test`));
+    assert.deepEqual(await (await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=abba', { headers: headers('owner') })).json(), { emails: ['abba@example.test'] });
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=ab', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=abc&prefix=def', { headers: headers('owner') })).status, 400);
+    assert.equal((await mf.dispatchFetch(origin + '/api/groups/group/invitation-suggestions?prefix=rec', { method: 'POST' })).status, 405);
+    for (let index = 0; index < 26; index++) assert.equal((await find()).status, 200);
+    const limited = await find(); assert.equal(limited.status, 429); assert.equal(limited.headers.get('Retry-After'), '900');
+    assert.equal((await invite('unregistered-before@example.test')).status, 202);
   });
 
   await t.test('owner lists paginate safely without leaking tokens and include pending, expired and accepted states', async () => {

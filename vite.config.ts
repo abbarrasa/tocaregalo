@@ -18,6 +18,7 @@ export default defineConfig({
         resolve(process.cwd(), 'frontend/ideas-regalos-amigo-invisible/index.html'),
         resolve(process.cwd(), 'frontend/privacidad/index.html'),
         resolve(process.cwd(), 'frontend/aviso-legal/index.html'),
+        resolve(process.cwd(), 'frontend/contacto/index.html'),
       ],
     },
   },
